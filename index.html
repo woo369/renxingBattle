@@ -8451,7 +8451,7 @@ const store = {
 };
 
 /* ───────── DOM ───────── */
-const canvas = $('game'); let ctx = canvas.getContext('2d');   // let：立場盾要暫時把人形畫到另一張畫布（drawFF）
+const canvas = $('game'), ctx = canvas.getContext('2d');
 const hud = $('hud'), touchui = $('touchui'), menu = $('menu'), pauseEl = $('pause'), overEl = $('over');
 const stickRing = $('stickRing'), stickKnob = $('stickKnob');
 
@@ -13531,33 +13531,37 @@ function castFate(u, sk) {
   return al;
 }
 const ffBlock = (u) => { if (!(u && u.ffT > 0)) return false; if (!(u.ffFx > 0)) { u.ffFx = 0.12; burst(u.x, u.y - 20, '#9fe8ff', 4); } return true; };   // 立場盾：不受傷害
-// 立場盾外觀：貼合人形輪廓的透明淺藍條紋（斜紋往上流動、會閃爍）
-//   做法：把人形本身再畫一次到暫存畫布（ghost=1：不畫腳下的圈和箭頭）→ 只在人形的像素上塗淺藍＋條紋（source-atop）→ 半透明疊回畫面
-let ffCan = null, ffCtx = null;
+// 立場盾外觀：跟影子敵人同一個做法 —— 把人形每一張圖換成「同形狀」的版本再畫一次（ffSkin），所以形狀完全貼合
+//   ffShape(im, sc)：剪影塗很淡的淺藍＋橫條紋（條紋間距約 9 畫面像素、高 3），快取；疊上時用 lighter（加亮）＋淺藍光暈＝螢光，透明度閃爍
+let ffSkin = false;
+const ffCache = new Map();
+function ffShape(im, dw) {
+  const sc = dw / (im.naturalWidth || im.width || 1);   // 圖的 1 像素畫在畫面上多大
+  const P = Math.max(6, Math.round(9 / sc)), S = Math.max(2, Math.round(3 / sc)), key = P;
+  let e = ffCache.get(im); if (e && e.key === key) return e.c;
+  const c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(120,205,255,0.16)'; g.fillRect(0, 0, c.width, c.height);   // 剪影：很淡的淺藍
+  const st = document.createElement('canvas'); st.width = c.width; st.height = c.height; const h = st.getContext('2d');
+  h.drawImage(im, 0, 0); h.globalCompositeOperation = 'source-in'; h.fillStyle = 'rgb(170,235,255)';
+  h.beginPath(); for (let y = 0; y < c.height; y += P) h.rect(0, y, c.width, S); h.fill();   // 橫條紋（只留在人形的像素上；source-in 要一次填完，逐條填會把前面的清掉）
+  g.globalCompositeOperation = 'source-over';
+  const bl = Math.max(2, Math.round(4 / sc));   // 螢光：條紋先模糊畫一層當光暈（快取起來，只做一次），再疊清楚的條紋
+  g.filter = 'blur(' + bl + 'px)'; g.globalAlpha = 0.85; g.drawImage(st, 0, 0); g.filter = 'none'; g.globalAlpha = 1;
+  g.drawImage(st, 0, 0);
+  ffCache.set(im, { key, c }); return c;
+}
+const skinIm = (im, isEnemy, dw) => (ffSkin ? ffShape(im, Math.abs(dw)) : isEnemy ? silhouette(im) : im);   // dw：畫出來的寬度
 function drawFF(u) {
   if (!u || u.dead || !(u.ffT > 0)) return;
-  const D = u.def || cfg; if (!D.assets) return;
-  if (!ffCan) { ffCan = document.createElement('canvas'); ffCtx = ffCan.getContext('2d'); }
-  if (ffCan.width !== canvas.width || ffCan.height !== canvas.height) { ffCan.width = canvas.width; ffCan.height = canvas.height; }
-  const q = proj(u.x, u.y), k = q.k || 1;
-  const hw = (130 * k + 30) * DPR, up = (250 * k + 40) * DPR, dn = (40 * k + 20) * DPR;
-  const x0 = Math.max(0, Math.floor(q.x * DPR - hw)), y0 = Math.max(0, Math.floor(q.y * DPR - up));
-  const w = Math.min(canvas.width, Math.ceil(q.x * DPR + hw)) - x0, h = Math.min(canvas.height, Math.ceil(q.y * DPR + dn)) - y0;
-  if (w <= 0 || h <= 0) return;
-  const c = ffCtx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(x0, y0, w, h);
-  const main = ctx; ctx = c;
-  try { ctx.save(); drawCharacter(u, false, 1); ctx.restore(); } finally { ctx = main; }
-  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-in';
-  c.fillStyle = 'rgb(175,232,255)'; c.fillRect(x0, y0, w, h);   // 人形輪廓當遮罩，整片換成不透明的淺藍
-  c.globalCompositeOperation = 'destination-out';                 // 條紋之間挖掉 80%：條紋清楚、中間只留很淡的藍，人形透得出來
-  const P = 5 * DPR, sw = 2 * DPR, off = (gameTime * 16 * DPR) % P;   // 細斜條紋，慢慢往上流
-  c.fillStyle = 'rgba(0,0,0,0.82)'; c.beginPath();
-  for (let sx = x0 - h - P + off + sw; sx < x0 + w; sx += P) { c.moveTo(sx, y0 + h); c.lineTo(sx + P - sw, y0 + h); c.lineTo(sx + P - sw + h, y0); c.lineTo(sx + h, y0); c.closePath(); }
-  c.fill(); c.globalCompositeOperation = 'source-over';
+  const D = u.def || cfg; if (!D.assets || D.proto || u.ride) return;   // 原型機、搭載具：沒有人形圖可以換
   const fade = Math.min(1, u.ffT / 0.25);
-  const flick = (u.ffT < 0.6 ? 0.35 : 0.55) + 0.25 * Math.abs(Math.sin(gameTime * 17 + (u.x || 0) * 0.01)) + (Math.random() < 0.08 ? -0.25 : 0);   // 閃爍（快結束時更暗、閃得更明顯）
-  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = Math.max(0.12, Math.min(0.75, fade * flick));
-  main.drawImage(ffCan, x0, y0, w, h, x0, y0, w, h); main.restore();
+  const flick = (u.ffT < 0.6 ? 0.45 : 0.7) + 0.3 * Math.abs(Math.sin(gameTime * 17 + (u.x || 0) * 0.01)) - (Math.random() < 0.08 ? 0.3 : 0);   // 閃爍（快結束時更暗）
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.12, Math.min(0.8, fade * flick * 0.85));
+  ctx.globalCompositeOperation = 'lighter';   // 加亮：螢光感
+  ffSkin = true;
+  try { drawCharacter(u, false); } finally { ffSkin = false; ctx.restore(); }
 }
 function drawAvengerMark(e) {
   const im = vehImg('mark_avenger'); if (!im) return;
@@ -18875,8 +18879,8 @@ function drawCharacter(en, isEnemy, ghost) {
   if (!bodyIm || !gunIm) return;
   const [bx, byy, bw, bh] = m.body;
   const sc = p.sc, left = p.left;
-  // 碰撞半徑圈（視覺輔助）與朝向箭頭：貼地（殘影不畫）
-  if (!ghost) {
+  // 碰撞半徑圈（視覺輔助）與朝向箭頭：貼地（殘影、立場盾那一層不畫）
+  if (!ghost && !ffSkin) {
   ground(q, en.x, en.y);
   const tcol = vs ? (en.vsTeam || (en.clone || en === player ? vs.myTeam : null)) : null;   // 對戰：腳下的圈用隊伍顏色
   ctx.strokeStyle = tcol ? (tcol === 'blue' ? 'rgba(74,168,255,0.85)' : 'rgba(255,90,80,0.85)') : en.defGuard ? 'rgba(180,184,190,0.7)' : en.clone ? 'rgba(140,210,255,0.7)' : 'rgba(202,160,255,0.55)';   // 滅星行動的防禦人形：灰色 ctx.lineWidth = tcol ? 2 : 1.5;
@@ -18903,7 +18907,7 @@ function drawCharacter(en, isEnemy, ghost) {
       ctx.translate(0, -Math.abs(Math.sin(ph)) * 3.2);
       ctx.translate(0, fy); ctx.rotate(0.13 + Math.sin(ph * 2) * 0.03); ctx.translate(0, -fy);
     }
-    ctx.drawImage(isEnemy ? silhouette(bodyIm) : bodyIm, (bx - m.cx) * sc, (byy - m.cy) * sc, bw * sc, bh * sc);
+    ctx.drawImage(skinIm(bodyIm, isEnemy, bw * sc), (bx - m.cx) * sc, (byy - m.cy) * sc, bw * sc, bh * sc);
     ctx.restore();
     return;
   }
@@ -18911,14 +18915,14 @@ function drawCharacter(en, isEnemy, ghost) {
   const footY = 30;
   ctx.save();
   ctx.translate(0, footY); ctx.rotate(p.lean); ctx.translate(0, -footY);
-  ctx.drawImage(isEnemy ? silhouette(bodyIm) : bodyIm, (bx - m.cx) * sc, (byy - m.cy) * sc, bw * sc, bh * sc);
+  ctx.drawImage(skinIm(bodyIm, isEnemy, bw * sc), (bx - m.cx) * sc, (byy - m.cy) * sc, bw * sc, bh * sc);
   // 槍＋雙手：繞後手握把旋轉，對準準星
   const [gx, gy, gw, gh] = m.gun;
   ctx.save();
   ctx.translate(p.px, p.py); ctx.rotate(p.rot); ctx.translate(p.kick, 0);
-  if (!p.hideGun) ctx.drawImage(isEnemy ? silhouette(gunIm) : gunIm, (gx - m.pivot[0]) * sc, (gy - m.pivot[1]) * sc, gw * sc, gh * sc);   // P10C 奔跑：槍在身體影格裡（被瀏海擋住），不另外畫
+  if (!p.hideGun) ctx.drawImage(skinIm(gunIm, isEnemy, gw * sc), (gx - m.pivot[0]) * sc, (gy - m.pivot[1]) * sc, gw * sc, gh * sc);   // P10C 奔跑：槍在身體影格裡（被瀏海擋住），不另外畫
   // 槍口火光（P10C 奔跑時槍藏在瀏海後面：不畫）
-  if (p.rt > 0.5 && !p.hideGun) {
+  if (p.rt > 0.5 && !p.hideGun && !ffSkin) {
     const fx = (m.muzzle[0] - m.pivot[0]) * sc + 2, fy = (m.muzzle[1] - m.pivot[1]) * sc, s = 5 + 7 * p.rt;
     ctx.globalAlpha = isEnemy ? 0.75 : 1;
     ctx.fillStyle = isEnemy ? '#ff9c8f' : '#ffd36b';
@@ -18931,8 +18935,9 @@ function drawCharacter(en, isEnemy, ghost) {
   ctx.restore();
   // 最上層（P10C 的右側瀏海）：畫在槍的上面，跟身體同一個座標
   const fgIm = box['fg_' + p.bodyKey];
-  if (fgIm) ctx.drawImage(isEnemy ? silhouette(fgIm) : fgIm, (bx - m.cx) * sc, (byy - m.cy) * sc, bw * sc, bh * sc);
-  ctx.restore();
+  if (fgIm) ctx.drawImage(skinIm(fgIm, isEnemy, bw * sc), (bx - m.cx) * sc, (byy - m.cy) * sc, bw * sc, bh * sc);
+  ctx.restore();   // 身體後仰
+  ctx.restore();   // 最外層（上一版加槍的 save 時漏了這一個 restore，會讓畫布狀態堆疊越積越多）
 }
 function drawGround(t) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
