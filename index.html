@@ -8451,7 +8451,7 @@ const store = {
 };
 
 /* ───────── DOM ───────── */
-const canvas = $('game'), ctx = canvas.getContext('2d');
+const canvas = $('game'); let ctx = canvas.getContext('2d');   // let：立場盾要暫時把人形畫到另一張畫布（drawFF）
 const hud = $('hud'), touchui = $('touchui'), menu = $('menu'), pauseEl = $('pause'), overEl = $('over');
 const stickRing = $('stickRing'), stickKnob = $('stickKnob');
 
@@ -13531,18 +13531,33 @@ function castFate(u, sk) {
   return al;
 }
 const ffBlock = (u) => { if (!(u && u.ffT > 0)) return false; if (!(u.ffFx > 0)) { u.ffFx = 0.12; burst(u.x, u.y - 20, '#9fe8ff', 4); } return true; };   // 立場盾：不受傷害
-function drawFF(u) {   // 立場盾外觀：半透明的六角護罩
+// 立場盾外觀：貼合人形輪廓的透明淺藍條紋（斜紋往上流動、會閃爍）
+//   做法：把人形本身再畫一次到暫存畫布（ghost=1：不畫腳下的圈和箭頭）→ 只在人形的像素上塗淺藍＋條紋（source-atop）→ 半透明疊回畫面
+let ffCan = null, ffCtx = null;
+function drawFF(u) {
   if (!u || u.dead || !(u.ffT > 0)) return;
   const D = u.def || cfg; if (!D.assets) return;
-  const q = proj(u.x, u.y); ctx.save(); upright(q, u.x, u.y);
-  const m = D.assets.meta, sc = D.anim.scale, top = u.y + (m.body[1] - m.cy) * sc, cy = (top + u.y) / 2, R = Math.max(30, (u.y - top) * 0.62);
-  const a = Math.min(1, u.ffT / 0.25) * (u.ffT < 0.6 ? 0.5 + 0.5 * Math.abs(Math.sin(gameTime * 14)) : 1);
-  ctx.globalAlpha = 0.22 * a; ctx.fillStyle = '#7fe0ff'; ctx.beginPath();
-  for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2 + Math.PI / 6; ctx[i ? 'lineTo' : 'moveTo'](u.x + Math.cos(t) * R, cy + Math.sin(t) * R); } ctx.closePath(); ctx.fill();
-  ctx.globalAlpha = 0.85 * a; ctx.strokeStyle = '#bff3ff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.globalAlpha = 0.35 * a; ctx.lineWidth = 1;
-  for (let i = 0; i < 3; i++) { const t = i / 3 * Math.PI * 2 + Math.PI / 6 + gameTime; ctx.beginPath(); ctx.moveTo(u.x, cy); ctx.lineTo(u.x + Math.cos(t) * R, cy + Math.sin(t) * R); ctx.stroke(); }
-  ctx.restore();
+  if (!ffCan) { ffCan = document.createElement('canvas'); ffCtx = ffCan.getContext('2d'); }
+  if (ffCan.width !== canvas.width || ffCan.height !== canvas.height) { ffCan.width = canvas.width; ffCan.height = canvas.height; }
+  const q = proj(u.x, u.y), k = q.k || 1;
+  const hw = (130 * k + 30) * DPR, up = (250 * k + 40) * DPR, dn = (40 * k + 20) * DPR;
+  const x0 = Math.max(0, Math.floor(q.x * DPR - hw)), y0 = Math.max(0, Math.floor(q.y * DPR - up));
+  const w = Math.min(canvas.width, Math.ceil(q.x * DPR + hw)) - x0, h = Math.min(canvas.height, Math.ceil(q.y * DPR + dn)) - y0;
+  if (w <= 0 || h <= 0) return;
+  const c = ffCtx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(x0, y0, w, h);
+  const main = ctx; ctx = c;
+  try { ctx.save(); drawCharacter(u, false, 1); ctx.restore(); } finally { ctx = main; }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-in';
+  c.fillStyle = 'rgb(175,232,255)'; c.fillRect(x0, y0, w, h);   // 人形輪廓當遮罩，整片換成不透明的淺藍
+  c.globalCompositeOperation = 'destination-out';                 // 條紋之間挖掉 80%：條紋清楚、中間只留很淡的藍，人形透得出來
+  const P = 5 * DPR, sw = 2 * DPR, off = (gameTime * 16 * DPR) % P;   // 細斜條紋，慢慢往上流
+  c.fillStyle = 'rgba(0,0,0,0.82)'; c.beginPath();
+  for (let sx = x0 - h - P + off + sw; sx < x0 + w; sx += P) { c.moveTo(sx, y0 + h); c.lineTo(sx + P - sw, y0 + h); c.lineTo(sx + P - sw + h, y0); c.lineTo(sx + h, y0); c.closePath(); }
+  c.fill(); c.globalCompositeOperation = 'source-over';
+  const fade = Math.min(1, u.ffT / 0.25);
+  const flick = (u.ffT < 0.6 ? 0.35 : 0.55) + 0.25 * Math.abs(Math.sin(gameTime * 17 + (u.x || 0) * 0.01)) + (Math.random() < 0.08 ? -0.25 : 0);   // 閃爍（快結束時更暗、閃得更明顯）
+  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = Math.max(0.12, Math.min(0.75, fade * flick));
+  main.drawImage(ffCan, x0, y0, w, h, x0, y0, w, h); main.restore();
 }
 function drawAvengerMark(e) {
   const im = vehImg('mark_avenger'); if (!im) return;
