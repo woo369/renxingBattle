@@ -15473,7 +15473,7 @@ function updateNova(e, dt, toward, dist) {
   }
   if (!e.mode && dist <= M.range && e.melCd <= 0) {   // 目標太近：無前搖起飛衝刺＋突刺
     e.mode = 'melee'; e.mt = 0; e.cut = false; e.dir = toward; e.faceLeft = Math.cos(toward) < 0;
-    e.dashLen = dist > M.near ? Math.min(M.dash, Math.max(0, dist - (player.r + e.r) - 20)) : 0;   // 衝到目標前方一點就停（不撞進目標） e.dashLeft = e.dashLen;
+    e.dashLen = dist > M.near ? Math.min(M.dash, Math.max(0, dist - (player.r + e.r) - 20)) : 0; e.dashLeft = e.dashLen;   // 衝到目標前方一點就停（不撞進目標）
   }
   // 移動、起飛／降落
   const busy = !!e.mode, inRange = dist <= B.lockRange * 0.92;
