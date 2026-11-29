@@ -7952,14 +7952,14 @@ const BOSSES = {
     weapon: '步槍（電漿子彈）、車頭加特林、集束手雷',
     desc: '騎著武裝懸浮摩托的漢陽造88式，可以是敵人也可以是友軍。邊移動邊開槍，步槍射出的電漿子彈會穿透人形；車身大、會主動躲子彈，但不會使用閃避。換彈時會隨機改用車頭的加特林掃射、抬升懸浮高度高速移動，或是待在原地。',
     specialDesc: '集束手雷：每打完兩輪步槍彈匣，站起來朝目標丟出集束手雷，落地後在半徑 250 內隨機炸開 6 次（每次範圍 85、傷害 20）。',
-    hp: 2000, armor: 0,
-    evade: 0.15,                 // 迴避率 15%
+    hp: 1800, armor: 0,
+    evade: 0.15,                 // 迴避率 15%（高速移動時 25%：dash.evade）
     speed: 350, accel: 520,      // 移動速度 350，起步、停下有明顯的加減速
     lockRange: 450,
     bulletDmg: 35, bulletSpeed: 1050, fireCooldown: 1, magazine: 3, reload: 4,   // 步槍：每秒 1 發、3 發一匣、換彈 4 秒；電漿子彈（穿透）
     onReload: { gatling: 0.4, dash: 0.4 },   // 換彈時：40% 加特林掃射、40% 高速移動、剩下 20% 不行動
-    gatling: { time: 2.6, rate: 6.2, dmg: 8, speed: 200, spread: 0.1, turn: 2.6, maxAim: 40, bulletSpeed: 900 },   // 掃射 2.6 秒、每秒 6.2 發、傷害 8；掃射時用 200 慢速移動，加特林會轉向瞄準
-    dash: { time: 3, speed: 400, liftTime: 0.35 },   // 高速移動：抬升懸浮高度（0.35 秒過渡），用 400 的速度閃避 3 秒
+    gatling: { time: 2.6, rate: 7.2, dmg: 8, speed: 200, spread: 0.1, turn: 2.6, maxAim: 40, bulletSpeed: 900, side: 300 },   // 掃射 2.6 秒、每秒 7.2 發、傷害 8；加特林有射界 → 掃射時用 200 慢速移動到目標的正左／正右方（距離 300），加特林會轉向瞄準
+    dash: { time: 3, speed: 400, liftTime: 0.35, evade: 0.25 },   // 高速移動：抬升懸浮高度（0.35 秒過渡），用 400 的速度閃避 3 秒，迴避率提升到 25%
     cluster: { afterMags: 2, release: 0.62, flight: 0.85, peak: 170, r: 250, n: 6, br: 85, dmg: 20, gap: 0.14 },   // 每 2 匣丟一次；動畫 0.62 秒時出手
     bulletDodge: { chance: 0.55, cd: 0.6, time: 0.24, speed: 560 },   // 躲子彈（側移，沒有無敵）
     radius: 46,
@@ -9418,7 +9418,7 @@ function enemyRows(it) {
     const B = it.B, G = B.gatling, C = B.cluster;
     return [['生命', B.hp], ['護甲', '無'], ['迴避率', pct(B.evade)], ['移動速度', B.speed + '（有加減速）'], ['鎖敵距離', B.lockRange],
       ['每發傷害', B.bulletDmg + '（電漿子彈，穿透）'], ['射速', '每秒 ' + fmt(1 / B.fireCooldown) + ' 發'], ['彈匣', B.magazine + ' 發'], ['換彈', B.reload + ' 秒'],
-      ['加特林掃射', '40% 觸發、' + G.time + ' 秒、每秒 ' + G.rate + ' 發 × ' + G.dmg], ['高速移動', '40% 觸發、速度 ' + B.dash.speed + '、' + B.dash.time + ' 秒'],
+      ['加特林掃射', '40% 觸發、' + G.time + ' 秒、每秒 ' + G.rate + ' 發 × ' + G.dmg + '（移到目標左右方）'], ['高速移動', '40% 觸發、速度 ' + B.dash.speed + '、' + B.dash.time + ' 秒、迴避率 ' + pct(B.dash.evade)],
       ['集束手雷', C.n + ' 次爆炸（範圍 ' + C.br + '、傷害 ' + C.dmg + '）'], ['躲子彈', '會（不使用閃避）']];
   }
   if (it.B && it.B.ai === 'quail') {   // 奎鳥：主砲是爆炸砲彈（沒有 bulletDmg，一般欄位會空白）
@@ -15197,7 +15197,7 @@ function drawSmokes() {
 /* ───────── 狂飆武裝女僕-88：漢陽造88式騎著武裝懸浮摩托 ─────────
    移動：邊移動邊開槍；繞著目標保持距離（約 330），速度 350，有加減速（accel）；看到快打中的子彈會往側邊閃（沒有無敵）
    步槍：每秒 1 發、3 發一匣，電漿子彈（細長、穿透人形，打中後繼續飛）；換彈 4 秒
-   換彈開始：每 2 匣 → 站起來丟集束手雷；其他時候 40% 加特林掃射（2.6 秒，慢速 200 移動，加特林轉向瞄準）、40% 高速移動（抬升懸浮高度，400 速度閃避 3 秒）、20% 待在原地
+   換彈開始：每 2 匣 → 站起來丟集束手雷；其他時候 40% 加特林掃射（2.6 秒，慢速 200 移到目標正左／正右方，加特林轉向瞄準）、40% 高速移動（抬升懸浮高度，400 速度閃避 3 秒，迴避率 25%）、20% 待在原地
    動畫：a 開火、t 丟手雷、h 高空、w 待機／移動；加特林是獨立部件（meta.*Gun＝每幀的位移與角度） */
 let maidFx = [];
 function maidPt(e, pt, dy = 0) { const m = e.B.assets.meta, sc = m.scale; return { x: e.x + (pt[0] - m.cx) * sc * (e.faceLeft ? -1 : 1), y: e.y + (pt[1] - m.cy) * sc + dy }; }
@@ -15306,11 +15306,16 @@ function updateMaid88(e, dt, toward, dist) {
   if (e.mode === 'throw') want = 0;
   else if (e.mode === 'idle') want = 0;
   else if (e.mode === 'dash') { want = B.dash.speed; e.jinkT = (e.jinkT || 0) - dt; if (e.jinkT <= 0) { e.orbit *= Math.random() < 0.5 ? -1 : 1; e.jinkT = rand(0.6, 1.1); } dx = tx * 0.9 + ax * rad * 0.5; dy = ty * 0.9 + ay * rad * 0.5; }
-  else { want = e.mode === 'gatling' ? G.speed : B.speed; dx = tx * (inRange ? 0.85 : 0.2) + ax * (inRange ? rad * 0.7 : 1); dy = ty * (inRange ? 0.85 : 0.2) + ay * (inRange ? rad * 0.7 : 1); }
+  else if (e.mode === 'gatling') {   // 加特林有射界（只能朝前方上下轉一點）：移到目標的正左／正右方，水平對著目標掃
+    const sd = e.x >= player.x ? 1 : -1, gx = player.x + sd * G.side, gy = player.y, ddx = gx - e.x, ddy = gy - e.y, dd = Math.hypot(ddx, ddy);
+    want = dd > 14 ? Math.min(G.speed, dd * 3) : 0; dx = ddx; dy = ddy;
+  }
+  else { want = B.speed; dx = tx * (inRange ? 0.85 : 0.2) + ax * (inRange ? rad * 0.7 : 1); dy = ty * (inRange ? 0.85 : 0.2) + ay * (inRange ? rad * 0.7 : 1); }
   const dl = Math.hypot(dx, dy) || 1, wvx = want ? dx / dl * want : 0, wvy = want ? dy / dl * want : 0;
   if (e.dgT > 0) e.dgT -= dt;   // 側閃中：照閃的速度飛，慢慢減速
   else { const k = Math.min(1, B.accel * dt / Math.max(1, Math.hypot(wvx - e.vx, wvy - e.vy))); e.vx += (wvx - e.vx) * k; e.vy += (wvy - e.vy) * k; }   // 加減速
   if (e.mode !== 'throw') maidDodge(e, dt);
+  e.evadeBoost = e.mode === 'dash' ? B.dash.evade : undefined;   // 高速移動：迴避率 25%
   e.moving = Math.hypot(e.vx, e.vy) > 30;
   if (e.moving) moveWithCover(e, e.vx * dt, e.vy * dt);
   // 步槍：邊移動邊開
