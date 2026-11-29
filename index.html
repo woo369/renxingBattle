@@ -8266,7 +8266,7 @@ const BOSSES = {
   },
 };
 /* ═══════════ 協議同歸：鐵血三階精英改成玩家可操作的角色 ═══════════
-   ・攻擊數值和敵方版本相同，生命為 30%
+   ・攻擊數值和敵方版本相同，生命為 30%（同歸干擾者、同歸獵手固定 800）
    ・開火＝普通攻擊；主要技能（Q）＝特殊攻擊；副技能（V）＝第二種普通攻擊
    ・角色資料不列舉（Object.keys 看不到）：AI 隊友、對戰隨機、圖鑑都不會抽到 */
 const PROTO_IDS = ['witch', 'moth', 'elk'];
@@ -8283,7 +8283,7 @@ const PROTO_SUBDESC = {
 for (const id of PROTO_IDS) {
   const B = BOSSES[id], P = PROTO[id], dmg = id === 'elk' ? B.shot.dmg : B.bulletDmg, spd = id === 'elk' ? B.shot.speed : B.bulletSpeed;
   Object.defineProperty(CHARACTERS, 'p_' + id, { enumerable: false, value: defineCharacter({
-    id: 'p_' + id, proto: id, name: B.name, crit: 0.05, maxHp: Math.round(B.hp * 0.3) + (id === 'witch' ? 100 : 0), speed: B.speed, lockRange: B.lockRange, dodge: 10,
+    id: 'p_' + id, proto: id, name: B.name, crit: 0.05, maxHp: id === 'witch' || id === 'moth' ? 800 : Math.round(B.hp * 0.3), speed: B.speed, lockRange: B.lockRange, dodge: 10,   // 同歸干擾者、同歸獵手：生命 800
     armor: { value: 0, blockLow: 0, blockHigh: 0 },
     weapon: { name: B.weapon, class: 'PROTO', magazine: B.magazine, pellets: 1, damage: dmg, spread: 0, jitter: 0.03, speed: [spd, spd], radius: 5,
       cooldown: B.fireCooldown, reloadMode: 'magazine', reload: B.reload, anim: 0.3 },
@@ -8299,7 +8299,9 @@ const protoAlive = (e) => e && e.hp > 0 && enemies.includes(e);
 function protoPb(u) {
   const D = u.def || cfg, id = D.proto;
   if (!u.pb || u.pb.id !== id) u.pb = { id, B: BOSSES[id], x: u.x, y: u.y, r: 0, phase: rand(0, 6), faceLeft: false, atkT: 9, gun: 0 };
-  const pb = u.pb; pb.x = u.x; pb.y = u.y; pb.faceLeft = Math.cos(u.angle || 0) < 0;
+  const pb = u.pb; pb.x = u.x; pb.y = u.y;
+  const firing = pb.busy || (u.shot || 0) > 0 || pb.atkT < 0.35 || (u === player && player.wantsFire && player.ammo > 0 && !(player.reload > 0));
+  pb.faceLeft = firing ? Math.cos(u.angle || 0) < 0 : !!u.faceLeft;   // 沒在開火：朝移動方向；開火、施放技能時才朝準星
   pb.moving = !!u.moving && !pb.busy; pb.reloadT = u === player ? player.reload : 0;
   if (u !== player) { const s = (u.shot || 0) > 0; if (s && !pb.wasShot) { pb.atkT = 0; pb.gun++; } pb.wasShot = s; }
   return pb;
@@ -18710,7 +18712,7 @@ function update(dt) {
   dx += stick.x; dy += stick.y;
   if (vsDead()) { dx = 0; dy = 0; }   // 對戰：倒下等待重生
   if (defPilot) { defPilot.inX = dx; defPilot.inY = dy; dx = 0; dy = 0; }   // 滅星行動：操作九頭蛇時，本人留在原地
-  if (cfg.proto && player.pb && (player.pb.busy || (cfg.proto === 'witch' && player.wantsFire && player.ammo > 0 && !(player.reload > 0)))) { dx = 0; dy = 0; }   // 協議同歸：施放技能時站定；干擾者開火時也不能移動   // 協議同歸：施放特殊攻擊／第二種普通攻擊時站定
+  if (cfg.proto && player.pb && (player.pb.busy || ((cfg.proto === 'witch' || cfg.proto === 'moth') && player.wantsFire && player.ammo > 0 && !(player.reload > 0)))) { dx = 0; dy = 0; }   // 協議同歸：施放技能時站定；干擾者、獵手開火時也不能移動（沒有走射能力）   // 協議同歸：施放特殊攻擊／第二種普通攻擊時站定
   if (player.airT > 0) { dx = 0; dy = 0; player.airT -= dt; moveWithCover(player, player.akx * dt, player.aky * dt); }   // 被打飛滯空：不能移動
   if (player.ride) [dx, dy] = vehDrive(dt, dx, dy);   // 搭乘載具：加速、滑停、煞車
   const len = Math.hypot(dx, dy), mag = Math.min(1, len);
