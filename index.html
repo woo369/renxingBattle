@@ -7956,7 +7956,7 @@ const BOSSES = {
     hp: 2350, armor: 15,
     evade: 0,                    // 迴避率 0%
     speed: 220,
-    lockRange: 475,
+    lockRange: 475, engage: 400,   // 進到 400 才降落開火
     bulletDmg: 30, bulletSpeed: 1400, fireCooldown: 1 / 1.2, magazine: 4, reload: 4.6,   // 電磁傷害（無視護甲、不能迴避）、兩倍速度、穿透
     land: { down: 0.385, up: 0.385 },   // 起飛／降落：Kord 趴下／起身（0.22 秒）的 1.75 倍
     melee: { range: 230, near: 80, dash: 200, dashTime: 0.22, hit: 0.26, r: 180, arc: 30, dmg: 20, cd: 1 },   // 目標太近：無前搖起飛衝刺（最多 200）＋匕首突刺（範圍 180、角度 30、傷害 20）；80 內原地突刺
@@ -15445,7 +15445,7 @@ function updateNova(e, dt, toward, dist) {
     }
     if (sum > P.sum || big > P.single) {
       e.ffT = P.time; e.shCd = P.cd; floatText(e.x, e.y - 100, '立場盾', '#9fe8ff');
-      if (!e.mode && e.pr >= 1) { e.mode = 'shield'; e.mt = 0; }   // 站著沒事做時播放立場盾的動畫
+      if (!e.mode) { e.mode = 'shield'; e.mt = 0; e.pr = 1; }   // 播放立場盾的動畫（被動影片）；近戰、導彈齊射中就只開盾不換動畫
     }
   }
   if (e.mode === 'shield' && e.mt >= m.pas.dur) e.mode = null;
@@ -15478,8 +15478,9 @@ function updateNova(e, dt, toward, dist) {
     e.dashLen = dist > M.near ? Math.min(M.dash, Math.max(0, dist - (player.r + e.r) - 20)) : 0; e.dashLeft = e.dashLen;   // 衝到目標前方一點就停（不撞進目標）
   }
   // 移動、起飛／降落
-  const busy = !!e.mode, inRange = dist <= B.lockRange * 0.92;
-  const wantFly = !busy && !inRange;
+  // 進到 400 才降落開火；降落後目標要跑出鎖敵距離（475）才再起飛（中間留緩衝，不會在邊界一直起飛降落）
+  const busy = !!e.mode; if (!busy) e.engaged = e.engaged ? dist <= B.lockRange : dist <= B.engage;
+  const wantFly = !busy && !e.engaged;
   if (!busy) {
     if (wantFly) { e.prUp = true; e.pr = Math.max(0, e.pr - dt / B.land.up); }
     else { e.prUp = false; e.pr = Math.min(1, e.pr + dt / B.land.down); }
