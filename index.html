@@ -5121,14 +5121,14 @@ const VS_ELITE = {
   // 維爾德MKII：把自己當前排（防暴盾＋敵人命中／傷害下降，適合扛傷害）；隊友也把她當前排看待
   wilde: { dodgeFree: 0.3, front: true },
   // P22：本體很脆、輔助很強 —— 只跟在輸出身邊，站在前排和輸出之間（更靠近輸出，3 成的位置）；敵人靠太近就往輸出那邊退；技能等群體所有人都在 500 內才放
-  p22: { dodgeFree: 0.5, slot: 'between', k: 0.3, fragile: true, roleAs: 'support', coverAll: 500 },
+  p22: { dodgeFree: 0.5, slot: 'between', k: 0.3, fragile: true, roleAs: 'support', coverAll: 500, frontAid: 'radius' },   // 前排輔助：前排被打 → 跑到能罩住最多前排的位置放技能，放完回原位
   // K5：輔助兼前排 —— 群體沒有前排就頂上去，有前排就夾在前排和輸出中間；技能等 650 內蓋到整個群體才放，
   //     並微調位置讓普攻超過 20 的敵人進到 750 內（多拿立場盾）
   k5: { dodgeFree: 0.3, slot: 'between', k: 0.5, frontIfNone: true, roleAs: 'support', coverAll: 650, heavyReach: true },
   // HS2000：輔助兼半前排 —— 夾在前排和輸出中間，讓 650 的技能蓋到整個群體；遇到敵人才放
   hs2000: { dodgeFree: 0.3, slot: 'between', k: 0.5, roleAs: 'support', coverAll: 650 },
   // P10C：輔助 —— 夾在前排和輸出中間（十字的直線方向容易蓋到隊友）；交戰中十字裡有 3 人以上、或充能滿了才放
-  p10c: { dodgeFree: 0.3, slot: 'between', k: 0.45, roleAs: 'support' },
+  p10c: { dodgeFree: 0.3, slot: 'between', k: 0.45, roleAs: 'support', frontAid: 'cross' },   // 前排輔助（十字範圍）
   tps: { dodgeFree: 0.25, roleAs: 'front' },   // TPS：前排（眩暈要貼近）
   // M327：副輸出兼副前排 —— 群體有前排時當輸出，靠近手槍人形（吃增益、觸發被動）；特種彈至少 8 發才開技能
   m327: { dodgeFree: 0.3, slot: 'nearHG', sp8: true },
@@ -5604,7 +5604,9 @@ function vsPickups() {
 function vsFighterTick(f, dt) {
   if (f.dead) { f.respawnT -= dt; if (f.respawnT <= 0) vsRespawn(f); return; }
   const D = f.def, wp = D.weapon, sk = D.skill;
-  if (f.stunT > 0) { f.stunT -= dt; f.moving = false; f.aiming = false; f.firing = false; f.invT = Math.max(0, f.invT - dt); return; }   // 眩暈：不能移動、不能攻擊
+  if (f.stunT > 0) {   // 眩暈：不能移動、不能攻擊（擴編人形照常更新：沒被眩暈的會繼續行動，被眩暈的眩暈時間也要倒數）
+    f.stunT -= dt; f.moving = false; f.aiming = false; f.firing = false; f.invT = Math.max(0, f.invT - dt); vsClonesTick(f, dt); return;
+  }
   f.invT = Math.max(0, f.invT - dt); f.cool = Math.max(0, f.cool - dt); f.shot = Math.max(0, f.shot - dt); f.rollT = Math.max(0, f.rollT - dt);
   if (f.atkDownT > 0) f.atkDownT = Math.max(0, f.atkDownT - dt);
   if (f.debuffT > 0) f.debuffT = Math.max(0, f.debuffT - dt);
@@ -5694,7 +5696,7 @@ function vsFighterTick(f, dt) {
   else if (f.goal) { const gx = f.goal.x - f.x, gy = f.goal.y - f.y, near = f.goal.item ? 6 : tgt ? 60 : 30; /* 要撿的東西：一定要走到上面 */ if (gx * gx + gy * gy > near * near) mv = Math.atan2(gy, gx); }
   f.moving = false;
   if (mv != null && wantMove) {
-    const fighting = tgt && f.evadeT <= 0 && !(f.goal && f.goal.flank);   // 交戰中調整站位：用 55% 速度走（趕路、躲子彈、繞側才全速）
+    const fighting = tgt && f.evadeT <= 0 && !(f.goal && (f.goal.flank || f.goal.rush));   // 交戰中調整站位：用 55% 速度走（趕路、躲子彈、繞側才全速）
     const spd = (D.speed + effSum(f, 'spdFlat')) * speedMul(f) * (sk && sk.id === 'lockon' && f.buffT > 0 ? 1 - sk.lockSlow : 1) * (fighting ? 0.55 : 1) * (f.huntAim > 0 ? 0 : 1);
     const x0 = f.x, y0 = f.y;
     vsSteer(f, mv, spd * dt);
@@ -5924,6 +5926,48 @@ function vsFlank(f, grp, tgt, fighting, role, range) {
   const a = af + Math.sign(da) * Math.min(Math.abs(da), 0.45);
   return { x: t.x + Math.cos(a) * Rt, y: t.y + Math.sin(a) * Rt, flank: true };
 }
+/* 前排輔助（P22、P10C 精銳）
+   前排被打（生命＋護盾減少，1.5 秒內）而且技能可以放 → 找一個能同時罩住最多前排的位置（P22：半徑 500；P10C：固定十字 450×100），
+   全速跑過去放技能；放完（或 3.5 秒還到不了）就回到原本的站位等冷卻 */
+function vsAidFronts(f) {
+  const grp = f.group; if (!grp) return [];
+  return grp.others.filter((u) => u && !u.dead && u.hp > 0 && (u.role || vsRoleOf(u)) === 'front');
+}
+function vsAidCovers(f, kind, sk, x, y, u) {
+  if (kind === 'cross') { const dx = Math.abs(u.x - x), dy = Math.abs(u.y - y); return (dx <= sk.half * 0.8 && dy <= sk.len * 0.92) || (dy <= sk.half * 0.8 && dx <= sk.len * 0.92); }
+  return Math.hypot(u.x - x, u.y - y) <= sk.radius * 0.9;
+}
+function vsFrontAid(f, E) {
+  const sk = f.def.skill, kind = E.frontAid, fronts = vsAidFronts(f);
+  for (const u of fronts) { const h = u.hp + (u.shield || 0); if (u._aidHp != null && h < u._aidHp - 0.5) u._aidAt = gameTime; u._aidHp = h; }
+  const ready = f.skillCd <= 0 && !(f.buffT > 0) && !f.armed && (sk.id !== 'forbidden' || f.fbn > 0);
+  const hurt = fronts.filter((u) => gameTime - (u._aidAt ?? -9) < 1.5);
+  if (!ready || !hurt.length) { f.aid = null; return null; }
+  if (f.aid && gameTime - f.aid.t0 > 3.5) { f.aid = null; f.aidCd = gameTime + 2; }
+  if (gameTime < (f.aidCd || 0)) return null;
+  // 候選位置：自己、每個前排身上與四周、兩兩前排的中點與十字交點、全部前排的中心
+  const C = [{ x: f.x, y: f.y }], cx = fronts.reduce((a, u) => a + u.x, 0) / fronts.length, cy = fronts.reduce((a, u) => a + u.y, 0) / fronts.length;
+  C.push({ x: cx, y: cy });
+  for (const a of fronts) {
+    for (const [ox, oy] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) C.push({ x: a.x + ox, y: a.y + oy });
+    for (const b of fronts) if (a !== b) C.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, { x: a.x, y: b.y }, { x: b.x, y: a.y });
+  }
+  let best = null;
+  for (const p of C) {
+    const n = fronts.filter((u) => vsAidCovers(f, kind, sk, p.x, p.y, u)).length; if (!n || !hurt.some((u) => vsAidCovers(f, kind, sk, p.x, p.y, u))) continue;
+    const d = Math.hypot(p.x - f.x, p.y - f.y), sc = n * 1000 - d;
+    if (!best || sc > best.sc) best = { x: p.x, y: p.y, n, sc };
+  }
+  if (!best) return null;
+  const here = fronts.filter((u) => vsAidCovers(f, kind, sk, f.x, f.y, u)).length;
+  if (here >= best.n && hurt.some((u) => vsAidCovers(f, kind, sk, f.x, f.y, u))) {   // 現在的位置就能罩住最多前排：直接放
+    if (sk.id === 'forbidden') castForbidden(f, sk); else castDecisive(f, sk);
+    f.skillCd = sk.cooldown; f.aid = null; f.covSince = null; floatText(f.x, f.y - 70, '支援前排', '#bfe0ff');
+    return null;
+  }
+  if (!f.aid) f.aid = { t0: gameTime };
+  return { x: best.x, y: best.y, rush: true };
+}
 // 精銳的專屬站位（回傳 null＝照原本的走位）
 function vsEliteSlot(f, E, P, fronts, dpsF, pool, tgt, vis, goal, range, dirX) {
   const fw = (P && P.fwd) || { x: dirX, y: 0 }, pv = { x: -fw.y, y: fw.x }, sd = Math.sin(f.seed || 0);
@@ -6092,6 +6136,7 @@ function vsThink(f) {
   if (grp && grp.leader === f && !tgt && !(goal && goal.item && f.hp < f.maxHp * 0.35)) goal = vsGroupIntent(f, grp, dirX);   // 精銳帶頭者：照群體投票的結果行動（進攻／收集／撤退）
   else if (grp && !(goal && goal.item)) goal = vsGroupGoal(f, grp, tgt, goal, role, range, dirX, dpsF);   // 精銳：跟著群體行動（補血、撿零件等更優先的事除外）
   if (E && E.slot && !(goal && goal.item)) { const sg = vsEliteSlot(f, E, plan, fronts, dpsF, pool, tgt, vis, goal, range, dirX); if (sg) goal = sg; }   // 精銳的專屬站位
+  if (E && E.frontAid && grp) { const ag = vsFrontAid(f, E); if (ag) goal = ag; }   // 前排輔助：跑去罩住前排放技能
   if (elite && grp && !(push && plan.scout === f)) { const fg = vsFlank(f, grp, tgt, fighting, role, range); if (fg) goal = fg; }   // 精銳繞側（脫隊夾擊，被打或血少就歸隊）
   else if (f.flank) f.flank = null;
   // 精銳（機槍、長槍管）：站到目標的左邊或右邊，讓目標落在槍能轉到的角度內（上下死角之外）
@@ -6239,6 +6284,7 @@ function vsExpand(f) {
 }
 function vsClonesTick(f, dt) {
   for (const c of f.clones) {
+    if (c.stunT > 0) { c.stunT -= dt; c.invT = Math.max(0, c.invT - dt); c.moving = false; c.firing = false; continue; }   // 擴編人形被眩暈：不能移動、不能攻擊（無敵時間照常倒數）
     const [sa, sd] = c.slot, tx = f.x + Math.cos(sa) * (f.r + sd), ty = f.y + Math.sin(sa) * (f.r + sd) * 0.8;
     const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
     const sp = f.dodgeT > 0 ? f.def.dodgeMove.distance / f.def.dodgeMove.time * 2 : f.def.speed * 1.25;
@@ -6375,6 +6421,7 @@ function vsMaybeSkill(f, tgt, vis, force) {
     }
     case 'decisive': {   // 範圍內有隊友、而且在交戰中才放
       const mates = fateAllies(f, sk.radius).filter((a) => a !== f);
+      if (!force && E && E.frontAid && vsAidFronts(f).length) return;   // 精銳：有前排就交給前排輔助的邏輯（vsFrontAid）
       if (!force && !(inRange && mates.length && covOK(sk.radius))) return;   // 精銳：等群體所有人都在 500 內
       castDecisive(f, sk); f.skillCd = sk.cooldown; f.covSince = null; break;
     }
@@ -6388,6 +6435,7 @@ function vsMaybeSkill(f, tgt, vis, force) {
       castOmni(f, sk); f.skillCd = sk.cooldown; break;
     case 'forbidden': {   // P10C：有充能才放；交戰中、十字裡有 2 人以上（含自己）就放；充能滿了或自己快不行了也放（不浪費）
       if (!(f.fbn > 0)) return;
+      if (!force && E && E.frontAid && vsAidFronts(f).length) return;   // 精銳：有前排就交給前排輔助的邏輯（vsFrontAid）
       const inC = crossAllies(f, sk), hurtMe = f.hp < f.maxHp * 0.5;
       const under = foes.some((u) => u && !u.dead && u.hp > 0 && Math.hypot(u.x - f.x, u.y - f.y) <= vsRange(D) * 1.15);
       if (!force && !(under && (inC.length >= (E ? 3 : 2) || f.fbn >= sk.max || hurtMe || (E && inC.length >= 2 && f.fbn >= 2)))) return;
@@ -7536,7 +7584,7 @@ function withSeed(seed, fn) {
   Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { return fn(); } finally { Math.random = R0; }
 }
-const NET_SKIP = new Set(['def', 'T', 'B', 'target', 'ctg', 'cwp', 'lead', 'leader', 'legion', 'slot', 'slotSave', 'goal', 'revTask', 'trail', 'effects', 'gold', 'clones', 'seen', 'route', 'path', 'navPath', '_ns', '_px', '_py', 'owner', 'src', 'lastHitBy', 'tgt', 'pilot', 'mech', 'nuid', 'nid', 'remote', 'input', 'ntg', 'cache', 'img', 'imgs', 'assets', 'stacks', '_sentDef', '_sentT', 'cwp', 'flank', 'flankRoll', 'flankCd', '_pr0', 'flyUp', 'ffCyc', 'popT']);
+const NET_SKIP = new Set(['def', 'T', 'B', 'target', 'ctg', 'cwp', 'lead', 'leader', 'legion', 'slot', 'slotSave', 'goal', 'revTask', 'trail', 'effects', 'gold', 'clones', 'seen', 'route', 'path', 'navPath', '_ns', '_px', '_py', 'owner', 'src', 'lastHitBy', 'tgt', 'pilot', 'mech', 'nuid', 'nid', 'remote', 'input', 'ntg', 'cache', 'img', 'imgs', 'assets', 'stacks', '_sentDef', '_sentT', 'cwp', 'flank', 'flankRoll', 'flankCd', '_pr0', 'flyUp', 'ffCyc', 'popT', 'aid', 'aidCd', '_aidHp', '_aidAt']);
 const netNum = (v) => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 100) / 100);
 function netDelta(o) {   // 這個物件跟上次送出時不同的欄位
   const last = o._ns || (o._ns = {}), out = {}; let n = 0;
@@ -14736,7 +14784,7 @@ function drawBirds() {
 function updateClones(dt) {
   for (let i = clones.length - 1; i >= 0; i--) {
     const c = clones[i];
-    if (c.stunT > 0) { c.stunT -= dt; c.moving = false; continue; }   // 眩暈
+    if (c.stunT > 0) { c.stunT -= dt; c.moving = false; if (c.invT > 0) c.invT = Math.max(0, c.invT - dt); continue; }   // 眩暈（無敵時間照常倒數）
     if (c.mech) { mechTick(c, dt); continue; }   // 滅星行動：九頭蛇
     if (c.airT > 0) { c.airT -= dt; moveWithCover(c, c.akx * dt, c.aky * dt); continue; }   // 被打飛滯空
     if (c.defGuard) { defGuardTick(c, dt); continue; }   // 滅星行動：防禦人形只在基地裡巡邏
@@ -14767,7 +14815,7 @@ function updateClones(dt) {
 function clonesShoot(flags) {
   const wp = cfg.weapon, mid = (wp.pellets - 1) / 2;
   for (const c of clones) {
-    if (c.def !== cfg || c.defGuard) continue;   // 不同人形的分身自己開火（cloneShootOwn）；防禦人形自己開火
+    if (c.def !== cfg || c.defGuard || c.stunT > 0) continue;   // 被眩暈的不開火；不同人形的分身自己開火（cloneShootOwn）；防禦人形自己開火
     const mz = muzzleWorld(c);
     // 分身在瞄準線的哪一側：往另一側（主軸方向）轉 2 度
     const cross = Math.cos(player.angle) * (c.y - player.y) - Math.sin(player.angle) * (c.x - player.x);
