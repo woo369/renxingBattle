@@ -6625,7 +6625,7 @@ function vsDamageFighter(f, b) {
   if (f.guard) { if ((f.role === 'e' || f.role === 'd') && !b.elec && Math.random() < (f.T.evade || 0) + jhAccEv(b)) { (b.missedC || (b.missedC = new Set())).add(f); floatText(f.x, f.y - 36, 'MISS', '#bfefff'); return false; }   // 格里芬的步行組員：NPC 的迴避
     vsDamageGuard(f, b.dmg || ENEMY.bulletDmg, b.pierce, Math.atan2(-b.vy, -b.vx)); return true; }
   const D = f.def;
-  if (!b.elec && Math.random() < evadeRate(D) + effSum(f, 'evade') + (f.isClone ? effSum(f.lead, 'evade') : 0) + jhAccEv(b)) { (b.missedC || (b.missedC = new Set())).add(f); floatText(f.x, f.y - 36, 'MISS', '#bfefff'); return false; }
+  if (!b.elec && !(f.stunT > 0) && Math.random() < evadeRate(D) + effSum(f, 'evade') + (f.isClone ? effSum(f.lead, 'evade') : 0) + jhAccEv(b)) { (b.missedC || (b.missedC = new Set())).add(f); floatText(f.x, f.y - 36, 'MISS', '#bfefff'); return false; }
   if (b.vsShot) b.dmg = vsEDmg(b, f) + hauntBonus(b, f.def.armor.value);   // MG4 特殊彈藥的溢出傷害
   if (b.eff) addEffect(f, b.eff, b.src);   // 九頭蛇守衛的減速
   vsDamageRaw(f, b.dmg || ENEMY.bulletDmg, !!b.pierce, b.src, !!b.pierceShield, b.apv || 0);
@@ -11333,7 +11333,7 @@ const inSafe = (p) => Math.abs(p.x) < DEF.safe && p.y > DEF.yb - 10 && p.y < DEF
 const gatePt = (i, out) => { const a = DEF.gates[i], r = DEF.R + (out ? 70 : -70); return { x: Math.cos(a) * r, y: DEF.yb + Math.sin(a) * r }; };
 const nearestGate = (p) => { let bi = 0, bd = Infinity; DEF.gates.forEach((a, i) => { const d = Math.hypot(p.x - Math.cos(a) * DEF.R, p.y - DEF.yb - Math.sin(a) * DEF.R); if (d < bd) { bd = d; bi = i; } }); return bi; };
 const nearGate = (p) => DEF.gates.some((a) => Math.hypot(p.x - Math.cos(a) * DEF.R, p.y - DEF.yb - Math.sin(a) * DEF.R) < 110);
-const defEv = (u) => (isDef() && u && inBase(u) ? DEF.baseEv : 0);   // 基地裡迴避率 +20%
+const defEv = (u) => (u && u.stunT > 0 ? -9 : isDef() && u && inBase(u) ? DEF.baseEv : 0);   // 基地裡迴避率 +20%；被眩暈：不能迴避
 const revCost = (u) => (u.eliteAI || u.level === 'elite' ? DEF.revCostGold : DEF.revCost);   // 復活：一般 1 核心、精銳 AI 3 核心
 const DEF_JOBS = [['guard', '駐守基地'], ['follow', '跟隨玩家'], ['collect', '外出蒐集']];
 function defBegin() {
@@ -14605,7 +14605,7 @@ function preyOnAdd(u, sk) {
   if (u === player) renderEffects(true);
 }
 const enemyEvade0 = (e) => Math.max(0, nightEv() - nightAcc() + (e.boss ? e.evadeBoost ?? e.B.evade : e.T.evade) * (e.cmdT > gameTime ? 1.2 : 1) - (!e.fighter && e.jamUntil > gameTime ? 0.3 : 0) - (e.debuffT > 0 ? e.evadeDown || 0 : 0) - (gameTime < (e.shredUntil || 0) ? e.shredN * e.shredPer : 0) - (gameTime < (e.m327U || 0) ? e.m327N * e.m327Per : 0) + (e.fighter ? effSum(e, 'evade') : 0));
-const enemyEvade = (e) => Math.max(0, enemyEvade0(e) - 0.01 * preyN(e));   // 獵物標記：每層迴避 −1%
+const enemyEvade = (e) => (e.stunT > 0 ? 0 : Math.max(0, enemyEvade0(e) - 0.01 * preyN(e)));   // 被眩暈：不能迴避   // 獵物標記：每層迴避 −1%
 /* 暴擊：暴擊率＝自身暴擊率 ± 自身給予的暴擊增益 ± 他人給予的暴擊增益 ＋ 易傷，暴擊時傷害 ×2
    例：亨利（10%）打易傷 20% 的敵人，身上有蜂鳥給的暴擊 +25% → 10 + 25 + 20 = 55% */
 /* 傷害類型（備忘）
