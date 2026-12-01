@@ -8463,10 +8463,10 @@ Object.defineProperty(CHARACTERS, 'm2b14', { enumerable: false, value: defineCha
        射程 +200 內 30 秒沒有敵人 → 解除部署，在掩體點位附近走動
        沒有近戰能力、也跑不掉：敵人貼近也不解除部署逃跑，死戰到底
    小隊的開火、技能沿用玩家的重裝小隊程式：執行時暫時把 player／cfg 換成這個單位（withUnit） */
-const SQ_CAMP = { x0: 1030, x1: 1460, y0: -960, y1: -560,
-  walls: [[1120, -860, 100, 18], [1340, -860, 100, 18], [1230, -770, 120, 18], [1075, -700, 18, 100], [1420, -700, 18, 100], [1160, -650, 90, 18], [1310, -650, 90, 18]],
-  rocks: [[1050, -935, 20], [1440, -925, 24], [1230, -930, 16], [1290, -710, 14], [1445, -585, 18], [1180, -585, 14]] };
-const SQ_AI = { maxGroups: 2, idle: 30, wander: 110, gap: 56 };
+const SQ_CAMP = { x0: 990, x1: 1480, y0: -1080, y1: -560,
+  walls: [[1090, -980, 100, 18], [1380, -980, 100, 18], [1235, -860, 110, 18], [1045, -770, 18, 100], [1440, -770, 18, 100], [1130, -660, 90, 18], [1340, -660, 90, 18]],
+  rocks: [[1010, -1055, 18], [1460, -1050, 22], [1235, -1040, 16], [1240, -740, 14], [1460, -590, 18], [1235, -600, 14]] };
+const SQ_AI = { maxGroups: 2, idle: 30, wander: 110, gap: 56, lead: 0.7 };   // lead：拋物線小隊預瞄走位的機率
 const sqCoverSpots = () => { const out = []; for (const [x, y, w, h] of SQ_CAMP.walls) { const g = (w > h ? h : w) / 2 + SQ_AI.gap; const W = { wx: x, wy: y, ww: w, wh: h }; if (w > h) out.push({ x, y: y - g, ...W }, { x, y: y + g, ...W }); else out.push({ x: x - g, y, ...W }, { x: x + g, y, ...W }); } return out; };
 let trainNpcAllies = [];   // 訓練場的友方 NPC（友方 NPC 操作台召喚的＋重裝小隊的護衛）
 const trainFriends = () => [...clones.filter((c) => c.aiSq && c.hp > 0), ...trainNpcAllies.filter((n) => !n.dead && n.hp > 0)];
@@ -8505,9 +8505,10 @@ function trainFriendsTick(dt) {   // 友方 NPC：跟隨（小隊護衛跟著小
   for (const n of trainNpcAllies) {
     if (n.dead || n.hp <= 0) { if (n.dieT == null) npcDie(n, 0); const dm = ASSETS[n.def.sprite] && ASSETS[n.def.sprite].meta.death; n.keep = (dm ? dm.dur : 0) + 3; npcCorpses.push(n); n.gone = true; floatText(n.x, n.y - 60, n.def.name + ' 陣亡', '#ff8f83'); continue; }
     if (n.sqLead && (n.sqLead.hp <= 0 || !clones.includes(n.sqLead))) n.sqLead = null;   // 小隊全滅：改跟著玩家
-    const L = n.sqLead || player, R = n.sqLead ? 95 : 110; n.slotA += dt * 0.05;
+    const L = n.sqLead || player, R = n.sqLead ? 95 : 110;
     n.hx = L.x + Math.cos(n.slotA) * R; n.hy = L.y + Math.sin(n.slotA) * R * 0.6 + 20;
     if (Math.hypot(L.x - n.x, L.y - n.y) > 900) { const p = nightSpot(n.hx, n.hy, 16); n.x = p.x; n.y = p.y; }
+    npcStep(n, dt, false);   // 走路、找敵人、開火、動畫
   }
   trainNpcAllies = trainNpcAllies.filter((n) => !n.gone);
 }
@@ -8525,6 +8526,11 @@ function aiSquadTick(u, dt) {
   let tgt = null, bd = D.lockRange, near = false;
   for (const e of enemies) { if (e.hp <= 0 || unitFaction(e) === FACTION.NONE || factionsHostile(FACTION.PLAYER, unitFaction(e)) === false) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d <= D.lockRange + 200) near = true; if (d < bd) { bd = d; tgt = e; } }
   if (near) u.lastNear = gameTime;
+  if (tgt && u.aiTgt === tgt && dt > 0 && Math.hypot(tgt.x - u.tpx, tgt.y - u.tpy) < 40) {   // 目標的移動速度（平滑；瞬移、被擊飛那種跳動不算，最多 450／秒）
+    u.tvx = (tgt.x - u.tpx) / dt * 0.15 + (u.tvx || 0) * 0.85; u.tvy = (tgt.y - u.tpy) / dt * 0.15 + (u.tvy || 0) * 0.85;
+    const v = Math.hypot(u.tvx, u.tvy); if (v > 450) { u.tvx *= 450 / v; u.tvy *= 450 / v; }
+  } else if (!tgt || u.aiTgt !== tgt || Math.hypot(tgt.x - u.tpx, tgt.y - u.tpy) >= 40) { u.tvx = u.tvy = 0; }
+  if (tgt) { u.tpx = tgt.x; u.tpy = tgt.y; }
   u.aiTgt = tgt; u.moving = false;
   const deployed = (pb.dep || 0) >= 1 && !pb.depDir;
   const go = (x, y, sp) => { const dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy); if (d < 6) return true; const st = Math.min(d, sp * dt); moveWithCover(u, dx / d * st, dy / d * st); u.moving = true; u.moveAngle = Math.atan2(dy, dx); if (Math.abs(dx) > 1) u.faceLeft = dx < 0; return false; };
@@ -8546,9 +8552,10 @@ function aiSquadTick(u, dt) {
     } else {
       if (deployed && gameTime - u.lastNear > SQ_AI.idle) { squadToggleDeploy(); u.spot = null; }   // 30 秒沒敵人：解除部署
       else if (!deployed && !pb.depDir) {   // 待命：在掩體點位附近走動
-        const H = u.home || { x: 1230, y: -700 };
-        u.wanderT -= dt; if (!u.wp || u.wanderT <= 0) { const a = rand(0, Math.PI * 2), r = rand(20, SQ_AI.wander); u.wp = { x: H.x + Math.cos(a) * r, y: H.y + Math.sin(a) * r * 0.6 }; u.wanderT = rand(3, 6); }
-        go(u.wp.x, u.wp.y, D.speed * 0.45);
+        const H = u.home || { x: 1235, y: -760 };
+        u.wanderT -= dt; if (!u.wp || u.wanderT <= 0) { const a = rand(0, Math.PI * 2), r = rand(20, SQ_AI.wander); u.wp = { x: H.x + Math.cos(a) * r, y: H.y + Math.sin(a) * r * 0.6 }; u.wanderT = rand(8, 14); u.wpDone = false; }
+        if (!u.wpDone && (go(u.wp.x, u.wp.y, D.speed * 0.45) || gameTime - (u.stT || 0) > 1.2 && Math.hypot(u.x - (u.stX ?? 1e9), u.y - (u.stY ?? 1e9)) < 3)) u.wpDone = true;   // 走到了（或被擋住）就站著休息，等下一次
+        if (Math.hypot(u.x - (u.stX ?? 1e9), u.y - (u.stY ?? 1e9)) > 3) { u.stX = u.x; u.stY = u.y; u.stT = gameTime; }
       }
     }
     squadTick(dt);   // 部署進度、連發、迫擊砲延遲、空爆彈填裝
@@ -8591,7 +8598,11 @@ function squadAimPt(skill) {
   let p;
   if (player.aiSq) {   // AI 重裝小隊：瞄準自己的目標；技能瞄準目標附近敵人的中心
     const t = player.aiTgt; if (!t) return { x: player.x + (player.faceLeft ? -300 : 300), y: player.y };
-    if (!skill) return { x: t.x, y: t.y };
+    if (!skill) {   // 拋物線的小隊：70% 機率預瞄目標的走位（落點＝目標現在的位置＋速度 × 砲彈飛行時間）
+      const Q = squadOf(cfg); if (!Q || (Q.kind !== 'lob' && Q.kind !== 'mortar') || Math.random() >= SQ_AI.lead || !player.tvx && !player.tvy) return { x: t.x, y: t.y };
+      const d = Math.hypot(t.x - player.x, t.y - player.y), T = Q.kind === 'mortar' ? Q.flight[0] + d * Q.flight[1] : Math.max(0.35, d / Q.lobSpeed);
+      return { x: t.x + player.tvx * T, y: t.y + player.tvy * T };
+    }
     let sx = 0, sy = 0, n = 0; for (const e of enemies) if (e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) < 160) { sx += e.x; sy += e.y; n++; }
     return n ? { x: sx / n, y: sy / n } : { x: t.x, y: t.y };
   }
@@ -20598,7 +20609,7 @@ function draw(t) {
     }
     ctx.stroke(); ctx.setLineDash([]);
     // 擴編人形和目前操控的人形不同時：另外畫出擴編人形的鎖敵範圍（螢光綠虛線，圓心一樣是玩家）
-    const otherDefs = isDef() || (phase && phase.collapse) ? [] : [...new Set(clones.filter((c) => c.def && c.def !== cfg && !c.nightAlly).map((c) => c.def))];   // 只顯示自己（和擴編人形）的鎖敵範圍，不畫 AI 隊友的   // 滅星行動：只顯示自己的鎖敵範圍
+    const otherDefs = !team || isDef() || (phase && phase.collapse) ? [] : [...new Set(clones.filter((c) => c.def && c.def !== cfg && !c.nightAlly && !c.aiSq && !c.defGuard && !c.mech).map((c) => c.def))];   // 綠色鎖敵圈只在有主／副人形時出現（另一位人形的擴編）   // 只顯示自己（和擴編人形）的鎖敵範圍，不畫 AI 隊友的   // 滅星行動：只顯示自己的鎖敵範圍
     for (const D of otherDefs) {
       ctx.strokeStyle = 'rgba(80,255,140,0.8)'; ctx.lineWidth = 1.6; ctx.setLineDash([7, 5]); ctx.beginPath();
       for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, q = proj(player.x + Math.cos(a) * D.lockRange, player.y + Math.sin(a) * D.lockRange); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }
