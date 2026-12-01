@@ -8421,7 +8421,7 @@ for (const id of PROTO_IDS) {
    ・只開放測試模式、訓練場（支援型單位；AI 隊友、擴編人形、對戰都還不支援）*/
 const SQUAD = { bgm71: { hold: 0.6, sb: 300, dep: 5, fireAnim: 0.6, ace: 0.08, aceMax: 0.4, weak: 0.1, weakMax: 0.5, splashR: 55, splash: 34, burn: 2, ap: 550, enhAp: 1.6, enhMul: 1.8, speed: 680, turn: 2.6 } };
 Object.defineProperty(CHARACTERS, 'bgm71', { enumerable: false, value: defineCharacter({
-  id: 'bgm71', proto: 'bgm71', squad: true, name: 'BGM-71', crit: 0.15, maxHp: 165, speed: 135, lockRange: 1000, dodge: 15,
+  id: 'bgm71', proto: 'bgm71', squad: true, name: 'BGM-71', crit: 0.15, maxHp: 165, speed: 135, lockRange: 1800, dodge: 15,
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '反坦克導彈', class: 'HV', magazine: 1, pellets: 1, damage: 96, spread: 0, jitter: 0, speed: [680, 680], radius: 6, cooldown: 0.3, reloadMode: 'magazine', reload: 3.2, anim: 0.6 },
   skill: { id: 'tow', name: '充能導彈', icon: 'skill_tow', cooldown: 8,
