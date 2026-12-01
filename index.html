@@ -8414,18 +8414,18 @@ for (const id of PROTO_IDS) {
    BGM-71：4 人反坦克小組
    ・沒部署不能攻擊；部署後不能移動，只會左右翻轉（部署 5 秒；解除部署＝部署動畫倒放 5 秒）
    ・閃避鍵改成部署／解除部署；沒有閃避，只保留迴避率
-   ・單發裝填：每發反坦克導彈 96 撞擊傷害（命中目標才有）＋半徑 55 濺射 34，命中目標燃燒 2 秒，穿甲值 100；開火動畫 0.6 秒後開始填裝（3.2 秒）
+   ・單發裝填：每發反坦克導彈 96 撞擊傷害（命中目標才有）＋半徑 55 濺射 34，命中目標燃燒 2 秒，穿甲值 550（裝甲特攻）、破盾值 300；開火動畫 0.6 秒後開始填裝（3.2 秒）
    ・技能「充能導彈」：下一發變成強化導彈（穿甲 ×1.6、對命中的目標額外 1.8 倍普攻傷害），冷卻 8 秒
    ・被動「王牌小組」：每填裝一次，填裝時間 −8%（最多 −40%）
    ・被動「弱點洞悉」：連續打同一個目標，每次 +10% 傷害（最多 +50%），換目標就重來
    ・跟協議同歸一樣只開放測試模式、菁英對決（AI 隊友、擴編人形、對戰都還不支援）*/
-const SQUAD = { bgm71: { dep: 5, fireAnim: 0.6, ace: 0.08, aceMax: 0.4, weak: 0.1, weakMax: 0.5, splashR: 55, splash: 34, burn: 2, ap: 100, enhAp: 1.6, enhMul: 1.8, speed: 680, turn: 2.6 } };
+const SQUAD = { bgm71: { sb: 300, dep: 5, fireAnim: 0.6, ace: 0.08, aceMax: 0.4, weak: 0.1, weakMax: 0.5, splashR: 55, splash: 34, burn: 2, ap: 550, enhAp: 1.6, enhMul: 1.8, speed: 680, turn: 2.6 } };
 Object.defineProperty(CHARACTERS, 'bgm71', { enumerable: false, value: defineCharacter({
   id: 'bgm71', proto: 'bgm71', squad: true, name: 'BGM-71', crit: 0.15, maxHp: 165, speed: 135, lockRange: 1000, dodge: 15,
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '反坦克導彈', class: 'HV', magazine: 1, pellets: 1, damage: 96, spread: 0, jitter: 0, speed: [680, 680], radius: 6, cooldown: 0.3, reloadMode: 'magazine', reload: 3.2, anim: 0.6 },
   skill: { id: 'tow', name: '充能導彈', icon: 'skill_tow', cooldown: 8,
-    desc: '主動：下一發導彈改成強化導彈，穿甲值為普通導彈的 160%，並對命中的目標額外造成 1.8 倍普攻傷害。冷卻 8 秒。\n被動「王牌小組」：每次填裝後，填裝時間減少 8%，最多減少 40%。\n被動「弱點洞悉」：連續攻擊同一個目標時，每次傷害 +10%，最多 +50%；換目標就解除。\n部署：閃避鍵改成部署（5 秒），部署後才能攻擊、不能移動；再按一次解除部署（5 秒）。單發裝填，每發反坦克導彈造成 96 撞擊傷害＋半徑 55 的濺射傷害 34，命中的目標燃燒 2 秒，穿甲值 100。' },
+    desc: '主動：下一發導彈改成強化導彈，穿甲值為普通導彈的 160%，並對命中的目標額外造成 1.8 倍普攻傷害。冷卻 8 秒。\n被動「王牌小組」：每次填裝後，填裝時間減少 8%，最多減少 40%。\n被動「弱點洞悉」：連續攻擊同一個目標時，每次傷害 +10%，最多 +50%；換目標就解除。\n強化：重裝小隊只能強化，最多 3 次；每次傷害、穿甲值、破盾值 +10%（不加生命）。\n破盾值：命中時先直接削掉目標的護盾、金盾（不會傷到生命），再計算傷害。\n部署：閃避鍵改成部署（5 秒），部署後才能攻擊、不能移動；再按一次解除部署（5 秒）。單發裝填，每發反坦克導彈造成 96 撞擊傷害＋半徑 55 的濺射傷害 34，命中的目標燃燒 2 秒，穿甲值 550（裝甲特攻）、破盾值 300。' },
   portrait: 'portrait_bgm71', radius: 40, assets: ASSETS.bgm71, runFx: false,
 }) });
 const squadOf = (D) => (D && D.squad ? SQUAD[D.id] : null);
@@ -8472,17 +8472,19 @@ function squadHit(s, hitE) {   // 導彈命中／落地
   if (hitE) {
     if (pb.weakTgt === hitE) pb.weakN = (pb.weakN || 0) + 1; else { pb.weakTgt = hitE; pb.weakN = 0; }   // 弱點洞悉
     const wk = 1 + Math.min(Q.weakMax, Q.weak * pb.weakN), base = cfg.weapon.damage * wk * mul;
-    hitEnemy.apv = Q.ap * (s.enh ? Q.enhAp : 1);
+    const ek = 1 + SQUAD_ENH * (player.enh || 0);   // 強化：穿甲值、破盾值 +10%／段
+    hitEnemy.apv = Q.ap * (s.enh ? Q.enhAp : 1) * ek;
+    hitEnemy.sbv = Q.sb * ek;   // 破盾值（基礎 300，不吃傷害加成）
     hitEnemy(hitE, base, s.enh ? '#ffb36b' : '#ffd27a', false, unitCrit(player));
     if (s.enh && hitE.hp > 0) hitEnemy(hitE, cfg.weapon.damage * Q.enhMul * wk * mul, '#ff8a3d', false, unitCrit(player));   // 強化導彈：額外 1.8 倍普攻
-    hitEnemy.apv = 0;
+    hitEnemy.apv = 0; hitEnemy.sbv = 0;
     if (hitE.hp > 0) hitE.pburnT = gameTime + Q.burn;   // 燃燒 2 秒
     if (pb.weakN > 0) floatText(hitE.x, hitE.y - 74, '弱點 +' + Math.round((wk - 1) * 100) + '%', '#ffe27a');
     if (hitE.hp <= 0) killEnemy(hitE);
   }
   for (let j = enemies.length - 1; j >= 0; j--) {   // 濺射（含命中的目標）
     const e = enemies[j]; if (e.hp <= 0 || Math.hypot(e.x - s.x, e.y - s.y) > Q.splashR + e.r) continue;
-    hitEnemy(e, Q.splash * mul, '#ff9a5a', true, unitCrit(player)); if (e.hp <= 0) killEnemy(e);
+    hitEnemy(e, Q.splash * mul, '#ff9a5a', true, unitCrit(player));   // 濺射：沒有穿甲值、破盾值 if (e.hp <= 0) killEnemy(e);
   }
   blasts.push({ x: s.x, y: s.y, r: Q.splashR, life: 0.4, max: 0.4, level: s.enh ? 3 : 2 });
   burst(s.x, s.y, '#ffb347', 14); burst(s.x, s.y, '#ff6b3d', 9); shake = Math.max(shake, s.enh ? 6 : 4); sfx.boom();
@@ -9417,7 +9419,7 @@ function buildCodex(id) {
     const Q = SQUAD[D.id], put = (k, v) => { const r = rows.find((x) => x[0] === k); if (r) { r[0] = v[0]; r[1] = v[1]; } };
     put('射程（電腦）', ['射程', D.lockRange]); put('射程（手機）', ['穿甲值', Q.ap]);
     put('閃避冷卻', ['部署時間', Q.dep + ' 秒']); put('閃避次數', ['濺射', '半徑 ' + Q.splashR + '、傷害 ' + Q.splash]);
-    put('射速', ['裝填方式', '單發裝填']); put('換彈', ['填裝', fmt(w.reload, 2) + ' 秒']); 
+    put('射速', ['裝填方式', '單發裝填']); rows.push(['破盾值', Q.sb], ['強化', '最多 3 次，每次 +10%']); put('換彈', ['填裝', fmt(w.reload, 2) + ' 秒']); 
   }
   const dl = document.createElement('dl'); dl.className = 'stat-grid';
   for (const [k, v] of rows) { const d = document.createElement('div'); const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; d.append(dt, dd); dl.appendChild(d); }
@@ -11140,7 +11142,8 @@ const MECH_VISION = 900;   // 九頭蛇的夜戰視野
 const teamSees = (e) => !isNight() || (isDef() && (Math.hypot(e.x, e.y - DEF.yb - 110) < 680 || Math.hypot(e.x, e.y - DEF.yb - 400) < 580)) || nightOrder().some((u) => Math.hypot(e.x - u.x, e.y - u.y) <= visionOf(u)) || clones.some((c) => c.mech && Math.hypot(e.x - c.x, e.y - c.y) <= MECH_VISION);
 const NIGHT_HG_ACC = 0.2;   // 隊伍增益：隊伍裡每有一名手槍人形，全隊命中 +20%（抵銷敵人的迴避率，最低扣到 0）
 const nightAcc = () => (isNight() && !phase.day && player && (state === 'play' || state === 'pause') ? NIGHT_HG_ACC * nightOrder().filter((u) => u.def.weapon.class === 'HG').length : 0);
-const enhMul = (u) => (u && u.guardMul) || Math.pow(NIGHT_ENH.mul, (u && u.enh) || 0);   // guardMul：滅星行動的防禦人形（固定倍率）
+const enhMul = (u) => (u && u.guardMul) || (u && (u.def || (u === player ? cfg : null) || {}).squad ? 1 + SQUAD_ENH * (u.enh || 0) : Math.pow(NIGHT_ENH.mul, (u && u.enh) || 0));   // 重裝小隊：每段 +10% 傷害（不加生命）
+const SQUAD_ENH = 0.1;   // guardMul：滅星行動的防禦人形（固定倍率）
 const enhHeads = (u) => Math.min(4, (u && u.enh) || 0);   // 技能判定人數時：強化 N 段＝擴編 N 次（五段也只算 4 次）
 const guardCount = () => (isDef() ? clones.filter((c) => c.defGuard && c.hp > 0).length : 0);   // 防禦人形：每個只算一個人頭
 let nightComms = 0, commItems = [], commClock = 0, station = null, nightSwapCd = 0, nightTeam = [];
@@ -11155,6 +11158,10 @@ function nightEnhance() {
   const D = cfg, cost = expandCost(D), lv = player.enh || 0;
   if (state !== 'play' || partCount < cost || lv >= enhMax()) return;
   partCount -= cost; player.enh = lv + 1;
+  if (D.squad) {   // 重裝小隊：只強化傷害、穿甲值、破盾值（各 +10%／段），不加生命
+    const p = Math.round(SQUAD_ENH * player.enh * 100);
+    burst(player.x, player.y, '#f9cf70', 18); floatText(player.x, player.y - 90, '強化 Lv.' + player.enh + '（傷害、穿甲值、破盾值 +' + p + '%）', '#f9cf70'); sfx.skill(); updateParts(); return;
+  }
   player.maxHp *= NIGHT_ENH.mul; player.hp = Math.min(player.maxHp, player.hp * NIGHT_ENH.mul); updateHp();
   burst(player.x, player.y, '#f9cf70', 18); floatText(player.x, player.y - 56, '強化 Lv.' + player.enh + '（傷害、生命 ×' + enhMul(player).toFixed(2).replace(/\.?0+$/, '') + '）', '#f9cf70'); sfx.skill();
   updateParts();
@@ -14768,8 +14775,21 @@ function segmentedHit(e, b, D) {
   }
   return any;
 }
+/* 破盾值（hitEnemy.sbv）：打在護盾上時先算——直接削掉目標的金盾、護盾（最多削到 0），不會轉成對生命的傷害；之後子彈本身的傷害照常計算
+   沒有特別設定就是 0（跟穿甲值一樣）；基礎值每個單位自己訂（BGM-71：300），只受「增加／減少破盾值」的效果影響 */
+function breakShield(e) {
+  let v = hitEnemy.sbv || 0; if (v <= 0) return;
+  hitEnemy.sbv = 0;
+  if (e.gold && e.gold.length) v = absorbGold(e, v);
+  const S0 = e.fighter ? null : e.boss ? e.B : e.T, m0 = e.shieldMax || (S0 && S0.shield); if (e.shield == null && m0) e.shield = m0;
+  if (v > 0 && e.shield > 0) {
+    const use = Math.min(e.shield, v); e.shield -= use; burst(e.x, e.y - 10, '#8fd0ff', 5); floatText(e.x + rand(-10, 10), e.y - 46, '破盾 ' + Math.round(use), '#8fd0ff');
+    if (e.shield <= 0) { if (S0) e.shieldT = S0.shieldRegen; floatText(e.x, e.y - (e.boss ? 110 : 50), '護盾破壞', '#8fd0ff'); burst(e.x, e.y, '#8fd0ff', 12); }
+  }
+}
 function hitEnemy0(e, dmg, color, small, atkCrit) {
   if (e.boss && e.ffT > 0) { if (!(e.ffTxt > gameTime)) { floatText(e.x, e.y - 70, '立場盾', '#9fe8ff'); e.ffTxt = gameTime + 0.4; } hitEnemy.lastCrit = false; return 0; }   // 立場盾（88號超新星機甲的被動）：不受任何傷害
+  breakShield(e);   // 破盾值：先削護盾
   const pn = hitEnemy.bond ? 0 : preyN(e);   // 獵物標記層數（羈絆追加段本身不再吃 +1／層）
   // 暴擊率＝自身暴擊率 ± 自身給予的暴擊增益 ± 他人給予的暴擊增益 ＋ 目標易傷（亨利的易傷、稻草人蓄力時的易傷），限制在 0～100%
   const vuln = (e.debuffT > 0 ? e.vuln || 0 : 0) + (e.selfVuln || 0) + (e.marked ? CHARACTERS.deagle.skill.vuln : 0);   // 威懾印記的標記：易傷 10%
