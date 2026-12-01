@@ -10297,6 +10297,7 @@ function defIntroPlay(loadAll) {
   return p;
 }
 function startGame() {
+  resetAlliances();   // 陣營同盟回到預設（各陣營互相敵對）
   if (selectedLevel === 'defense' || selectedLevel === 'collapse') { defLobby = defLobby || defDefaultLobby(); defLobby.slots = defLobby.slots.filter((x) => CHARACTERS[x.id]); defSquad = defLobby.slots.map((x) => x.id); }   // 滅星行動：大廳裡的 AI 隊友
   for (const k in capBlock) delete capBlock[k]; smoothT = 0; perfMs = perfN = 0;   // 自動畫質：每次開局都重新往上試
   if (gameLoading) return;
@@ -11443,12 +11444,37 @@ function nightSwap(a, oldDead) {
 function nightSwapNext(dir = 1) { if (isDef()) { if (player.defDown) defSpecNext(dir); return !!player.defDown; } /* 滅星行動：不能切換到 AI 隊友身上 */ const t = nightStep(dir); if (!t || nightSwapCd > 0) return false; return nightSwap(t, false); }
 // 隊友 AI：用雲圖對戰的 AI（普通 AI／精銳 AI，含技能、躲子彈），在一個暫時的對戰沙盒裡跑
 const NIGHT_VS = { myTeam: 'blue', night: true, intel: {}, score: { blue: 0, red: 0 } };
-// 單位所屬的陣營：'p'＝玩家這一方（玩家、擴編／友方人形、防禦人形、訓練場坦克駕駛員和坦克、對戰的友隊）；'e'＝敵方；null＝不知道（照子彈原本的隊伍）
-function unitSide(u) {
+/* ═════ 陣營系統 ═════
+   每個單位屬於一個陣營（編號）；子彈記下射手的陣營。不同陣營預設彼此敵對，除非結為同盟；同陣營彼此友好。
+   0＝空陣營：不跟任何人敵對也不友好（例如滅星行動還沒連線的九頭蛇；連線後變成 1 號）
+   1＝玩家原始所在的陣營（格里芬）
+   2＝鐵血、3＝正規軍、4＝帕拉蒂斯、5＝未知勢力、6＝訓練場的對練對手、9＝一般敵對（沒指定勢力的敵人、對戰的敵隊）
+   7、8、10 以後：保留給之後的劇情（例如同一勢力裡叛變、分裂出來的部隊）
+   單位可以用 u.faction 直接指定（劇情中途轉換陣營）；同盟用 setAlliance(a, b, true/false) 調整（例如之後的劇情裡鐵血與格里芬結盟） */
+const FACTION = { NONE: 0, PLAYER: 1, SF: 2, KCCO: 3, PARA: 4, UNKNOWN: 5, SPAR: 6, HOSTILE: 9 };
+const FACTION_NAME = { 0: '空陣營', 1: '玩家陣營（格里芬）', 2: '鐵血', 3: '正規軍', 4: '帕拉蒂斯', 5: '未知勢力', 6: '訓練對手', 9: '敵對單位' };
+const FAC_KEY = { sv: FACTION.SF, sf: FACTION.SF, kcco: FACTION.KCCO, para: FACTION.PARA };   // 塌縮之谷原本用的勢力代號（e.fac）
+const factionAllies = new Set();   // 'a|b'（a < b）
+const facPair = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+function setAlliance(a, b, on = true) { if (a === b) return; if (on) factionAllies.add(facPair(a, b)); else factionAllies.delete(facPair(a, b)); }
+const resetAlliances = () => factionAllies.clear();   // 每局開始：回到預設（全部互相敵對）
+function factionsHostile(a, b) {   // true＝敵對；false＝友好或空陣營；null＝不知道
+  if (a == null || b == null) return null;
+  if (a === FACTION.NONE || b === FACTION.NONE) return false;
+  if (a === b) return false;
+  return !factionAllies.has(facPair(a, b));
+}
+function unitFaction(u) {
   if (!u || typeof u !== 'object') return null;
-  if (u === player || u.clone || u.nightAlly || u.defGuard || u.crewNpc || (typeof trainVeh !== 'undefined' && u === trainVeh) || (typeof aiAllies !== 'undefined' && aiAllies.includes(u))) return 'p';
-  if (u.vsTeam) return vs ? (u.vsTeam === vs.myTeam ? 'p' : 'e') : u.vsTeam === NIGHT_VS.myTeam ? 'p' : 'e';
-  if (u.npcFoe || u.T || u.boss || u.fighter || enemies.includes(u)) return 'e';
+  if (u.faction != null) return u.faction;                                        // 直接指定
+  if (u.fac != null && FAC_KEY[u.fac] != null) return FAC_KEY[u.fac];             // 塌縮之谷的勢力
+  if (u.mech && u.parked) return FACTION.NONE;                                    // 還沒連線的九頭蛇
+  if (u === player || u.clone || u.nightAlly || u.defGuard || u.crewNpc || (typeof trainVeh !== 'undefined' && u === trainVeh) || (typeof aiAllies !== 'undefined' && aiAllies.includes(u))) return FACTION.PLAYER;
+  if (u.vsTeam) { const my = vs ? vs.myTeam : NIGHT_VS.myTeam; return u.vsTeam === my ? FACTION.PLAYER : FACTION.HOSTILE; }
+  if (u.npcFoe) return FACTION.SPAR;
+  if (u.T && u.T.faction != null) return u.T.faction;
+  if (u.B && u.B.faction != null) return u.B.faction;
+  if (u.T || u.boss || u.fighter || enemies.includes(u)) return FACTION.HOSTILE;
   return null;
 }
 let nightProxy = null;
@@ -11932,6 +11958,7 @@ function defMechStart(n) {
     m.parked = false; const w = DEF.walls.indexOf(m.park.wall); if (w >= 0) DEF.walls.splice(w, 1);
     const T = HYDRA_M, c = { mech: true, clone: true, T, def: MECH_DEF, x: m.park.x, y: m.park.y + 30, r: T.radius, hp: T.hp, maxHp: T.hp, ammo: T.magazine, reloadT: 0, cool: 0, mgCd: 0,
       atkT: 9, phase: rand(0, 6), faceLeft: true, aim: Math.PI, moving: false, sweepT: null, effects: [], invT: 0, shield: 0, slot: [0, 0] };
+    c.faction = FACTION.PLAYER; m.faction = FACTION.NONE;   // 停機時空陣營，連線後屬於玩家陣營
     clones.push(c); if (k === 0) { defPilot = c; c.mechAcc = 0.2; }   // 玩家操作的九頭蛇：命中率永久 +20%
     burst(c.x, c.y - 30, '#7fd4ff', 20);
   });
@@ -19656,8 +19683,9 @@ function update(dt) {
     }
     if (b.elec) { b.vy -= 34 * dt; if (Math.random() < 0.8) particles.push({ x: b.x + rand(-5, 5), y: b.y + rand(-5, 5), vx: rand(-40, 40) - b.vx * 0.05, vy: rand(-40, 40) - b.vy * 0.05, life: 0.3, max: 0.3, color: Math.random() < 0.5 ? '#7fd4ff' : '#c8f0ff' }); }
     // 陣營保險：子彈記下射手所屬的陣營（第一次檢查時決定）；射手是我方的子彈不會傷到我方（玩家、隊友、坦克），射手是敵方的子彈不會傷到敵人
-    if (b.side === undefined) b.side = b.reflected ? b.team : (unitSide(b.src || b.own) || b.team);
-    if (b.side !== b.team && !b.reflected) continue;   // 隊伍標記跟射手陣營對不上：不打任何人（只是飛過去），避免友傷
+    if (b.faction === undefined) b.faction = unitFaction(b.src || b.own) ?? (b.team === 'p' ? unitFaction(player) : null);   // 沒記射手的我方子彈＝玩家打的   // 子彈記下射手的陣營（第一次檢查時）
+    const bFac = b.reflected ? null : b.faction;   // 被反彈的子彈：不套陣營判斷（反彈者的子彈照打）
+    if (b.team === 'e' && factionsHostile(bFac, unitFaction(player) ?? FACTION.PLAYER) === false) continue;   // 射手跟玩家這邊不敵對：不會傷到玩家、隊友、坦克（只是飛過去）
     let hit = false; curAtk = b.team === 'e' ? b.own || (b.src !== player ? b.src : null) || null : null;
     if (b.team === 'e' && pAnts.length) {   // 協議同歸召喚的兵蟻也會被敵人的子彈打到
       const ant = pAnts.find((a) => a.hp > 0 && Math.hypot(b.x - a.x, b.y - a.y) < b.r + a.r);
@@ -19721,6 +19749,7 @@ function update(dt) {
         }
         if (e.jumpT > 0) continue;   // 偵查士跳躍中：子彈打不到
         if (e.dodgeT > 0) continue;  // 切割者閃避中：子彈打不到
+        if (factionsHostile(bFac, unitFaction(e)) === false) continue;   // 陣營：同盟、同陣營、空陣營 → 子彈穿過去
         if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {
           hitEnemy.bul = b;   /* 普通攻擊：給獵物標記／忤逆小隊羈絆判斷 */
           if (e.npcFoe) e.lastHitVx = b.vx;   // 敵對 NPC：記下最後一發子彈的來向（決定往哪邊倒）
