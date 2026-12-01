@@ -6258,8 +6258,8 @@ function vsShoot(f, shooter, ang) {
     const six = f.buffT > 0 && sk && sk.id === 'sixkill';
     const b = { x: mz.x, y: mz.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, pellet: wp.pellets > 1, dist: 0, src: shooter, vsShot: true, lacer, purple: false, six, mask: masked, kb: kbRoll(D, effSum(f, 'kbP')), shred: effSum(shooter, 'shred') > 0, apv: apOf(f, D), special: spc ? sk.overflow : 0, flat: effSum(f, 'dmgFlat'), cdm: effSum(f, 'critDmg') + drinkCdm(D, true) };
     if (ally) Object.assign(b, { team: 'p', def: D, buff, res: buff, crit, segs, ap: !!(md && md.ap), fromClone: true });
-    if (omniOn(f)) Object.assign(b, { style: 'plasma', thin: 0.55, thru: ally });   // 全能戰術：電漿子彈（友隊的會穿透敵人）
     else Object.assign(b, { team: 'e', vsBase: (wp.damage + effSum(f, 'dmgFlat') - sunFv) * buff + Math.min(SUN_SK().dollCap, sunFv * buff), segs, critP: crit, pierce: !!(md && md.ap), pierceShield: !!(sk && sk.id === 'deter'), purpleMult: (sk && sk.purpleMult) || 2, dmg: (wp.damage + effSum(f, 'dmgFlat')) * buff });   // 敵隊：暴擊、易傷、分段在命中時才判定
+    if (omniOn(f)) Object.assign(b, { style: 'plasma', thin: 0.55, thru: ally });   // 全能戰術：電漿子彈（友隊的會穿透敵人）
     if (spSG) { b.segs = { n: 2, pct: 1 }; b.kb = 6; b.spShell = true; }
     if (bs) { b.sp327 = true; if (ally) b.xdmg = bsX; else { b.vsBase += bsX; b.dmg += bsX; } }
     if (!ally && inSun(f)) b.sunFix = SUN_SK().fix;   // 太陽領域：固定傷害（打到我方時另外加，不受護甲）
@@ -8457,6 +8457,8 @@ Object.defineProperty(CHARACTERS, 'm2b14', { enumerable: false, value: defineCha
     desc: '主動：下一發砲彈改成陣地轟炸，對半徑 150 內造成 1.8 倍普攻傷害的爆炸，並對 151～300 的範圍造成濺射傷害。冷卻 10 秒。\n被動「皮肉教訓」：命中沒有護盾的目標時，額外造成一次 0.25 倍普攻傷害。\n被動「干擾帷幕」：砲彈有 14% 機率讓被命中的目標（濺射波及不算）傷害、命中各降低 12%，持續 5 秒。\n部署：閃避鍵改成部署（3.2 秒），部署後才能攻擊、不能移動；再按一次解除部署（3.2 秒）。按下開火後約 0.5 秒砲彈滑到砲管底部才會發射，砲彈高拋、落地比榴彈慢。每發砲彈對半徑 60 內造成 75 爆炸傷害（命中），61～100 的範圍造成 30 濺射傷害；穿甲值 55、破盾值 50。單發裝填，填裝 1.8 秒。' },
   portrait: 'portrait_m2b14', radius: 40, assets: ASSETS.m2b14, runFx: false,
 }) });
+// 重裝小隊搭乘坦克（多人成員組的加成）：最大移動速度 +25%、主砲填裝 −20%；砲塔上不畫人形
+const SQUAD_CREW = { speed: 1.25, reload: 0.8 };
 const squadOf = (D) => (D && D.squad ? SQUAD[D.id] : null);
 const squadEk = () => 1 + SQUAD_ENH * (player.enh || 0);   // 強化：穿甲值、破盾值 +10%／段
 // 傷害倍率；MK-47「耐受反制」：別人給的攻擊降低不算
@@ -10421,6 +10423,7 @@ function vehUse(only) {   // only：'summon'（B）／'ride'（T）；不給＝�
     burst(trainVeh.x, trainVeh.y, '#ffd76a', 18); floatText(trainVeh.x, trainVeh.y - 90, T.name, '#ffd76a');
   } else if (a.id === 'board') {
     if (trainVeh.rider === trainCrew && trainCrew) { crewEject(); floatText(trainVeh.x, trainVeh.y - 110, '跟駕駛員交換', '#9fe6a0'); }   // 駕駛員下車，玩家上車
+    if (cfg.squad && player.pb) { player.pb.dep = 0; player.pb.depDir = 0; player.pb.burstN = 0; player.pb.pendT = 0; player.pb.aiming = false; }   // 重裝小隊上車：收起部署
     const V = trainVeh; player.ride = V; V.rider = player; player.r0 = player.r; player.r = V.r; player.x = V.x; player.y = V.y; player.prone = 0; V.thr = 0; updateHp();
     player.stowed = clones.filter((c) => !c.nightAlly); clones = clones.filter((c) => c.nightAlly);
     const ic = ASSETS.ui[V.equip ? V.equip.icon : 'veh_slot']; $('skillImg').src = ic; $('tSkillImg').src = ic; $('skillBtn').title = '坦克裝備（Q）'; $('tDodge').textContent = '機槍'; $('tReload').textContent = '引信'; $('tAmmo').hidden = false; updateSkill();   // 技能鍵＝坦克裝備、閃避鍵＝車頂機槍   // 擴編人形：收進車裡（不畫、打不到、不行動），下車再放出來
@@ -10540,7 +10543,7 @@ function vehHud(V) {
   if (!V._hud) { V._hud = true; $('ammoLabel').innerHTML = '<img src="' + ASSETS.ui[am.icon] + '" alt="" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;border-radius:3px">主砲　' + am.name + (am.fuze ? '（' + vehFuzeName(V) + '）' : ''); }
   $('ammoNum').textContent = V.reload > 0 ? '填裝中 ' + V.reload.toFixed(1) + ' 秒' : '就緒';   // 只顯示主砲（機槍不顯示）
   $('ammoNum').style.color = V.reload > 0 ? 'var(--danger)' : '';
-  $('reloadBar').style.width = V.reload > 0 ? (100 * (1 - V.reload / T.reload)) + '%' : '0';
+  $('reloadBar').style.width = V.reload > 0 ? (100 * (1 - V.reload / (V.reloadMax || T.reload))) + '%' : '0';
 }
 function vehExit() {
   const V = player.ride; if (!V) return;
@@ -10687,7 +10690,8 @@ function vehFire() {
   const am = T.ammo[V.ammo || 0], m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m));
   if (!vehArcOk(V, A).ok) return false;   // 砲管還沒轉到位：先不開火（瞄準方向已經卡在射界內）
   vehShots.push({ am, gx: m.x, gy: m.y, h: m.h, dx: Math.cos(A), dy: Math.sin(A), t: 0, d: 0, sabot: true, prox: !!am.fuze && V.fuze === 'prox' });
-  V.reload = T.reload; V.recoil = 1; V.jolt = 1; shake = Math.max(shake, 7); abramsShotSfx(true, null, T.reload);   // 艾布蘭炮聲：艙內＋艙外合體＋裝彈機
+  const RL = T.reload * (cfg.squad ? SQUAD_CREW.reload : 1); V.reloadMax = RL;   // 重裝小隊搭乘：填裝 −20%
+  V.reload = RL; V.recoil = 1; V.jolt = 1; shake = Math.max(shake, 7); abramsShotSfx(true, null, RL);   // 艾布蘭炮聲：艙內＋艙外合體＋裝彈機
   vehFx.push({ kind: 'flash', gx: m.x + Math.cos(A) * 10, gy: m.y + Math.sin(A) * 10, h: m.h, r: 16, life: 0.09, max: 0.09 });
   for (let i = 0; i < 14; i++) { const sp = rand(60, 420) * (i < 9 ? 1 : 0.35), a = A + rand(-0.35, 0.35) + (i >= 9 ? rand(-1.6, 1.6) : 0);
     vehFx.push({ kind: 'smoke', gx: m.x, gy: m.y, h: m.h + rand(-2, 2), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vh: rand(4, 30), r: rand(5, 9), gr: rand(18, 34), life: rand(1.0, 1.8), max: 1.8, drag: 3.2 }); }
@@ -10875,7 +10879,7 @@ function drawVehicle(V) {
   // ── 砲塔組：翻面中心在車身上的位置跟著車身方向；砲塔自己的方向跟著瞄準
   ctx.translate(hs * (T.piv[0] - T.ax) + hx, T.piv[1] - T.ay + ty); ctx.scale(V.tsx, 1); ctx.translate(-T.piv[0], -T.piv[1]);
   const u = V.rider;
-  if (u) {   // 人形立繪：畫在砲塔組最底下（不會蓋到砲塔上的武器），只露出腰部以上
+  if (u && !((u === player ? cfg : u.def) || {}).squad) {   // 人形立繪：畫在砲塔組最底下（不會蓋到砲塔上的武器），只露出腰部以上；重裝小隊（整組人）不畫
     const D = u === player ? cfg : u.def, im = D && vehImg(D.portrait), nm = D && D.codexCls === 'NPC' && ASSETS[D.sprite] && ASSETS[D.sprite].meta, pv = D && !nm && D.frames ? (imgs[D.id] || {})[D.frames.preview] : null;
     if (im && nm && nm.rects && nm.rects.w01) {   // NPC 駕駛（雲圖對戰的格里芬步戰協同組）：人物高度＝待機圖裡從頭頂到腳底
       const r = nm.rects.w01, k = Math.max(20, nm.cy - r[1]) * nm.scale * T.doll / T.sc / im.naturalHeight, ch = im.naturalHeight * T.cut;
@@ -11439,6 +11443,14 @@ function nightSwap(a, oldDead) {
 function nightSwapNext(dir = 1) { if (isDef()) { if (player.defDown) defSpecNext(dir); return !!player.defDown; } /* 滅星行動：不能切換到 AI 隊友身上 */ const t = nightStep(dir); if (!t || nightSwapCd > 0) return false; return nightSwap(t, false); }
 // 隊友 AI：用雲圖對戰的 AI（普通 AI／精銳 AI，含技能、躲子彈），在一個暫時的對戰沙盒裡跑
 const NIGHT_VS = { myTeam: 'blue', night: true, intel: {}, score: { blue: 0, red: 0 } };
+// 單位所屬的陣營：'p'＝玩家這一方（玩家、擴編／友方人形、防禦人形、訓練場坦克駕駛員和坦克、對戰的友隊）；'e'＝敵方；null＝不知道（照子彈原本的隊伍）
+function unitSide(u) {
+  if (!u || typeof u !== 'object') return null;
+  if (u === player || u.clone || u.nightAlly || u.defGuard || u.crewNpc || (typeof trainVeh !== 'undefined' && u === trainVeh) || (typeof aiAllies !== 'undefined' && aiAllies.includes(u))) return 'p';
+  if (u.vsTeam) return vs ? (u.vsTeam === vs.myTeam ? 'p' : 'e') : u.vsTeam === NIGHT_VS.myTeam ? 'p' : 'e';
+  if (u.npcFoe || u.T || u.boss || u.fighter || enemies.includes(u)) return 'e';
+  return null;
+}
 let nightProxy = null;
 function nightTrackVel(dt) {   // 夜戰／滅星行動：記錄敵人的移動速度（精銳 AI 預判瞄準用）
   if (dt <= 0) return;
@@ -19236,13 +19248,13 @@ function update(dt) {
   if (vsDead()) { dx = 0; dy = 0; }   // 對戰：倒下等待重生
   if (defPilot) { defPilot.inX = dx; defPilot.inY = dy; dx = 0; dy = 0; }   // 滅星行動：操作九頭蛇時，本人留在原地
   if (player.stunT > 0) { dx = 0; dy = 0; }   // 眩暈：不能移動
-  if (cfg.squad && player.pb && ((player.pb.dep || 0) > 0 || player.pb.depDir)) { dx = 0; dy = 0; }   // 重裝小隊：部署中、部署後不能移動
+  if (cfg.squad && !player.ride && player.pb && ((player.pb.dep || 0) > 0 || player.pb.depDir)) { dx = 0; dy = 0; }   // 重裝小隊：部署中、部署後不能移動
   if (cfg.proto && player.pb && (player.pb.busy || ((cfg.proto === 'witch' || cfg.proto === 'moth') && player.wantsFire && player.ammo > 0 && !(player.reload > 0)))) { dx = 0; dy = 0; }   // 協議同歸：施放技能時站定；干擾者、獵手開火時也不能移動（沒有走射能力）   // 協議同歸：施放特殊攻擊／第二種普通攻擊時站定
   if (player.airT > 0) { dx = 0; dy = 0; player.airT -= dt; moveWithCover(player, player.akx * dt, player.aky * dt); }   // 被打飛滯空：不能移動
   if (player.ride) [dx, dy] = vehDrive(dt, dx, dy);   // 搭乘載具：加速、滑停、煞車
   const len = Math.hypot(dx, dy), mag = Math.min(1, len);
   player.moving = len > 0.08;
-  let spd = player.ride ? player.ride.speed * player.ride.thr * speedMul(player) : (cfg.speed + effSum(player, 'spdFlat')) * speedMul(player) * (player.huntAim > 0 ? 0 : 1);   // 搭乘載具：用載具的速度   // 連鎖狂獵瞄準中不能移動   // 減速效果會降低移動速度；spdFlat＝裝備的移速 +固定值
+  let spd = player.ride ? player.ride.speed * player.ride.thr * speedMul(player) * (cfg.squad ? SQUAD_CREW.speed : 1) : (cfg.speed + effSum(player, 'spdFlat')) * speedMul(player) * (player.huntAim > 0 ? 0 : 1);   // 搭乘載具：用載具的速度   // 連鎖狂獵瞄準中不能移動   // 減速效果會降低移動速度；spdFlat＝裝備的移速 +固定值
   if (!Number.isFinite(player.mgSpd)) player.mgSpd = 1;   // 保險：機槍移動倍率壞掉時復原
   if (mgOn(player) && !player.ride) {   // 搭乘載具：不套用機槍人形的「停下／趴下才能開火」（坦克可以邊開邊打）
     mgUpdate(dt, player.moving, (mouseDown || fireHeld || keys.has('Space') || keys.has('KeyJ')));
@@ -19643,6 +19655,9 @@ function update(dt) {
       a += clamp(d, -b.home.turn * dt, b.home.turn * dt); b.vx = Math.cos(a) * b.home.speed; b.vy = Math.sin(a) * b.home.speed + 34 * dt;
     }
     if (b.elec) { b.vy -= 34 * dt; if (Math.random() < 0.8) particles.push({ x: b.x + rand(-5, 5), y: b.y + rand(-5, 5), vx: rand(-40, 40) - b.vx * 0.05, vy: rand(-40, 40) - b.vy * 0.05, life: 0.3, max: 0.3, color: Math.random() < 0.5 ? '#7fd4ff' : '#c8f0ff' }); }
+    // 陣營保險：子彈記下射手所屬的陣營（第一次檢查時決定）；射手是我方的子彈不會傷到我方（玩家、隊友、坦克），射手是敵方的子彈不會傷到敵人
+    if (b.side === undefined) b.side = b.reflected ? b.team : (unitSide(b.src || b.own) || b.team);
+    if (b.side !== b.team && !b.reflected) continue;   // 隊伍標記跟射手陣營對不上：不打任何人（只是飛過去），避免友傷
     let hit = false; curAtk = b.team === 'e' ? b.own || (b.src !== player ? b.src : null) || null : null;
     if (b.team === 'e' && pAnts.length) {   // 協議同歸召喚的兵蟻也會被敵人的子彈打到
       const ant = pAnts.find((a) => a.hp > 0 && Math.hypot(b.x - a.x, b.y - a.y) < b.r + a.r);
