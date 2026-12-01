@@ -8418,14 +8418,14 @@ for (const id of PROTO_IDS) {
    ・技能「充能導彈」：下一發變成強化導彈（穿甲 ×1.6、對命中的目標額外 1.8 倍普攻傷害），冷卻 8 秒
    ・被動「王牌小組」：每填裝一次，填裝時間 −8%（最多 −40%）
    ・被動「弱點洞悉」：連續打同一個目標，每次 +10% 傷害（最多 +50%），換目標就重來
-   ・跟協議同歸一樣只開放測試模式、菁英對決（AI 隊友、擴編人形、對戰都還不支援）*/
-const SQUAD = { bgm71: { sb: 300, dep: 5, fireAnim: 0.6, ace: 0.08, aceMax: 0.4, weak: 0.1, weakMax: 0.5, splashR: 55, splash: 34, burn: 2, ap: 550, enhAp: 1.6, enhMul: 1.8, speed: 680, turn: 2.6 } };
+   ・只開放測試模式、訓練場（支援型單位；AI 隊友、擴編人形、對戰都還不支援）*/
+const SQUAD = { bgm71: { hold: 0.6, sb: 300, dep: 5, fireAnim: 0.6, ace: 0.08, aceMax: 0.4, weak: 0.1, weakMax: 0.5, splashR: 55, splash: 34, burn: 2, ap: 550, enhAp: 1.6, enhMul: 1.8, speed: 680, turn: 2.6 } };
 Object.defineProperty(CHARACTERS, 'bgm71', { enumerable: false, value: defineCharacter({
   id: 'bgm71', proto: 'bgm71', squad: true, name: 'BGM-71', crit: 0.15, maxHp: 165, speed: 135, lockRange: 1000, dodge: 15,
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '反坦克導彈', class: 'HV', magazine: 1, pellets: 1, damage: 96, spread: 0, jitter: 0, speed: [680, 680], radius: 6, cooldown: 0.3, reloadMode: 'magazine', reload: 3.2, anim: 0.6 },
   skill: { id: 'tow', name: '充能導彈', icon: 'skill_tow', cooldown: 8,
-    desc: '主動：下一發導彈改成強化導彈，穿甲值為普通導彈的 160%，並對命中的目標額外造成 1.8 倍普攻傷害。冷卻 8 秒。\n被動「王牌小組」：每次填裝後，填裝時間減少 8%，最多減少 40%。\n被動「弱點洞悉」：連續攻擊同一個目標時，每次傷害 +10%，最多 +50%；換目標就解除。\n強化：重裝小隊只能強化，最多 3 次；每次傷害、穿甲值、破盾值 +10%（不加生命）。\n破盾值：命中時先直接削掉目標的護盾、金盾（不會傷到生命），再計算傷害。\n部署：閃避鍵改成部署（5 秒），部署後才能攻擊、不能移動；再按一次解除部署（5 秒）。單發裝填，每發反坦克導彈造成 96 撞擊傷害＋半徑 55 的濺射傷害 34，命中的目標燃燒 2 秒，穿甲值 550（裝甲特攻）、破盾值 300。' },
+    desc: '主動：下一發導彈改成強化導彈，穿甲值為普通導彈的 160%，並對命中的目標額外造成 1.8 倍普攻傷害。冷卻 8 秒。\n被動「王牌小組」：每次填裝後，填裝時間減少 8%，最多減少 40%。\n被動「弱點洞悉」：連續攻擊同一個目標時，每次傷害 +10%，最多 +50%；換目標就解除。\n破盾值：命中時先直接削掉目標的護盾、金盾（不會傷到生命），再計算傷害。\n部署：閃避鍵改成部署（5 秒），部署後才能攻擊、不能移動；再按一次解除部署（5 秒）。單發裝填，每發反坦克導彈造成 96 撞擊傷害＋半徑 55 的濺射傷害 34，命中的目標燃燒 2 秒，穿甲值 550（裝甲特攻）、破盾值 300。' },
   portrait: 'portrait_bgm71', radius: 40, assets: ASSETS.bgm71, runFx: false,
 }) });
 const squadOf = (D) => (D && D.squad ? SQUAD[D.id] : null);
@@ -8440,18 +8440,21 @@ function squadTick(dt) {
   if (pb.dep == null) { pb.dep = 0; pb.depDir = 0; pb.aceN = 0; }
   if (pb.depDir) {
     pb.dep = clamp(pb.dep + pb.depDir * dt / Q.dep, 0, 1);
-    if ((pb.depDir > 0 && pb.dep >= 1) || (pb.depDir < 0 && pb.dep <= 0)) { floatText(player.x, player.y - 90, pb.depDir > 0 ? '部署完成' : '可以移動', '#ffd27a'); pb.depDir = 0; }
+    if ((pb.depDir > 0 && pb.dep >= 1) || (pb.depDir < 0 && pb.dep <= 0)) {
+      if (pb.depDir > 0) pb.holdT = Q.hold;   // 部署完：先維持部署時的方向一下，再轉向準星
+      else player.faceLeft = pb.faceLeft;     // 解除部署完：維持目前方向（不要突然轉回去）
+      floatText(player.x, player.y - 90, pb.depDir > 0 ? '部署完成' : '可以移動', '#ffd27a'); pb.depDir = 0; }
   }
   if (pb.prevAmmo === 0 && player.ammo > 0) { pb.aceN = Math.min(Math.round(Q.aceMax / Q.ace), (pb.aceN || 0) + 1); }   // 王牌小組：填裝完成一次 −8%
   pb.prevAmmo = player.ammo;
-  pb.fireT = (pb.fireT ?? 9) + dt;
+  pb.fireT = (pb.fireT ?? 9) + dt; pb.holdT = Math.max(0, (pb.holdT || 0) - dt);
 }
 const squadReload = (u, D) => { const Q = squadOf(D), pb = u.pb || {}; return D.weapon.reload * (1 - Math.min(Q.aceMax, Q.ace * (pb.aceN || 0))) + Q.fireAnim; };   // 開火動畫 0.6 秒後才開始填裝
 function squadShoot() {
   const pb = protoPb(player), Q = squadOf(cfg);
   if (!(pb.dep >= 1) || pb.depDir || player.ammo <= 0 || player.reload > 0) return false;
   player.ammo--; updateAmmo(); sfx.shot('rifle', 'MCN');
-  pb.fireT = 0; pb.atkT = 0;
+  pb.fireT = 0; pb.atkT = 0; pb.holdT = 0; protoPb(player);   // 開火：馬上轉向準星
   const m = cfg.assets.meta, side = pb.faceLeft ? -1 : 1, mz = { x: player.x + (m.muzzle[0] - m.cx) * m.scale * side, y: player.y + (m.muzzle[1] - m.cy) * m.scale };
   // 目標：鎖定中的敵人；沒有就挑準星方向 25° 內最近的敵人（反坦克導彈會導引過去）
   let tg = protoAlive(lockedTarget) ? lockedTarget : null;
@@ -8514,7 +8517,7 @@ function protoPb(u) {
   if (!u.pb || u.pb.id !== id) u.pb = { id, B: BOSSES[id], x: u.x, y: u.y, r: 0, phase: rand(0, 6), faceLeft: false, atkT: 9, gun: 0 };
   const pb = u.pb; pb.x = u.x; pb.y = u.y;
   const firing = pb.busy || (u.shot || 0) > 0 || pb.atkT < 0.35 || (u === player && player.wantsFire && player.ammo > 0 && !(player.reload > 0));
-  if (D.squad) { if (!pb.depDir) pb.faceLeft = (pb.dep || 0) >= 1 ? Math.cos(u.angle || 0) < 0 : !!u.faceLeft; }   // 重裝小隊：部署後跟著準星左右翻轉；沒部署朝移動方向；部署中不轉
+  if (D.squad) { if (!pb.depDir && !(pb.holdT > 0)) pb.faceLeft = (pb.dep || 0) >= 1 ? Math.cos(u.angle || 0) < 0 : !!u.faceLeft; }   // 重裝小隊：部署後跟著準星左右翻轉；沒部署朝移動方向；部署中不轉
   else pb.faceLeft = firing ? Math.cos(u.angle || 0) < 0 : !!u.faceLeft;   // 沒在開火：朝移動方向；開火、施放技能時才朝準星
   pb.moving = !!u.moving && !pb.busy; pb.reloadT = u === player ? player.reload : 0;
   if (u !== player) { const s = (u.shot || 0) > 0; if (s && !pb.wasShot) { pb.atkT = 0; pb.gun++; } pb.wasShot = s; }
@@ -8523,6 +8526,11 @@ function protoPb(u) {
 function drawProtoUnit(en, ghost) {
   if (ghost) return;
   const pb = protoPb(en); pb.enemy = !!en.T;   // 影子敵人：剪影
+  if (pb.B.rank === 'squad' && !ffSkin) {   // 重裝小隊：腳下的碰撞圈（視覺輔助）
+    const q = proj(en.x, en.y); ground(q, en.x, en.y);
+    ctx.strokeStyle = en.T ? 'rgba(255,120,110,0.5)' : en.clone ? 'rgba(140,210,255,0.7)' : 'rgba(202,160,255,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(en.x, en.y, en.r, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
   ctx.save(); BOSS_DRAW[pb.id](pb); ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 function protoMuzzle(en) { const pb = protoPb(en), m = pb.B.assets.meta; if (pb.B.rank === 'squad') { const s = pb.faceLeft ? -1 : 1; return { x: pb.x + (m.muzzle[0] - m.cx) * m.scale * s, y: pb.y + (m.muzzle[1] - m.cy) * m.scale }; } return spritePoint(pb, m, (pb.gun || 0) % 2 && m.muzzle2 ? m.muzzle2 : m.muzzle); }
@@ -9277,10 +9285,8 @@ function ensureClass(cls) {
 function updatePick() {
   // 協議同歸只能在測試模式、菁英對決使用：換到其他模式時換回之前的人形
   const fb = (other) => Object.keys(CHARACTERS).find((id) => id !== other);
-  if (!protoOK()) {
-    if (CHARACTERS[selectedId].proto) selectedId = lastMain && lastMain !== subId ? lastMain : fb(subId);
-    if (subId && CHARACTERS[subId] && CHARACTERS[subId].proto) subId = lastSub && lastSub !== selectedId ? lastSub : fb(selectedId);
-  }
+  if (!charOK(CHARACTERS[selectedId])) selectedId = lastMain && lastMain !== subId ? lastMain : fb(subId);
+  if (subId && CHARACTERS[subId] && !charOK(CHARACTERS[subId])) subId = lastSub && lastSub !== selectedId ? lastSub : fb(selectedId);
   if (!CHARACTERS[selectedId].proto) lastMain = selectedId;
   if (subId && CHARACTERS[subId] && !CHARACTERS[subId].proto) lastSub = subId;
   const team_ = usesTeam();
@@ -9319,10 +9325,12 @@ function buildClassTabs(box, current, onPick, order = CLASS_ORDER) {
 }
 let selClass = 'SG', selSlot = 'main';
 const protoOK = () => selectedLevel === 'test' || selectedLevel === 'duel';   // 協議同歸：只開放測試模式、菁英對決
+const squadOK = () => selectedLevel === 'test' || selectedLevel === 'training';   // 重裝小隊（支援型）：只開放測試模式、訓練場
+const charOK = (D) => !D || (D.squad ? squadOK() : D.proto ? protoOK() : true);
 let lastMain = null, lastSub = null;   // 正在幫哪一個欄位選角色
 function openCharsel(cls) {
   selClass = cls;
-  buildClassTabs($('classTabs'), cls, openCharsel, protoOK() ? [...CLASS_ORDER, 'HV', 'PROTO'] : CLASS_ORDER);
+  buildClassTabs($('classTabs'), cls, openCharsel, [...CLASS_ORDER, ...(squadOK() ? ['HV'] : []), ...(protoOK() ? ['PROTO'] : [])]);
   const box = $('roster'); box.textContent = '';
   const ready = classLoading[cls] && charsOf(cls).every((d) => previewOf(d));
   if (!ready) setLoadingTips(true, ['selTip']);
@@ -9360,7 +9368,7 @@ function buildRoster(cls) {
 for (const card of document.querySelectorAll('#picks .pick')) card.querySelector('button').addEventListener('click', () => {
   selSlot = card.dataset.slot;
   $('charselTitle').textContent = !usesTeam() ? '選擇角色' : selSlot === 'main' ? '選擇主要角色' : '選擇副角色';
-  $('charsel').hidden = false; { const c0 = CHARACTERS[selSlot === 'sub' ? subId : selectedId].weapon.class; openCharsel((c0 === 'PROTO' || c0 === 'HV') && !protoOK() ? 'SG' : c0); }
+  $('charsel').hidden = false; { const c0 = CHARACTERS[selSlot === 'sub' ? subId : selectedId].weapon.class; openCharsel((c0 === 'PROTO' && !protoOK()) || (c0 === 'HV' && !squadOK()) ? 'SG' : c0); }
 });
 $('charselClose').addEventListener('click', () => { $('charsel').hidden = true; setLoadingTips(false, ['selTip']); $('roster').textContent = ''; releaseMenuCache(); });
 function buildLevels() {
@@ -9419,7 +9427,7 @@ function buildCodex(id) {
     const Q = SQUAD[D.id], put = (k, v) => { const r = rows.find((x) => x[0] === k); if (r) { r[0] = v[0]; r[1] = v[1]; } };
     put('射程（電腦）', ['射程', D.lockRange]); put('射程（手機）', ['穿甲值', Q.ap]);
     put('閃避冷卻', ['部署時間', Q.dep + ' 秒']); put('閃避次數', ['濺射', '半徑 ' + Q.splashR + '、傷害 ' + Q.splash]);
-    put('射速', ['裝填方式', '單發裝填']); rows.push(['破盾值', Q.sb], ['強化', '最多 3 次，每次 +10%']); put('換彈', ['填裝', fmt(w.reload, 2) + ' 秒']); 
+    put('射速', ['裝填方式', '單發裝填']); rows.push(['破盾值', Q.sb]); put('換彈', ['填裝', fmt(w.reload, 2) + ' 秒']); 
   }
   const dl = document.createElement('dl'); dl.className = 'stat-grid';
   for (const [k, v] of rows) { const d = document.createElement('div'); const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; d.append(dt, dd); dl.appendChild(d); }
