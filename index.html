@@ -8462,7 +8462,7 @@ Object.defineProperty(CHARACTERS, 'm2b14', { enumerable: false, value: defineCha
    AI：射程內有敵人 → 挑營地裡「有矮牆擋在自己跟敵人之間、離敵人最遠但還打得到」的掩體點位，走過去部署開火（部署後算趴在掩體旁，飛過矮牆的子彈打不到）
        射程 +200 內 30 秒沒有敵人 → 解除部署，在掩體點位附近走動
        沒有近戰能力、也跑不掉：敵人貼近也不解除部署逃跑，死戰到底
-   小隊的開火、技能沿用玩家的重裝小隊程式：執行時暫時把 player／cfg 換成這個單位（withUnit） */
+   操控層是 AI 自己的（挑目標、挑點位、預瞄 squadAimPtAI）；開火、技能、部署、命中用重裝小隊的戰鬥核心（傳入這個單位，用她自己的數值） */
 const SQ_CAMP = { x0: 990, x1: 1480, y0: -1080, y1: -560,
   walls: [[1090, -980, 100, 18], [1380, -980, 100, 18], [1235, -860, 110, 18], [1045, -770, 18, 100], [1440, -770, 18, 100], [1130, -660, 90, 18], [1340, -660, 90, 18]],
   rocks: [[1010, -1055, 18], [1460, -1050, 22], [1235, -1040, 16], [1240, -740, 14], [1460, -590, 18], [1235, -600, 14]] };
@@ -8470,11 +8470,6 @@ const SQ_AI = { maxGroups: 2, idle: 30, wander: 110, gap: 56, lead: 0.7 };   // 
 const sqCoverSpots = () => { const out = []; for (const [x, y, w, h] of SQ_CAMP.walls) { const g = (w > h ? h : w) / 2 + SQ_AI.gap; const W = { wx: x, wy: y, ww: w, wh: h }; if (w > h) out.push({ x, y: y - g, ...W }, { x, y: y + g, ...W }); else out.push({ x: x - g, y, ...W }, { x: x + g, y, ...W }); } return out; };
 let trainNpcAllies = [];   // 訓練場的友方 NPC（友方 NPC 操作台召喚的＋重裝小隊的護衛）
 const trainFriends = () => [...clones.filter((c) => c.aiSq && c.hp > 0), ...trainNpcAllies.filter((n) => !n.dead && n.hp > 0)];
-function withUnit(u, fn) {   // 暫時把 player／cfg 換成這個單位（AI 重裝小隊開火、她們的砲彈命中時用她們自己的數值）
-  if (!u || u === player) return fn();
-  const P0 = player, C0 = cfg, L0 = lockedTarget; player = u; cfg = u.def; lockedTarget = u.aiTgt || null;
-  try { return fn(); } finally { player = P0; cfg = C0; lockedTarget = L0; }
-}
 function trainNpcAlly(id, lead) {   // 召喚一名友方 NPC（lead＝跟著哪一組重裝小隊）
   const D = NPC_DEFS[id]; if (!D) return Promise.resolve(null);
   if (!lead && trainTeamN() >= TRAIN_ALLY_MAX) { floatText(player.x, player.y - 70, '隊伍已滿（最多 ' + TRAIN_ALLY_MAX + ' 名隊友）', '#ff8f83'); return Promise.resolve(null); }
@@ -8534,23 +8529,23 @@ function aiSquadTick(u, dt) {
   u.aiTgt = tgt; u.moving = false;
   const deployed = (pb.dep || 0) >= 1 && !pb.depDir;
   const go = (x, y, sp) => { const dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy); if (d < 6) return true; const st = Math.min(d, sp * dt); moveWithCover(u, dx / d * st, dy / d * st); u.moving = true; u.moveAngle = Math.atan2(dy, dx); if (Math.abs(dx) > 1) u.faceLeft = dx < 0; return false; };
-  withUnit(u, () => {
+  {
     if (tgt) {
       if (deployed) {
         u.angle = Math.atan2(tgt.y - u.y, tgt.x - u.x);
-        if (u.skillCd <= 0) { if (Q.kind === 'lob') { if (!(pb.burstN > 0) && !(pb.srl > 0)) { pb.aiming = true; squadShoot(); } } else squadMain(); }
-        if (u.cool <= 0 && squadShoot()) u.cool = D.weapon.cooldown;
-      } else if (pb.depDir < 0) squadToggleDeploy();   // 正在解除部署又看到敵人：改回部署
+        if (u.skillCd <= 0) { if (Q.kind === 'lob') { if (!(pb.burstN > 0) && !(pb.srl > 0)) { pb.aiming = true; squadShoot(u); } } else squadMain(u); }
+        if (u.cool <= 0 && squadShoot(u)) u.cool = D.weapon.cooldown;
+      } else if (pb.depDir < 0) squadToggleDeploy(u);   // 正在解除部署又看到敵人：改回部署
       else if (!pb.depDir) {
         if (!u.spot || gameTime > (u.spotT || 0)) { u.spot = sqPickSpot(u, tgt); u.spotT = gameTime + 1.5; }
         if (u.spot) {   // 卡住（被矮牆、石頭擋住）超過 1 秒：就地部署
           if (Math.hypot(u.x - (u.stX ?? 1e9), u.y - (u.stY ?? 1e9)) > 3) { u.stX = u.x; u.stY = u.y; u.stT = gameTime; }
           else if (gameTime - u.stT > 1) { u.spot = { x: u.x, y: u.y }; u.spotT = gameTime + 99; }
         }
-        if (!u.spot || go(u.spot.x, u.spot.y, D.speed)) { u.angle = Math.atan2(tgt.y - u.y, tgt.x - u.x); u.faceLeft = Math.cos(u.angle) < 0; squadToggleDeploy(); }   // 到掩體點位（或沒有點位）就地部署
+        if (!u.spot || go(u.spot.x, u.spot.y, D.speed)) { u.angle = Math.atan2(tgt.y - u.y, tgt.x - u.x); u.faceLeft = Math.cos(u.angle) < 0; squadToggleDeploy(u); }   // 到掩體點位（或沒有點位）就地部署
       }
     } else {
-      if (deployed && gameTime - u.lastNear > SQ_AI.idle) { squadToggleDeploy(); u.spot = null; }   // 30 秒沒敵人：解除部署
+      if (deployed && gameTime - u.lastNear > SQ_AI.idle) { squadToggleDeploy(u); u.spot = null; }   // 30 秒沒敵人：解除部署
       else if (!deployed && !pb.depDir) {   // 待命：在掩體點位附近走動
         const H = u.home || { x: 1235, y: -760 };
         u.wanderT -= dt; if (!u.wp || u.wanderT <= 0) { const a = rand(0, Math.PI * 2), r = rand(20, SQ_AI.wander); u.wp = { x: H.x + Math.cos(a) * r, y: H.y + Math.sin(a) * r * 0.6 }; u.wanderT = rand(8, 14); u.wpDone = false; }
@@ -8558,8 +8553,8 @@ function aiSquadTick(u, dt) {
         if (Math.hypot(u.x - (u.stX ?? 1e9), u.y - (u.stY ?? 1e9)) > 3) { u.stX = u.x; u.stY = u.y; u.stT = gameTime; }
       }
     }
-    squadTick(dt);   // 部署進度、連發、迫擊砲延遲、空爆彈填裝
-  });
+    squadTick(u, dt);   // 部署進度、連發、迫擊砲延遲、空爆彈填裝
+  }
   if (u.spot && deployed) u.home = u.spot;   // 之後待命就在這個點位附近
   u.prone = (pb.dep || 0) >= 1 ? 1 : 0;      // 部署＝趴在掩體旁：飛過矮牆的子彈打不到（overProne）
   u.curSpeed = u.moving ? D.speed : 0;
@@ -8588,51 +8583,56 @@ function sqPickSpot(u, tgt) {
 // 重裝小隊搭乘坦克（多人成員組的加成）：最大移動速度 +25%、主砲填裝 −20%；砲塔上不畫人形
 const SQUAD_CREW = { speed: 1.25, reload: 0.8 };
 const squadOf = (D) => (D && D.squad ? SQUAD[D.id] : null);
-const squadEk = () => 1 + SQUAD_ENH * (player.enh || 0);   // 強化：穿甲值、破盾值 +10%／段
+/* 重裝小隊的程式分成兩層：
+   ・戰鬥核心（每個函式都傳入單位 u，數值一律用 u 自己的：sqDef(u) 的武器、u 的彈藥、強化、效果、部署狀態）—— 玩家操作的小隊、AI 小隊共用
+   ・操控層：玩家（滑鼠／觸控瞄準、鎖定目標、介面）用 squadAimPtPlayer；AI（自己挑目標、預瞄走位）用 squadAimPtAI
+   不會再暫時把 player／cfg 換成別的單位；只有 u === player 時才更新介面 */
+const sqDef = (u) => (u === player ? cfg : u.def);
+const sqHud = (u, fn) => { if (u === player) fn(); };
+const squadEk = (u) => 1 + SQUAD_ENH * (u.enh || 0);   // 強化：穿甲值、破盾值 +10%／段
 // 傷害倍率；MK-47「耐受反制」：別人給的攻擊降低不算
-const squadMul = () => { const Q = squadOf(cfg); let v = 0; for (const x of player.effects || []) { const d = x.dmg || 0; if (d < 0 && Q && Q.noAtkDown && x.from !== 'self') continue; v += d; } return (1 + v) * enhMul(player); };
+const squadMul = (u) => { const Q = squadOf(sqDef(u)); let v = 0; for (const x of u.effects || []) { const d = x.dmg || 0; if (d < 0 && Q && Q.noAtkDown && x.from !== 'self') continue; v += d; } return (1 + v) * enhMul(u); };
+const squadCrit = (u) => critRate(sqDef(u)) + effSumFrom(u, 'crit', 'self') + effSumFrom(u, 'crit', 'other');
 const squadImmune = (u) => { const D = u === player ? cfg : u && u.def, Q = squadOf(D); return !!(Q && Q.noAtkDown); };
 const hasShield = (e) => (e.gold && e.gold.length > 0) || (e.shield ?? (e.shieldMax || (e.boss ? e.B.shield : e.T && e.T.shield) || 0)) > 0;
-// 拋物線瞄準點（地面座標）：skill＝技能（電腦版優先滑鼠位置）；一般攻擊優先鎖定的敵人。超過射程就拉回射程邊緣
-function squadAimPt(skill) {
-  let p;
-  if (player.aiSq) {   // AI 重裝小隊：瞄準自己的目標；技能瞄準目標附近敵人的中心
-    const t = player.aiTgt; if (!t) return { x: player.x + (player.faceLeft ? -300 : 300), y: player.y };
-    if (!skill) {   // 拋物線的小隊：70% 機率預瞄目標的走位（落點＝目標現在的位置＋速度 × 砲彈飛行時間）
-      const Q = squadOf(cfg); if (!Q || (Q.kind !== 'lob' && Q.kind !== 'mortar') || Math.random() >= SQ_AI.lead || !player.tvx && !player.tvy) return { x: t.x, y: t.y };
-      const d = Math.hypot(t.x - player.x, t.y - player.y), T = Q.kind === 'mortar' ? Q.flight[0] + d * Q.flight[1] : Math.max(0.35, d / Q.lobSpeed);
-      return { x: t.x + player.tvx * T, y: t.y + player.tvy * T };
-    }
-    let sx = 0, sy = 0, n = 0; for (const e of enemies) if (e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) < 160) { sx += e.x; sy += e.y; n++; }
-    return n ? { x: sx / n, y: sy / n } : { x: t.x, y: t.y };
-  }
+const sqClampR = (u, p) => { const R = sqDef(u).lockRange, d = Math.hypot(p.x - u.x, p.y - u.y); return d > R ? { x: u.x + (p.x - u.x) / d * R, y: u.y + (p.y - u.y) / d * R } : { x: p.x, y: p.y }; };
+// 玩家操控：skill＝技能（電腦版優先滑鼠位置）；一般攻擊優先鎖定的敵人。超過射程就拉回射程邊緣
+function squadAimPtPlayer(skill) {
+  const u = player; let p;
   if (!skill && protoAlive(lockedTarget)) p = { x: lockedTarget.x, y: lockedTarget.y };
   else if (!isTouch() && mouse.seen) p = mouseWorld();
   else if (protoAlive(lockedTarget)) p = { x: lockedTarget.x, y: lockedTarget.y };
-  else p = { x: player.x + Math.cos(player.angle) * 420, y: player.y + Math.sin(player.angle) * 420 };
-  const R = cfg.lockRange, d = Math.hypot(p.x - player.x, p.y - player.y);
-  if (d > R) { p = { x: player.x + (p.x - player.x) / d * R, y: player.y + (p.y - player.y) / d * R }; }
-  return { x: p.x, y: p.y };
+  else p = { x: u.x + Math.cos(u.angle) * 420, y: u.y + Math.sin(u.angle) * 420 };
+  return sqClampR(u, p);
 }
-function squadMuzzle() { const pb = protoPb(player), m = cfg.assets.meta, side = pb.faceLeft ? -1 : 1; return { x: player.x + (m.muzzle[0] - m.cx) * m.scale * side, y: player.y + (m.muzzle[1] - m.cy) * m.scale }; }
-function squadLob(kind, tx, ty) {   // 發射一顆拋物線砲彈：從槍口飛到地面上的 (tx, ty)
-  const Q = squadOf(cfg), mz = squadMuzzle(), d = Math.hypot(tx - mz.x, ty - player.y);
-  pShells.push({ own: player, kind, sx: mz.x, sy: player.y, x: mz.x, y: player.y, h0: player.y - mz.y, h: player.y - mz.y, tx, ty, t: 0, T: Math.max(0.35, d / Q.lobSpeed), peak: 50 + d * 0.16, r: kind === 'air' ? Q.air.rAir : Q.blastR });
+// AI 操控：瞄準自己的目標；拋物線的小隊 70% 機率預瞄走位（落點＝目標位置＋速度 × 砲彈飛行時間）；技能瞄準目標附近敵人的中心
+function squadAimPtAI(u, skill) {
+  const t = u.aiTgt; if (!t) return { x: u.x + (u.faceLeft ? -300 : 300), y: u.y };
+  if (skill) { let sx = 0, sy = 0, n = 0; for (const e of enemies) if (e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) < 160) { sx += e.x; sy += e.y; n++; } return sqClampR(u, n ? { x: sx / n, y: sy / n } : t); }
+  const Q = squadOf(sqDef(u)); if (!Q || (Q.kind !== 'lob' && Q.kind !== 'mortar') || Math.random() >= SQ_AI.lead || (!u.tvx && !u.tvy)) return sqClampR(u, t);
+  const d = Math.hypot(t.x - u.x, t.y - u.y), T = Q.kind === 'mortar' ? Q.flight[0] + d * Q.flight[1] : Math.max(0.35, d / Q.lobSpeed);
+  return sqClampR(u, { x: t.x + u.tvx * T, y: t.y + u.tvy * T });
+}
+const squadAimPt = (u, skill) => (u === player ? squadAimPtPlayer(skill) : squadAimPtAI(u, skill));
+function squadMuzzle(u) { const pb = protoPb(u), m = sqDef(u).assets.meta, side = pb.faceLeft ? -1 : 1; return { x: u.x + (m.muzzle[0] - m.cx) * m.scale * side, y: u.y + (m.muzzle[1] - m.cy) * m.scale }; }
+function squadLob(u, kind, tx, ty) {   // 發射一顆拋物線砲彈：從槍口飛到地面上的 (tx, ty)
+  const Q = squadOf(sqDef(u)), mz = squadMuzzle(u), d = Math.hypot(tx - mz.x, ty - u.y);
+  pShells.push({ own: u, kind, sx: mz.x, sy: u.y, x: mz.x, y: u.y, h0: u.y - mz.y, h: u.y - mz.y, tx, ty, t: 0, T: Math.max(0.35, d / Q.lobSpeed), peak: 50 + d * 0.16, r: kind === 'air' ? Q.air.rAir : Q.blastR });
   burst(mz.x, mz.y, '#ffd27a', 6); sfx.shot('rifle', 'GL40');
 }
-function squadLobFire() {   // 5 連發其中一發
-  const Q = squadOf(cfg); if (player.ammo <= 0) return;
-  player.ammo--; updateAmmo();
-  const p = squadAimPt(false), d = Math.hypot(p.x - player.x, p.y - player.y), a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * clamp(d * Q.spread[1], Q.spread[0], Q.spread[2]);   // 隨機散佈
-  squadLob('lob', p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+function squadLobFire(u) {   // 5 連發其中一發
+  const Q = squadOf(sqDef(u)); if (u.ammo <= 0) return;
+  u.ammo--; sqHud(u, updateAmmo);
+  const p = squadAimPt(u, false), d = Math.hypot(p.x - u.x, p.y - u.y), a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * clamp(d * Q.spread[1], Q.spread[0], Q.spread[2]);   // 隨機散佈
+  squadLob(u, 'lob', p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
 }
-function squadLobHit(s) {   // 普通榴彈落地爆炸
-  const Q = squadOf(cfg), mul = squadMul(), ek = squadEk();
+function squadLobHit(s) {   // 普通榴彈落地爆炸（用發射者自己的數值）
+  const u = s.own, D = sqDef(u), Q = squadOf(D), mul = squadMul(u), ek = squadEk(u), cr = squadCrit(u);
   for (let j = enemies.length - 1; j >= 0; j--) {
     const e = enemies[j]; if (e.hp <= 0 || Math.hypot(e.x - s.tx, e.y - s.ty) > Q.blastR + e.r) continue;
     const sh = hasShield(e);
     hitEnemy.apv = Q.ap * ek; hitEnemy.sbv = Q.sb * ek;
-    hitEnemy(e, cfg.weapon.damage * mul, '#ffb347', true, unitCrit(player));
+    hitEnemy(e, D.weapon.damage * mul, '#ffb347', true, cr);
     if (sh && e.hp > 0) { hitEnemy.sbv = 0; hitEnemy(e, Q.ap * ek * Q.shieldBonus, '#8fd0ff', true, 0); }   // 破甲銳意：帶護盾的單位額外吃「自身穿甲值」的傷害
     hitEnemy.apv = 0; hitEnemy.sbv = 0;
     if (e.hp <= 0) killEnemy(e);
@@ -8641,15 +8641,15 @@ function squadLobHit(s) {   // 普通榴彈落地爆炸
   burst(s.tx, s.ty, '#ffb347', 9); burst(s.tx, s.ty, '#ff6b3d', 5); shake = Math.max(shake, 2); sfx.boom();
 }
 function squadAirHit(s) {   // 空爆彈：落點掃描，有敵人就空爆（半徑 135），沒有就落地爆炸（半徑 100）；6 段 20% 普通傷害由範圍內的敵人平分
-  const Q = squadOf(cfg), A = Q.air, mul = squadMul(), ek = squadEk();
+  const u = s.own, D = sqDef(u), Q = squadOf(D), A = Q.air, mul = squadMul(u), ek = squadEk(u), cr = squadCrit(u);
   const inR = (R) => enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= R + e.r).sort((a, b) => Math.hypot(a.x - s.tx, a.y - s.ty) - Math.hypot(b.x - s.tx, b.y - s.ty));
   let list = inR(A.rAir); const air = list.length > 0, R = air ? A.rAir : A.rGround;
   if (!air) list = inR(R);
-  const n = list.length, seg = cfg.weapon.damage * A.mul * mul;
+  const n = list.length, seg = D.weapon.damage * A.mul * mul;
   list.forEach((e, i) => {
     const k = n >= A.segs ? 1 : Math.floor(A.segs / n) + (i < A.segs % n ? 1 : 0);
     hitEnemy.apv = A.ap * ek;
-    for (let j = 0; j < k && e.hp > 0; j++) { hitEnemy.sbv = j === 0 ? A.sb * ek : 0; hitEnemy(e, seg, '#ffd27a', true, unitCrit(player)); }   // 破盾值每次爆炸對每個目標算一次
+    for (let j = 0; j < k && e.hp > 0; j++) { hitEnemy.sbv = j === 0 ? A.sb * ek : 0; hitEnemy(e, seg, '#ffd27a', true, cr); }   // 破盾值每次爆炸對每個目標算一次
     hitEnemy.apv = 0; hitEnemy.sbv = 0;
     if (e.hp <= 0) killEnemy(e);
   });
@@ -8659,125 +8659,126 @@ function squadAirHit(s) {   // 空爆彈：落點掃描，有敵人就空爆（�
   if (air) floatText(s.tx, s.ty - 70, '空爆', '#ffd27a');
   shake = Math.max(shake, 3); sfx.boom();
 }
-function squadMortarFire() {   // 2B14：砲彈滑到底 → 發射
-  const Q = squadOf(cfg), pb = protoPb(player); if (player.ammo <= 0) return;
-  player.ammo--; updateAmmo();
-  const p = squadAimPt(false), mz = squadMuzzle(), d0 = Math.hypot(p.x - player.x, p.y - player.y), a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * clamp(d0 * Q.spread[1], Q.spread[0], Q.spread[2]);
-  const tx = p.x + Math.cos(a) * r, ty = p.y + Math.sin(a) * r, d = Math.hypot(tx - mz.x, ty - player.y), enh = !!pb.enh; pb.enh = false;
-  pShells.push({ own: player, kind: 'mortar', sx: mz.x, sy: player.y, x: mz.x, y: player.y, h0: player.y - mz.y, h: player.y - mz.y, tx, ty, t: 0, T: Q.flight[0] + d * Q.flight[1], peak: Q.peak[0] + d * Q.peak[1], r: enh ? Q.enhR : Q.blastR, enh });
+function squadMortarFire(u) {   // 2B14：砲彈滑到底 → 發射
+  const Q = squadOf(sqDef(u)), pb = protoPb(u); if (u.ammo <= 0) return;
+  u.ammo--; sqHud(u, updateAmmo);
+  const p = squadAimPt(u, false), mz = squadMuzzle(u), d0 = Math.hypot(p.x - u.x, p.y - u.y), a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * clamp(d0 * Q.spread[1], Q.spread[0], Q.spread[2]);
+  const tx = p.x + Math.cos(a) * r, ty = p.y + Math.sin(a) * r, d = Math.hypot(tx - mz.x, ty - u.y), enh = !!pb.enh; pb.enh = false;
+  pShells.push({ own: u, kind: 'mortar', sx: mz.x, sy: u.y, x: mz.x, y: u.y, h0: u.y - mz.y, h: u.y - mz.y, tx, ty, t: 0, T: Q.flight[0] + d * Q.flight[1], peak: Q.peak[0] + d * Q.peak[1], r: enh ? Q.enhR : Q.blastR, enh });
   burst(mz.x, mz.y, '#ffd27a', 8); burst(mz.x, mz.y - 10, '#cfcfcf', 8); shake = Math.max(shake, 2);
-  if (enh) floatText(player.x, player.y - 90, '陣地轟炸', '#ffb36b');
+  if (enh) floatText(u.x, u.y - 90, '陣地轟炸', '#ffb36b');
 }
 function squadMortarHit(s) {   // 迫擊砲彈落地：半徑內＝命中（爆炸傷害）、外圈＝濺射（波及，不算命中）
-  const Q = squadOf(cfg), mul = squadMul(), ek = squadEk(), R = s.enh ? Q.enhR : Q.blastR, SR = s.enh ? Q.enhSplashR : Q.splashR, dmg = cfg.weapon.damage * (s.enh ? Q.enhMul : 1) * mul, C = Q.curtain;
+  const u = s.own, D = sqDef(u), Q = squadOf(D), mul = squadMul(u), ek = squadEk(u), cr = squadCrit(u), R = s.enh ? Q.enhR : Q.blastR, SR = s.enh ? Q.enhSplashR : Q.splashR, dmg = D.weapon.damage * (s.enh ? Q.enhMul : 1) * mul, C = Q.curtain;
   for (let j = enemies.length - 1; j >= 0; j--) {
     const e = enemies[j]; if (e.hp <= 0) continue;
     const dd = Math.hypot(e.x - s.tx, e.y - s.ty) - e.r;
     if (dd <= R) {   // 命中
       const sh = hasShield(e);
       hitEnemy.apv = Q.ap * ek; hitEnemy.sbv = Q.sb * ek;
-      hitEnemy(e, dmg, s.enh ? '#ffb36b' : '#ffb347', true, unitCrit(player));
+      hitEnemy(e, dmg, s.enh ? '#ffb36b' : '#ffb347', true, cr);
       hitEnemy.sbv = 0;
-      if (!sh && e.hp > 0) hitEnemy(e, cfg.weapon.damage * Q.flesh * mul, '#ff9a8a', true, 0);   // 皮肉教訓：沒有護盾的目標額外 0.25 倍普攻
+      if (!sh && e.hp > 0) hitEnemy(e, D.weapon.damage * Q.flesh * mul, '#ff9a8a', true, 0);   // 皮肉教訓：沒有護盾的目標額外 0.25 倍普攻
       hitEnemy.apv = 0;
       if (e.hp > 0 && Math.random() < C.chance) {   // 干擾帷幕：傷害、命中 −12%，5 秒
         if (!(e.atkDownT > 0 && (e.atkDownPct || 0) > C.pct)) { e.atkDownT = C.time; e.atkDownPct = C.pct; }
         e.curtT = gameTime + C.time; floatText(e.x, e.y - 74, '干擾', '#b9c6ff');
       }
-    } else if (dd <= SR) hitEnemy(e, Q.splash * mul, '#ff9a5a', true, unitCrit(player));   // 濺射：沒有穿甲值、破盾值
+    } else if (dd <= SR) hitEnemy(e, Q.splash * mul, '#ff9a5a', true, cr);   // 濺射：沒有穿甲值、破盾值
     if (e.hp <= 0) killEnemy(e);
   }
   blasts.push({ x: s.tx, y: s.ty, r: R, life: 0.45, max: 0.45, level: s.enh ? 3 : 2 });
   blasts.push({ x: s.tx, y: s.ty, r: SR, life: 0.3, max: 0.3, level: 1 });
   burst(s.tx, s.ty, '#ffb347', s.enh ? 22 : 14); burst(s.tx, s.ty, '#ff6b3d', s.enh ? 14 : 8); shake = Math.max(shake, s.enh ? 7 : 4); sfx.boom();
 }
-function squadToggleDeploy() {
-  const pb = protoPb(player); if (state !== 'play' || player.stunT > 0) return;
+function squadToggleDeploy(u) {
+  const pb = protoPb(u); if (state !== 'play' || u.stunT > 0) return;
   if (pb.depDir) pb.depDir = -pb.depDir;                       // 部署中途再按：反過來
   else pb.depDir = (pb.dep || 0) >= 1 ? -1 : 1;
-  floatText(player.x, player.y - 90, pb.depDir > 0 ? '部署中' : '解除部署', '#ffd27a');
+  floatText(u.x, u.y - 90, pb.depDir > 0 ? '部署中' : '解除部署', '#ffd27a');
 }
-function squadTick(dt) {
-  const pb = protoPb(player), Q = squadOf(cfg);
+function squadTick(u, dt) {
+  const D = sqDef(u), pb = protoPb(u), Q = squadOf(D);
   if (pb.dep == null) { pb.dep = 0; pb.depDir = 0; pb.aceN = 0; }
   if (pb.depDir) {
     pb.dep = clamp(pb.dep + pb.depDir * dt / Q.dep, 0, 1);
     if ((pb.depDir > 0 && pb.dep >= 1) || (pb.depDir < 0 && pb.dep <= 0)) {
       if (pb.depDir > 0) pb.holdT = Q.hold;   // 部署完：先維持部署時的方向一下，再轉向準星
-      else player.faceLeft = pb.faceLeft;     // 解除部署完：維持目前方向（不要突然轉回去）
-      floatText(player.x, player.y - 90, pb.depDir > 0 ? '部署完成' : '可以移動', '#ffd27a'); pb.depDir = 0; }
+      else u.faceLeft = pb.faceLeft;          // 解除部署完：維持目前方向（不要突然轉回去）
+      floatText(u.x, u.y - 90, pb.depDir > 0 ? '部署完成' : '可以移動', '#ffd27a'); pb.depDir = 0; }
   }
-  if (Q.ace && pb.prevAmmo === 0 && player.ammo > 0) { pb.aceN = Math.min(Math.round(Q.aceMax / Q.ace), (pb.aceN || 0) + 1); }   // 王牌小組：填裝完成一次 −8%
+  if (Q.ace && pb.prevAmmo === 0 && u.ammo > 0) { pb.aceN = Math.min(Math.round(Q.aceMax / Q.ace), (pb.aceN || 0) + 1); }   // 王牌小組：填裝完成一次 −8%
   if (pb.burstN > 0) {   // MK-47：5 連發
-    if (!(pb.dep >= 1) || pb.depDir || player.ammo <= 0 || player.stunT > 0) pb.burstN = 0;
-    else { pb.burstT -= dt; if (pb.burstT <= 0) { squadLobFire(); pb.burstN--; pb.burstT += Q.gap; } }
+    if (!(pb.dep >= 1) || pb.depDir || u.ammo <= 0 || u.stunT > 0) pb.burstN = 0;
+    else { pb.burstT -= dt; if (pb.burstT <= 0) { squadLobFire(u); pb.burstN--; pb.burstT += Q.gap; } }
   }
   if (pb.airN > 0) {   // 清場指令：5 枚空爆彈依序發射
     pb.airT -= dt;
-    if (pb.airT <= 0) { const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * Q.air.area; squadLob('air', pb.airPt.x + Math.cos(a) * r, pb.airPt.y + Math.sin(a) * r); pb.airN--; pb.airT += Q.air.gap; if (pb.airN <= 0) pb.srl = Q.air.reload; }
+    if (pb.airT <= 0) { const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * Q.air.area; squadLob(u, 'air', pb.airPt.x + Math.cos(a) * r, pb.airPt.y + Math.sin(a) * r); pb.airN--; pb.airT += Q.air.gap; if (pb.airN <= 0) pb.srl = Q.air.reload; }
   }
   if (pb.srl > 0) {   // 空爆彈發射完的填裝（播填裝動畫、不能開炮）；順便把彈鏈裝滿
     if (!(pb.dep >= 1) || pb.depDir) pb.srl = 0;
-    else { pb.srl -= dt; player.reload = 0; if (pb.srl <= 0) { pb.srl = 0; player.ammo = cfg.weapon.magazine; updateAmmo(); sfx.reload(); } }
+    else { pb.srl -= dt; u.reload = 0; if (pb.srl <= 0) { pb.srl = 0; u.ammo = D.weapon.magazine; sqHud(u, updateAmmo); if (u === player) sfx.reload(); } }
   }
   if (pb.aiming && (!(pb.dep >= 1) || pb.depDir)) pb.aiming = false;
   if (pb.pendT > 0) {   // 2B14：砲彈滑落中
-    if (!(pb.dep >= 1) || pb.depDir || player.stunT > 0) pb.pendT = 0;
-    else { pb.pendT -= dt; if (pb.pendT <= 0) { pb.pendT = 0; squadMortarFire(); } }
+    if (!(pb.dep >= 1) || pb.depDir || u.stunT > 0) pb.pendT = 0;
+    else { pb.pendT -= dt; if (pb.pendT <= 0) { pb.pendT = 0; squadMortarFire(u); } }
   }
-  pb.prevAmmo = player.ammo;
+  pb.prevAmmo = u.ammo;
   pb.fireT = (pb.fireT ?? 9) + dt; pb.holdT = Math.max(0, (pb.holdT || 0) - dt);
 }
 const squadReload = (u, D) => { const Q = squadOf(D), pb = u.pb || {}; return D.weapon.reload * (1 - (Q.ace ? Math.min(Q.aceMax, Q.ace * (pb.aceN || 0)) : 0)) + (Q.rlDelay ?? Q.fireAnim); };   // 開火動畫播完才開始填裝
-function squadShoot() {
-  const pb = protoPb(player), Q = squadOf(cfg);
+// 開火（玩家按開火、AI 決定開火都走這裡）；回傳 true＝這次有動作
+function squadShoot(u) {
+  const D = sqDef(u), pb = protoPb(u), Q = squadOf(D);
   if (pb.aiming) {   // 清場指令：瞄準中按開火 → 發射空爆彈
-    pb.aiming = false; pb.airPt = squadAimPt(true); pb.airN = Q.air.n; pb.airT = 0; pb.fireT = 0; pb.holdT = 0; pb.burstN = 0; protoPb(player);
-    player.skillCd = cfg.skill.cooldown; updateSkill(); floatText(player.x, player.y - 90, '清場指令', '#ffd27a'); return true;
+    pb.aiming = false; pb.airPt = squadAimPt(u, true); pb.airN = Q.air.n; pb.airT = 0; pb.fireT = 0; pb.holdT = 0; pb.burstN = 0; protoPb(u);
+    u.skillCd = D.skill.cooldown; sqHud(u, updateSkill); floatText(u.x, u.y - 90, '清場指令', '#ffd27a'); return true;
   }
-  if (!(pb.dep >= 1) || pb.depDir || player.ammo <= 0 || player.reload > 0) return false;
+  if (!(pb.dep >= 1) || pb.depDir || u.ammo <= 0 || u.reload > 0) return false;
   if (pb.airN > 0 || pb.srl > 0) return false;   // 發射空爆彈、空爆彈填裝中：不能開炮
   if (Q.kind === 'mortar') {   // 2B14：裝彈入管，0.5 秒後發射
     if (pb.pendT > 0) return false;
-    pb.pendT = Q.delay; pb.fireT = 0; pb.atkT = 0; pb.holdT = 0; protoPb(player); sfx.shot('rifle', 'MTR'); return true;
+    pb.pendT = Q.delay; pb.fireT = 0; pb.atkT = 0; pb.holdT = 0; protoPb(u); sfx.shot('rifle', 'MTR'); return true;
   }
   if (Q.kind === 'lob') {   // MK-47：開始一輪 5 連發
     if (pb.burstN > 0) return false;
-    pb.burstN = Q.burst; pb.burstT = 0; pb.fireT = 0; pb.atkT = 0; pb.holdT = 0; protoPb(player); return true;
+    pb.burstN = Q.burst; pb.burstT = 0; pb.fireT = 0; pb.atkT = 0; pb.holdT = 0; protoPb(u); return true;
   }
-  player.ammo--; updateAmmo(); sfx.shot('rifle', 'TOW');
-  pb.fireT = 0; pb.atkT = 0; pb.holdT = 0; protoPb(player);   // 開火：馬上轉向準星
-  const m = cfg.assets.meta, side = pb.faceLeft ? -1 : 1, mz = { x: player.x + (m.muzzle[0] - m.cx) * m.scale * side, y: player.y + (m.muzzle[1] - m.cy) * m.scale };
-  // 目標：鎖定中的敵人；沒有就挑準星方向 25° 內最近的敵人（反坦克導彈會導引過去）
-  let tg = protoAlive(lockedTarget) ? lockedTarget : null;
-  if (!tg) { let bd = Infinity; for (const e of enemies) { if (e.hp <= 0) continue; const d = Math.hypot(e.x - player.x, e.y - player.y); if (d > cfg.lockRange) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - player.y, e.x - player.x) - player.angle), Math.cos(Math.atan2(e.y - player.y, e.x - player.x) - player.angle))); if (da < 0.44 && d < bd) { bd = d; tg = e; } } }
-  const a = tg ? Math.atan2(tg.y - player.y, tg.x - player.x) : player.angle;
-  pShells.push({ own: player, kind: 'tow', x: mz.x, y: player.y, h: player.y - mz.y, a, v: Q.speed, left: cfg.lockRange + 60, tgt: tg, enh: !!pb.enh, trail: [] });
-  if (pb.enh) { pb.enh = false; floatText(player.x, player.y - 90, '強化導彈', '#ffb36b'); }
+  u.ammo--; sqHud(u, updateAmmo); sfx.shot('rifle', 'TOW');
+  pb.fireT = 0; pb.atkT = 0; pb.holdT = 0; protoPb(u);   // 開火：馬上轉向準星
+  const m = D.assets.meta, side = pb.faceLeft ? -1 : 1, mz = { x: u.x + (m.muzzle[0] - m.cx) * m.scale * side, y: u.y + (m.muzzle[1] - m.cy) * m.scale };
+  // 目標：玩家＝鎖定中的敵人，沒有就挑準星方向 25° 內最近的敵人；AI＝自己的目標（反坦克導彈會導引過去）
+  let tg = u === player ? (protoAlive(lockedTarget) ? lockedTarget : null) : (protoAlive(u.aiTgt) ? u.aiTgt : null);
+  if (!tg) { let bd = Infinity; for (const e of enemies) { if (e.hp <= 0) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d > D.lockRange) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - u.y, e.x - u.x) - u.angle), Math.cos(Math.atan2(e.y - u.y, e.x - u.x) - u.angle))); if (da < 0.44 && d < bd) { bd = d; tg = e; } } }
+  const a = tg ? Math.atan2(tg.y - u.y, tg.x - u.x) : u.angle;
+  pShells.push({ own: u, kind: 'tow', x: mz.x, y: u.y, h: u.y - mz.y, a, v: Q.speed, left: D.lockRange + 60, tgt: tg, enh: !!pb.enh, trail: [] });
+  if (pb.enh) { pb.enh = false; floatText(u.x, u.y - 90, '強化導彈', '#ffb36b'); }
   burst(mz.x, mz.y, '#ffd27a', 10); burst(mz.x - side * 30, mz.y, '#cfcfcf', 8); shake = Math.max(shake, 2);   // 前方火光、後方噴煙
   return true;
 }
-function squadMain() {
-  const pb = protoPb(player), Q = squadOf(cfg);
+// 技能（玩家按技能、AI 決定放技能都走這裡）
+function squadMain(u) {
+  const D = sqDef(u), pb = protoPb(u), Q = squadOf(D);
   if (Q.kind === 'lob') {   // 清場指令：進入／取消瞄準
     if (pb.aiming) { pb.aiming = false; return; }
-    if (player.skillCd > 0 || pb.airN > 0 || pb.srl > 0) return;
-    if (!(pb.dep >= 1) || pb.depDir) { floatText(player.x, player.y - 90, '需要先部署', '#ffb3a0'); return; }
-    pb.aiming = true; floatText(player.x, player.y - 90, '瞄準目標區域', '#ffd27a'); return;
+    if (u.skillCd > 0 || pb.airN > 0 || pb.srl > 0) return;
+    if (!(pb.dep >= 1) || pb.depDir) { if (u === player) floatText(u.x, u.y - 90, '需要先部署', '#ffb3a0'); return; }
+    pb.aiming = true; if (u === player) floatText(u.x, u.y - 90, '瞄準目標區域', '#ffd27a'); return;
   }
-  if (player.skillCd > 0 || pb.enh) return;
-  pb.enh = true; player.skillCd = cfg.skill.cooldown; updateSkill(); floatText(player.x, player.y - 90, '充能導彈', '#ffb36b');
+  if (u.skillCd > 0 || pb.enh) return;
+  pb.enh = true; u.skillCd = D.skill.cooldown; sqHud(u, updateSkill); floatText(u.x, u.y - 90, D.skill.name, '#ffb36b');
 }
-function squadHit(s, hitE) {   // 導彈命中／落地
-  const Q = squadOf(cfg), pb = protoPb(player), mul = squadMul();
+function squadHit(s, hitE) {   // 導彈命中／落地（用發射者自己的數值）
+  const u = s.own, D = sqDef(u), Q = squadOf(D), pb = protoPb(u), mul = squadMul(u), cr = squadCrit(u);
   if (hitE) {
     if (pb.weakTgt === hitE) pb.weakN = (pb.weakN || 0) + 1; else { pb.weakTgt = hitE; pb.weakN = 0; }   // 弱點洞悉
-    const wk = 1 + Math.min(Q.weakMax, Q.weak * pb.weakN), base = cfg.weapon.damage * wk * mul;
-    const ek = 1 + SQUAD_ENH * (player.enh || 0);   // 強化：穿甲值、破盾值 +10%／段
+    const wk = 1 + Math.min(Q.weakMax, Q.weak * pb.weakN), base = D.weapon.damage * wk * mul, ek = squadEk(u);
     hitEnemy.apv = Q.ap * (s.enh ? Q.enhAp : 1) * ek;
     hitEnemy.sbv = Q.sb * ek;   // 破盾值（基礎 300，不吃傷害加成）
-    hitEnemy(hitE, base, s.enh ? '#ffb36b' : '#ffd27a', false, unitCrit(player));
-    if (s.enh && hitE.hp > 0) hitEnemy(hitE, cfg.weapon.damage * Q.enhMul * wk * mul, '#ff8a3d', false, unitCrit(player));   // 強化導彈：額外 1.8 倍普攻
+    hitEnemy(hitE, base, s.enh ? '#ffb36b' : '#ffd27a', false, cr);
+    if (s.enh && hitE.hp > 0) hitEnemy(hitE, D.weapon.damage * Q.enhMul * wk * mul, '#ff8a3d', false, cr);   // 強化導彈：額外 1.8 倍普攻
     hitEnemy.apv = 0; hitEnemy.sbv = 0;
     if (hitE.hp > 0) hitE.pburnT = gameTime + Q.burn;   // 燃燒 2 秒
     if (pb.weakN > 0) floatText(hitE.x, hitE.y - 74, '弱點 +' + Math.round((wk - 1) * 100) + '%', '#ffe27a');
@@ -8785,7 +8786,7 @@ function squadHit(s, hitE) {   // 導彈命中／落地
   }
   for (let j = enemies.length - 1; j >= 0; j--) {   // 濺射（含命中的目標）
     const e = enemies[j]; if (e.hp <= 0 || Math.hypot(e.x - s.x, e.y - s.y) > Q.splashR + e.r) continue;
-    hitEnemy(e, Q.splash * mul, '#ff9a5a', true, unitCrit(player)); if (e.hp <= 0) killEnemy(e);   // 濺射：沒有穿甲值、破盾值
+    hitEnemy(e, Q.splash * mul, '#ff9a5a', true, cr); if (e.hp <= 0) killEnemy(e);   // 濺射：沒有穿甲值、破盾值
   }
   blasts.push({ x: s.x, y: s.y, r: Q.splashR, life: 0.4, max: 0.4, level: s.enh ? 3 : 2 });
   burst(s.x, s.y, '#ffb347', 14); burst(s.x, s.y, '#ff6b3d', 9); shake = Math.max(shake, s.enh ? 6 : 4); sfx.boom();
@@ -8861,7 +8862,7 @@ function protoShootFrom(u) {
   }
 }
 function protoShoot() {
-  if (cfg.squad) return squadShoot();   // 重裝小隊
+  if (cfg.squad) return squadShoot(player);   // 重裝小隊
   if (player.ammo <= 0 || player.reload > 0) return false;
   player.ammo--; updateAmmo(); protoSfx(cfg.proto);
   protoShootFrom(player);
@@ -8870,7 +8871,7 @@ function protoShoot() {
 }
 // 主要技能＝特殊攻擊
 function protoMain() {
-  if (cfg.squad) return squadMain();
+  if (cfg.squad) return squadMain(player);
   const pb = protoPb(player);
   if (player.skillCd > 0 || pb.busy || player.dodgeT > 0) return;
   pb.special = { t: 0, n: 0, fired: {}, clock: 0 }; pb.busy = true;
@@ -8894,7 +8895,7 @@ function protoEnemyEff(e, eff) {
 // 每幀：特殊攻擊／第二種普通攻擊的進行
 function protoTick(dt) {
   if (!cfg || !cfg.proto || !player) return;
-  if (cfg.squad) { squadTick(dt); return; }
+  if (cfg.squad) { squadTick(player, dt); return; }
   const pb = protoPb(player), B = pb.B, m = B.assets.meta, sp = B.special, id = pb.id, tg = protoAimPt(player);
   if ((player.subCd || 0) > 0) { player.subCd = Math.max(0, player.subCd - dt); protoSubUI(); }
   const aimFrom = (mz) => Math.atan2(tg.y - mz.y, tg.x - mz.x);
@@ -8975,7 +8976,7 @@ function protoWorld(dt) {
     const s = pShells[i];
     if (s.kind === 'lob' || s.kind === 'air' || s.kind === 'mortar') {   // MK-47 的榴彈、空爆彈、2B14 的迫擊砲彈：拋物線飛到地面的落點
       s.t += dt; const k = Math.min(1, s.t / s.T); s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k; s.h = s.h0 * (1 - k) + s.peak * 4 * k * (1 - k);
-      if (k >= 1) { pShells.splice(i, 1); withUnit(s.own, () => { if (s.kind === 'air') squadAirHit(s); else if (s.kind === 'mortar') squadMortarHit(s); else squadLobHit(s); }); }
+      if (k >= 1) { pShells.splice(i, 1); if (s.kind === 'air') squadAirHit(s); else if (s.kind === 'mortar') squadMortarHit(s); else squadLobHit(s); }
       continue;
     }
     if (s.kind === 'tow') {   // 重裝小隊的反坦克導彈：導引到目標，碰到敵人或飛完射程就爆炸
@@ -8985,7 +8986,7 @@ function protoWorld(dt) {
       s.trail.push({ x: s.x, y: s.y, h: s.h }); if (s.trail.length > 16) s.trail.shift();
       if (Math.random() < 0.6) particles.push({ x: s.x - Math.cos(s.a) * 12, y: s.y - Math.sin(s.a) * 12 - s.h, vx: rand(-15, 15), vy: rand(-15, 15), life: 0.35, max: 0.35, color: Math.random() < 0.5 ? '#ffd08a' : '#cfcfcf' });
       const hitE = enemies.find((e) => e.hp > 0 && Math.hypot(e.x - s.x, e.y - s.y) < e.r + 8);
-      if (hitE || s.left <= 0) { pShells.splice(i, 1); withUnit(s.own, () => squadHit(s, hitE)); }
+      if (hitE || s.left <= 0) { pShells.splice(i, 1); squadHit(s, hitE); }
       continue;
     }
     if (s.kind === 'flat') {
@@ -9068,7 +9069,7 @@ function drawAnt(it) {
 }
 function drawProtoShells() {
   if (cfg && cfg.squad && player && player.pb && player.pb.aiming) {   // 清場指令的瞄準圈
-    const p = squadAimPt(true), Q = squadOf(cfg), gq = proj(p.x, p.y), t = gameTime * 4;
+    const p = squadAimPtPlayer(true), Q = squadOf(cfg), gq = proj(p.x, p.y), t = gameTime * 4;
     ground(gq, p.x, p.y); ctx.strokeStyle = 'rgba(255,210,122,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 6;
     ctx.beginPath(); ctx.arc(p.x, p.y, Q.air.rAir, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     ctx.fillStyle = 'rgba(255,190,90,0.12)'; ctx.beginPath(); ctx.arc(p.x, p.y, Q.air.area, 0, Math.PI * 2); ctx.fill();
@@ -10234,7 +10235,6 @@ function releaseInputs() {
 
 /* ───────── 遊戲流程 ───────── */
 function updateAmmo() {
-  if (player && player.aiSq) return;   // AI 重裝小隊（暫時借用 player）：不更新介面
   const spN = cfg.skill && cfg.skill.id === 'haunt' ? player.spAmmo : cfg.skill && cfg.skill.id === 'mirrorfolk' ? player.spShell : cfg.skill && cfg.skill.id === 'blackswamp' ? (player.sp327 || 0) : cfg.skill && cfg.skill.id === 'fieldmagic' ? (player.spBar || 0) : 0;
   const spShow = cfg.skill && (cfg.skill.id === 'blackswamp' || ((cfg.skill.id === 'haunt' || cfg.skill.id === 'mirrorfolk' || cfg.skill.id === 'fieldmagic') && spN > 0));   // 特殊／特種彈藥：綠色數字（M327 一直顯示，其他有才顯示）
   $('ammoNum').innerHTML = (cfg.m6rf ? '步槍彈 ∞' : player.ammo + ' / ' + cfg.weapon.magazine) + (spShow ? '　<span class="sp-num">' + spN + '</span>' : '');
@@ -14851,7 +14851,6 @@ function deterKill(e) {
   floatText(player.x, player.y - 58, '傷害 ×' + +(1 + v).toFixed(2), '#ffb347'); renderEffects(true);
 }
 function updateSkill() {
-  if (player && player.aiSq) return;
   const sk = cfg.skill;
   for (const [btn, cdEl, num] of [[$('skillBtn'), $('skillCd'), $('skillNum')], [$('tSkill'), $('tSkillCd'), $('tSkillNum')]]) {
     if (player && player.ride) { btn.hidden = false; cdEl.style.background = 'none'; num.textContent = ''; continue; }   // 搭乘載具：坦克裝備欄
@@ -14879,7 +14878,7 @@ function updateSkill() {
   }
 }
 function startDodge() {
-  if (cfg && cfg.squad) { if (!vsDead() && !(player && player.ride)) squadToggleDeploy(); return; }   // 重裝小隊：閃避鍵＝部署／解除部署（沒有閃避）
+  if (cfg && cfg.squad) { if (!vsDead() && !(player && player.ride)) squadToggleDeploy(player); return; }   // 重裝小隊：閃避鍵＝部署／解除部署（沒有閃避）
   if (defPilot) return;   // 九頭蛇沒有閃避
   if (vsDead()) return;
   if (netGuestPress('dg')) return;
@@ -14899,7 +14898,6 @@ function startDodge() {
   sfx.dodge(); updateDodge();
 }
 function updateDodge() {
-  if (player && player.aiSq) return;
   if (cfg && cfg.squad) {   // 重裝小隊：這格顯示部署狀態
     document.querySelector('#dodgeBlock .hud-label').textContent = '部署（Shift）'; $('tDodge').textContent = '部署';
     const pb = player.pb || {}, t = pb.depDir > 0 ? '部署中' : pb.depDir < 0 ? '解除中' : (pb.dep || 0) >= 1 ? '已部署' : '未部署', box = $('dodgePips');
@@ -15272,7 +15270,6 @@ function spawnPart() {
 // 自己擴編出來的人形（不含友方人形、AI 重裝小隊、防禦人形、九頭蛇）
 const myClones = () => clones.filter((c) => !c.nightAlly && !c.aiSq && !c.defGuard && !c.mech);
 function updateParts() {
-  if (player && player.aiSq) return;   // AI 重裝小隊（暫時借用 player）：不更新介面
   if (phase && phase.infiniteParts) partCount = 99;   // 測試模式：零件無限
   $('partsNum').textContent = phase && phase.infiniteParts ? '∞' : partCount; if ($('defParts')) $('defParts').textContent = partCount;
   const cost = isDef() ? DEF.enhCost : expandCost(isNight() ? cfg : cloneSrcDef());
