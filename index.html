@@ -15269,12 +15269,15 @@ function spawnPart() {
   const p0 = pointInArena(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d), pt = nightSpot(p0.x, p0.y, 14);   // Boss 戰：生成在圍欄內
   parts.push({ x: pt.x, y: pt.y, ph: rand(0, 6) });
 }
+// 自己擴編出來的人形（不含友方人形、AI 重裝小隊、防禦人形、九頭蛇）
+const myClones = () => clones.filter((c) => !c.nightAlly && !c.aiSq && !c.defGuard && !c.mech);
 function updateParts() {
+  if (player && player.aiSq) return;   // AI 重裝小隊（暫時借用 player）：不更新介面
   if (phase && phase.infiniteParts) partCount = 99;   // 測試模式：零件無限
   $('partsNum').textContent = phase && phase.infiniteParts ? '∞' : partCount; if ($('defParts')) $('defParts').textContent = partCount;
   const cost = isDef() ? DEF.enhCost : expandCost(isNight() ? cfg : cloneSrcDef());
   const night = isNight() || !!(cfg && cfg.proto), lv = isDef() && defState ? defState.enh : (player && player.enh) || 0;   // 協議同歸：只能強化
-  const can = state === 'play' && phase && !phase.noParts && !(player && player.ride) && partCount >= cost && (night ? lv < enhMax() : clones.length < CLONE.maxCount);
+  const can = state === 'play' && phase && !phase.noParts && !(player && player.ride) && partCount >= cost && (night ? lv < enhMax() : myClones().length < CLONE.maxCount);
   $('expandBtn').hidden = !can;
   $('expandBtn').childNodes[0].textContent = night ? '強化 ' + (lv + 1) : '擴編';   // 夜戰：強化（顯示要升到第幾級）
   const sm = $('expandBtn').querySelector('small'); if (sm) sm.textContent = '消耗 ' + cost + ' 零件';
@@ -15286,9 +15289,9 @@ function expandEchelon() {
   if (isNight() || (cfg && cfg.proto)) { nightEnhance(); return; }   // 夜戰、協議同歸：強化取代擴編
   if (netGuestPress('ex')) return;
   const D = cloneSrcDef();   // 擴編的是主要角色（主要角色倒下後改成副角色），不管目前操控誰
-  if (state !== 'play' || partCount < expandCost(D) || clones.length >= CLONE.maxCount) return;
+  if (state !== 'play' || partCount < expandCost(D) || myClones().length >= CLONE.maxCount) return;
   partCount -= expandCost(D);
-  const slot = CLONE_SLOTS[clones.length];
+  const used = new Set(myClones().map((c) => c.slot)), slot = CLONE_SLOTS.find((sl) => !used.has(sl)) || CLONE_SLOTS[myClones().length % CLONE_SLOTS.length];
   const mh = D.maxHp * (vs ? VS.hpMul : 1), hp = D.mg ? mh : Math.round(mh * CLONE.hpRatio);   // 機槍趴射機動性差（雲圖對戰：用 3 倍後的生命）：擴編人形是唯一保有 100% 血量的槍種
   const c = { clone: true, slot, x: player.x, y: player.y, r: D.radius, hp, maxHp: hp, def: D, cool: 0, angle: player.angle, moveAngle: 0,
     moving: false, aiming: false, shot: 0, faceLeft: player.faceLeft, invT: 0.6, dodgeT: 0, trail: [] };
