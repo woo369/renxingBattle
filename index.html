@@ -10674,15 +10674,24 @@ const VEH = {
   losat: { name: 'LOSAT 反戰車飛彈車', sc: 0.28, ax: 305.5, ay: 543.0, r: 32, rx: 72, ry: 24, shadow: [84, 24], speed: 400, accel: 3.6, coast: 1.5, brake: 1,
     piv: [241.6, 218.3], bp: [543.8, 210.0], muzzle: [543.8, 210.0], elev: 0, dep: 0, depRear: 0, flip: 0.4, shk: 1.5, top: 163,
     hatch: [229.5, 196.0], doll: 1, cut: 0.6, recoil: 0, openR: 1400, lockR: 1400, trackEnd: [160.1, 539.0], range: 1400, reload: 6,
-    /* MGM-166 KEM 動能導彈：末端火箭噴射器，發射後 2 秒內從 2 倍子彈速度（550 → 1100）加速到 8 倍（4400）；
-       自動追蹤，但轉彎能力＝aMax ÷ 速度（越快越難拐彎）。front／rear＝發射管口、發射器後端（圖片 x），ty＝上下兩排發射管（輪流） */
-    ammo: [{ id: 'kem', name: 'MGM-166', full: '動能反戰車導彈 MGM-166 KEM', icon: 'ammo_kem', kem: true, dmg: 600, ap: 120, v0: 1100, v1: 4400, accT: 2, aMax: 2600, len: 46, range: 1550 }],
-    launch: { front: 465, rear: 146, ty: [269, 299], arc: 40 },
+    /* MGM-166GF 動能導彈：末端火箭噴射器，發射後 2 秒內從 3 倍子彈速度（550 → 1650）加速到 10 倍（5500）；
+       動能彈：命中當下的速度越快，傷害（dmg 200 → 1200）、穿甲值（ap 50 → 2000）越高（依 v0～v1 線性換算）
+       自動追蹤，但轉彎能力＝aMax ÷ 速度（越快越難拐彎）；hitR＝彈體的命中範圍加大。front／rear＝發射管口、發射器後端（圖片 x），ty＝上下兩排發射管（輪流） */
+    ammo: [{ id: 'kem', name: 'MGM-166GF', full: '動能反戰車導彈 MGM-166GF', icon: 'ammo_kem', kem: true, dmg: [200, 1200], ap: [50, 2000], v0: 1650, v1: 5500, accT: 2, aMax: 3900, len: 70, wid: 3.4, hitR: 12, range: 1550 }],
+    launch: { front: 465, rear: 146, ty: [269, 299], arc: 35 },
     hp: 800, armor: 40,
     mg: { name: '車頂機槍', piv: [287.6, 198.8], muzzle: [381.4, 182.2], dmg: 30, mag: 40, rate: 7.2, reload: 8, range: 600, speed: 720, elev: 30, dep: 10, recoil: 2, jitter: 0.035 },
     equipSlots: 1, lo: {"offs":{"gear":[29,397],"hull":[12,303],"tur_c":[142,13],"tur_o":[142,13],"cup":[188,189],"mg":[236,167]},"wheels":[[140.3,492.8],[203.9,493.2],[267.1,493.7],[330.2,494.2],[393.4,494.7],[456.6,495.1]],"wr":40.4,"ratio":0.664,"hub":37,"trackT":8.2,"spr":[91.1,453.4,78,37.5],"idl":[544.9,450.6,61,29.2],"track":[[31.1,440.6],[31.9,433.5],[32.6,426.4],[33.4,419.2],[34.1,412.1],[34.9,405.0],[37.9,404.2],[45.4,402.9],[52.9,401.6],[59.2,401.0],[65.6,400.4],[72.0,399.8],[78.4,399.2],[84.8,398.6],[90.8,398.7],[96.9,398.7],[102.9,398.7],[109.0,398.7],[115.1,398.8],[121.1,398.8],[127.2,398.8],[133.2,398.9],[139.3,398.9],[145.4,398.9],[151.4,399.0],[157.5,399.0],[163.5,399.0],[169.6,399.1],[175.7,399.1],[181.7,399.1],[187.8,399.1],[193.8,399.2],[199.9,399.2],[206.0,399.2],[212.0,399.3],[218.1,399.3],[224.1,399.3],[230.2,399.4],[236.3,399.4],[242.3,399.4],[248.4,399.4],[254.5,399.5],[260.5,399.5],[266.6,399.5],[272.6,399.6],[278.7,399.6],[284.8,399.6],[290.8,399.7],[296.9,399.7],[302.9,399.7],[309.0,399.8],[315.1,399.8],[321.1,399.8],[327.2,399.8],[333.2,399.9],[339.3,399.9],[345.4,399.9],[351.4,400.0],[357.5,400.0],[363.5,400.0],[369.6,400.1],[375.7,400.1],[381.7,400.1],[387.8,400.1],[393.9,400.2],[399.9,400.2],[406.0,400.2],[412.0,400.3],[418.1,400.3],[424.2,400.3],[430.2,400.4],[436.3,400.4],[442.3,400.4],[448.4,400.4],[454.5,400.5],[460.5,400.5],[466.6,400.5],[472.6,400.6],[478.7,400.6],[484.8,400.6],[490.8,400.7],[496.9,400.7],[502.9,400.7],[509.0,400.8],[515.1,400.8],[521.1,400.8],[527.2,400.8],[533.2,400.9],[540.3,401.3],[547.3,401.8],[554.4,402.2],[561.5,402.7],[568.5,403.1],[573.4,407.4],[578.2,411.8],[579.4,413.2],[580.1,415.9],[579.8,422.5],[579.6,429.2],[579.3,435.8],[579.0,442.5],[578.6,449.6],[575.9,455.1],[573.2,460.5],[570.5,465.9],[567.8,471.4],[565.9,474.8],[562.9,480.0],[561.0,482.2],[555.4,487.1],[551.2,490.5],[549.8,491.6],[544.8,495.3],[539.9,498.9],[535.0,502.6],[530.1,506.2],[525.1,509.9],[520.2,513.6],[515.3,517.2],[510.4,520.9],[504.6,525.2],[498.8,529.5],[496.1,531.4],[488.6,536.2],[486.8,537.0],[485.6,537.4],[483.0,538.1],[480.0,538.9],[471.6,540.8],[463.1,542.6],[457.1,543.8],[451.0,543.8],[444.9,543.8],[438.7,543.8],[432.6,543.8],[426.4,543.8],[420.3,543.8],[414.2,543.8],[408.0,543.8],[401.9,543.8],[395.8,543.8],[389.6,543.8],[383.5,543.7],[377.4,543.6],[371.2,543.6],[365.1,543.5],[359.0,543.5],[352.9,543.4],[346.8,543.4],[340.6,543.3],[334.5,543.3],[328.4,543.2],[322.2,543.2],[316.1,543.1],[310.0,543.1],[303.9,543.0],[297.8,543.0],[291.6,542.9],[285.5,542.9],[279.4,542.8],[273.2,542.8],[267.1,542.7],[261.0,542.7],[254.9,542.6],[248.7,542.6],[242.6,542.5],[236.5,542.4],[230.4,542.4],[224.2,542.3],[218.1,542.3],[212.0,542.2],[205.9,542.2],[199.8,542.1],[193.6,542.1],[187.5,542.0],[181.4,542.0],[175.2,541.9],[169.1,541.9],[161.9,541.8],[154.7,541.7],[147.5,541.6],[140.2,541.5],[137.6,541.1],[133.9,540.4],[128.6,538.1],[124.1,535.9],[118.2,532.6],[112.3,529.2],[106.4,525.9],[100.6,522.6],[94.7,519.3],[88.8,515.9],[82.9,512.6],[76.2,508.9],[69.6,505.1],[63.0,501.4],[57.8,498.4],[52.9,495.0],[51.4,493.9],[50.2,492.8],[47.2,489.0],[45.0,485.6],[41.6,479.6],[38.2,473.6],[34.9,467.6],[31.5,461.6],[31.1,460.5],[31.1,453.9],[31.1,447.2]]} },     // 人形：跟平常站著一樣大（用待機圖量出人物高度），露出頭頂往下 60%
 };
 let trainVeh = null;
+function vehSummon(kind) {   // 在車庫門口召喚（已經有一台：換掉／召回，每台保留原本的血量）
+  if (trainVeh && trainVeh.rider === player) return;
+  if (trainVeh && trainVeh.rider === trainCrew && trainCrew) crewEject();   // 召回：駕駛員先下車
+  if (trainVeh) vehHp[trainVeh.kind] = trainVeh.hp;
+  const d = vehDoor(), T = VEH[kind], hp0 = vehHp[kind] ?? T.hp;
+  trainVeh = { kind, T, x: d.x, y: d.y + 60, r: T.r, rx: T.rx, ry: T.ry, speed: T.speed, faceLeft: false, moving: false, shake: 0, rider: null, thr: 0, dir: 0, dist: 0, tsx: 1, el: 0, hp: hp0, maxHp: T.hp };
+  burst(trainVeh.x, trainVeh.y, '#ffd76a', 18); floatText(trainVeh.x, trainVeh.y - 90, T.name, '#ffd76a');
+}
 const VEH_KINDS = ['abrams', 'losat'], vehHp = {};   // 車庫可以召喚的載具（按一次換下一台；每台各自保留血量）
 const vehNextKind = () => (trainVeh ? VEH_KINDS[(VEH_KINDS.indexOf(trainVeh.kind) + 1) % VEH_KINDS.length] : 'abrams');
 const vehDoor = () => ({ x: VEH.garage.x, y: VEH.garage.y + VEH.garage.h / 2 + 40 });
@@ -10690,7 +10699,7 @@ function vehAction() {   // 現在按 T（手機：按鈕）會做什麼
   if (!isTrain() || !player || player.hp <= 0) return null;
   if (player.ride) return { id: 'exit', label: '下車' };
   if (trainVeh) { const T = trainVeh.T, dx = (player.x - trainVeh.x) / (T.rx + 60), dy = (player.y - trainVeh.y) / (T.ry + 60); if (dx * dx + dy * dy < 1) return { id: 'board', label: trainVeh.rider === trainCrew && trainCrew ? '上車（跟駕駛員交換）' : '上車' }; }
-  const d = vehDoor(); if (Math.hypot(player.x - d.x, player.y - d.y) < 170) return { id: 'summon', label: trainVeh ? '換成' + VEH[vehNextKind()].name : '召喚' + VEH[vehNextKind()].name };
+  const d = vehDoor(); if (Math.hypot(player.x - d.x, player.y - d.y) < 170) return { id: 'summon', label: '車庫（召喚載具）' };
   const cd = crewDoor(); if (Math.hypot(player.x - cd.x, player.y - cd.y) < 120) return { id: 'crew', label: trainCrew ? '駕駛員已在隊伍中' : '召喚坦克駕駛員' };
   return null;
 }
@@ -10701,13 +10710,8 @@ function vehUse(only) {   // only：'summon'（B）／'ride'（T）；不給＝�
   if (only === 'summon' && a.id !== 'summon' && a.id !== 'crew') return false;
   if (only === 'ride' && (a.id === 'summon' || a.id === 'crew')) return false;
   if (a.id === 'crew') { crewSummon(); return true; }
-  if (a.id === 'summon') {
-    if (trainVeh && trainVeh.rider === trainCrew && trainCrew) crewEject();   // 召回：駕駛員先下車
-    const kind = vehNextKind(); if (trainVeh) vehHp[trainVeh.kind] = trainVeh.hp;
-    const d = vehDoor(), T = VEH[kind], hp0 = vehHp[kind] ?? T.hp;   // 換車：每台保留原本的血量
-    trainVeh = { kind, T, x: d.x, y: d.y + 60, r: T.r, rx: T.rx, ry: T.ry, speed: T.speed, faceLeft: false, moving: false, shake: 0, rider: null, thr: 0, dir: 0, dist: 0, tsx: 1, el: 0, hp: hp0, maxHp: T.hp };
-    burst(trainVeh.x, trainVeh.y, '#ffd76a', 18); floatText(trainVeh.x, trainVeh.y - 90, T.name, '#ffd76a');
-  } else if (a.id === 'board') {
+  if (a.id === 'summon') { trainState.open = 'garage'; $('trainPanel').hidden = false; renderTrainPanel(true); }   // 車庫操作台：選要召喚哪一台
+  else if (a.id === 'board') {
     if (trainVeh.rider === trainCrew && trainCrew) { crewEject(); floatText(trainVeh.x, trainVeh.y - 110, '跟駕駛員交換', '#9fe6a0'); }   // 駕駛員下車，玩家上車
     if (cfg.squad && player.pb) { player.pb.dep = 0; player.pb.depDir = 0; player.pb.burstN = 0; player.pb.pendT = 0; player.pb.aiming = false; }   // 重裝小隊上車：收起部署
     const V = trainVeh; player.ride = V; V.rider = player; player.r0 = player.r; player.r = V.r; player.x = V.x; player.y = V.y; player.prone = 0; V.thr = 0; updateHp();
@@ -10953,6 +10957,7 @@ function losatFire(V, tgt, A) {
   vehFx.push({ kind: 'flash', gx: m.x + Math.cos(a) * 8, gy: m.y + Math.sin(a) * 8, h: m.h, r: 15, life: 0.08, max: 0.08 });
   for (let i = 0; i < 8; i++) { const sp = rand(40, 220), b = a + rand(-0.6, 0.6); vehFx.push({ kind: 'smoke', gx: m.x, gy: m.y, h: m.h + rand(-3, 3), vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, vh: rand(4, 26), r: rand(5, 8), gr: rand(18, 30), life: rand(0.8, 1.4), max: 1.4, drag: 3.2, col: '200,196,188' }); }
 }
+const kemSpeedF = (S) => clamp((S.v - S.am.v0) / Math.max(1, S.am.v1 - S.am.v0), 0, 1);   // 0＝出管速度、1＝最高速度
 function kemStep(S, dt) {   // 回傳 true＝這枚導彈結束
   const am = S.am; S.t += dt; S.v = am.v0 + (am.v1 - am.v0) * clamp(S.t / am.accT, 0, 1);
   const tg = S.tgt;
@@ -10965,8 +10970,8 @@ function kemStep(S, dt) {   // 回傳 true＝這枚導彈結束
     const gx = S.gx + S.dx * k, gy = S.gy + S.dy * k;
     for (const e of enemies) {
       if (!e || e.hp <= 0 || e.escaped || e.npcAlly) continue;
-      const H = vehBodyH(e), v = (gy - e.y) * VIEW3D.squash - S.h;
-      if (Math.abs(gx - e.x) < e.r * 0.95 && v > -H && v < 8) { hitE = e; hitD = k; break; }
+      const H = vehBodyH(e), v = (gy - e.y) * VIEW3D.squash - S.h, hr = am.hitR || 0;
+      if (Math.abs(gx - e.x) < e.r * 0.95 + hr && v > -H - hr && v < 8 + hr) { hitE = e; hitD = k; break; }
     }
   }
   let wallD = Infinity; for (let s = 8; s <= Math.min(step, hitD); s += 8) if (mapSolidAt(S.gx + S.dx * s, S.gy + S.dy * s, 2, true)) { wallD = s; break; }
@@ -10977,7 +10982,8 @@ function kemStep(S, dt) {   // 回傳 true＝這枚導彈結束
   while (S.pAcc >= 16) { S.pAcc -= 16; const f = S.pAcc / Math.max(go, 1e-6), gx = S.gx - S.dx * (S.pAcc + am.len * 0.6) , gy = S.gy - S.dy * (S.pAcc + am.len * 0.6);
     vehFx.push({ kind: 'puff', gx: gx + rand(-2, 2), gy: gy + rand(-2, 2), h: S.h + rand(-1.5, 1.5), vx: rand(-15, 15), vy: rand(-15, 15), vh: rand(2, 10), r: rand(2.5, 4), gr: rand(14, 24), life: rand(0.3, 0.55), max: 0.55, drag: 2, col: '226,222,214' }); }
   if (hitE && hitD <= go + 1e-6) {
-    hitEnemy.apv = am.ap; hitEnemy.dirA = Math.atan2(-S.dy, -S.dx); hitEnemy(hitE, am.dmg, '#ffd27a', false, 0); hitEnemy.apv = 0; hitEnemy.dirA = null;
+    const f = kemSpeedF(S), dmg = am.dmg[0] + (am.dmg[1] - am.dmg[0]) * f, ap = am.ap[0] + (am.ap[1] - am.ap[0]) * f;   // 動能：速度越快越痛
+    hitEnemy.apv = ap; hitEnemy.dirA = Math.atan2(-S.dy, -S.dx); hitEnemy(hitE, dmg, '#ffd27a', false, 0); hitEnemy.apv = 0; hitEnemy.dirA = null;
     burst(hitE.x, hitE.y, '#ffd27a', 18); burst(hitE.x, hitE.y, '#fff3c4', 10); if (hitE.hp <= 0) killEnemy(hitE);
     vehFx.push({ kind: 'flash', gx: S.gx, gy: S.gy, h: S.h, r: 20, life: 0.1, max: 0.1 }); shake = Math.max(shake, 4);
     playShot('AT4X', clamp(1 - Math.hypot(S.gx - player.x, S.gy - player.y) / 1400, 0.15, 1) * 0.8, 'KEMX');
@@ -10987,21 +10993,21 @@ function kemStep(S, dt) {   // 回傳 true＝這枚導彈結束
   return true;
 }
 function drawKem(S) {   // 導彈：細長彈體、尖頭、尾翼；尾端火箭噴焰（快速閃動）
-  const am = S.am, q = proj(S.gx, S.gy), y = q.y - S.h * q.k, a = Math.atan2(S.dy * VIEW3D.squash, S.dx), k = q.k, L = am.len * k, W = 2.1 * k;
+  const am = S.am, q = proj(S.gx, S.gy), y = q.y - S.h * q.k, a = Math.atan2(S.dy * VIEW3D.squash, S.dx), k = q.k, L = am.len * k, W = (am.wid || 2.1) * k, Z = W / 2.1;   // Z：尾翼、噴焰跟著彈體粗細放大
   ctx.fillStyle = 'rgba(4,24,32,0.35)'; ctx.beginPath(); ctx.ellipse(q.x - Math.cos(a) * L / 2, q.y, L * 0.45, 2.2 * k, a, 0, Math.PI * 2); ctx.fill();   // 地上的影子
   ctx.save(); ctx.translate(q.x, y); ctx.rotate(a);
-  const sp = clamp((S.v - am.v0) / Math.max(1, am.v1 - am.v0), 0, 1) || 0, fl = (22 + 16 * sp + rand(-7, 9)) * k, fw = (3.6 + rand(-0.6, 0.8)) * k;   // 噴焰：長度隨速度變長、每幀亂跳
+  const sp = kemSpeedF(S) || 0, fl = (22 + 22 * sp + rand(-7, 9)) * k * Z, fw = (3.6 + rand(-0.6, 0.8)) * k * Z;   // 噴焰：長度隨速度變長、每幀亂跳
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   let g = ctx.createLinearGradient(-L, 0, -L - fl, 0); g.addColorStop(0, 'rgba(255,200,110,0.95)'); g.addColorStop(0.45, 'rgba(255,120,40,0.55)'); g.addColorStop(1, 'rgba(255,80,20,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-L, -fw); ctx.quadraticCurveTo(-L - fl * 0.4, -fw * 1.25, -L - fl, 0); ctx.quadraticCurveTo(-L - fl * 0.4, fw * 1.25, -L, fw); ctx.closePath(); ctx.fill();
   g = ctx.createLinearGradient(-L, 0, -L - fl * 0.5, 0); g.addColorStop(0, 'rgba(255,255,235,1)'); g.addColorStop(1, 'rgba(255,230,160,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-L, -fw * 0.5); ctx.lineTo(-L - fl * 0.5, 0); ctx.lineTo(-L, fw * 0.5); ctx.closePath(); ctx.fill();
-  const gl = ctx.createRadialGradient(-L - 2 * k, 0, 0, -L - 2 * k, 0, 11 * k); gl.addColorStop(0, 'rgba(255,220,150,' + (0.55 + rand(0, 0.3)) + ')'); gl.addColorStop(1, 'rgba(255,140,60,0)');
-  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(-L - 2 * k, 0, 11 * k, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.lineWidth = 1 * k; ctx.strokeStyle = '#1d2020';
-  ctx.fillStyle = '#4a4f4d'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-L * 0.9, sd * W); ctx.lineTo(-L * 0.98, sd * 5.2 * k); ctx.lineTo(-L * 0.84, sd * 5.2 * k); ctx.lineTo(-L * 0.74, sd * W); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // 尾翼
+  const gl = ctx.createRadialGradient(-L - 2 * k, 0, 0, -L - 2 * k, 0, 11 * k * Z); gl.addColorStop(0, 'rgba(255,220,150,' + (0.55 + rand(0, 0.3)) + ')'); gl.addColorStop(1, 'rgba(255,140,60,0)');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(-L - 2 * k, 0, 11 * k * Z, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.lineWidth = 1.2 * k; ctx.strokeStyle = '#1d2020';
+  ctx.fillStyle = '#4a4f4d'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-L * 0.9, sd * W); ctx.lineTo(-L * 0.98, sd * 5.2 * k * Z); ctx.lineTo(-L * 0.84, sd * 5.2 * k * Z); ctx.lineTo(-L * 0.74, sd * W); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // 尾翼
   ctx.fillStyle = '#c9ccc4'; ctx.beginPath(); ctx.moveTo(-L, -W); ctx.lineTo(-L * 0.3, -W); ctx.lineTo(0, 0); ctx.lineTo(-L * 0.3, W); ctx.lineTo(-L, W); ctx.closePath(); ctx.fill(); ctx.stroke();   // 彈體＋尖頭
-  ctx.fillStyle = '#9aa09a'; ctx.fillRect(-L * 0.56, -W, 1.4 * k, W * 2); ctx.fillStyle = '#3a3e3c'; ctx.fillRect(-L * 1.02, -W * 0.8, 2 * k, W * 1.6);   // 接縫、噴嘴
+  ctx.fillStyle = '#9aa09a'; ctx.fillRect(-L * 0.56, -W, 1.4 * k, W * 2); ctx.fillStyle = '#3a3e3c'; ctx.fillRect(-L * 1.02, -W * 0.8, 2 * k * Z, W * 1.6);   // 接縫、噴嘴
   ctx.restore();
 }
 function drawLosatAim(V) {   // LOSAT 的瞄準：鎖定框（紅＝可以發射）；沒有目標時畫出管方向
@@ -11701,7 +11707,8 @@ function trainTick(dt) {
   vehTick(dt); vehShotsTick(dt); const va = vehAction();   // 載具：召喚／搭乘／下車
   $('boardBtn').hidden = !near && !va; if (va) $('boardBtn').firstChild.textContent = va.label; else if (near) $('boardBtn').firstChild.textContent = near.bar ? near.name : near.name + '操作台';
   boardKey(va && va.id !== 'summon' && va.id !== 'crew' ? 'T' : 'B');   // 電腦版的按鍵提示（召喚坦克、召喚駕駛員是 B）
-  if (!near && !$('trainPanel').hidden) $('trainPanel').hidden = true;
+  const atGarage = trainState.open === 'garage' && Math.hypot(player.x - vehDoor().x, player.y - vehDoor().y) < 200 && !player.ride;
+  if (!near && !atGarage && !$('trainPanel').hidden) $('trainPanel').hidden = true;
   if (!$('trainPanel').hidden) renderTrainPanel();
 }
 function openTrainPanel() {
@@ -11709,12 +11716,15 @@ function openTrainPanel() {
   if (!near) return; trainState.open = near.id; $('trainPanel').hidden = false; renderTrainPanel(true);
 }
 function renderTrainPanel(full) {
-  const S = trainState, c = TRAIN.consoles.find((x) => x.id === S.open); if (!c) return;
+  const S = trainState, c = S.open === 'garage' ? { id: 'garage', name: '車庫', col: '#ffd76a' } : TRAIN.consoles.find((x) => x.id === S.open); if (!c) return;
   const box = $('trainBtns');
   if (full || box.dataset.id !== c.id) {
     box.dataset.id = c.id; box.textContent = ''; $('trainTitle').textContent = c.name + '操作台'; $('trainTitle').style.color = c.col;
     const add = (label, fn, id) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (id) b.dataset.k = id; b.addEventListener('click', () => { fn(); renderTrainPanel(true); }); box.appendChild(b); return b; };
-    if (c.id === 'ally') {
+    if (c.id === 'garage') {
+      $('trainSub').textContent = '選一台載具在門口召喚；已經有一台就會換掉（每台保留自己的血量）。靠近載具按 T（手機：上車鍵）上車。';
+      for (const k of VEH_KINDS) add((trainVeh && trainVeh.kind === k ? '● ' : '') + '召喚 ' + VEH[k].name, () => vehSummon(k), 'v_' + k);
+    } else if (c.id === 'ally') {
       $('trainSub').textContent = '選擇要召喚的人形，召出來會跟隨你作戰（最多 ' + TRAIN_ALLY_MAX + ' 名）。隊友倒下就會離隊，可以再召喚。';
       for (const id of Object.keys(CHARACTERS)) { const D = CHARACTERS[id]; if (!D.assets) continue; add(D.name, () => trainAlly(id), 'a_' + id); }
       add('解散所有隊友', () => { for (const u of nightAllies()) burst(u.x, u.y, '#ffd76a', 10); clones = clones.filter((u) => !u.nightAlly); nightTeam = nightTeam.filter((u) => u === player); }, 'off');
@@ -11742,6 +11752,8 @@ function renderTrainPanel(full) {
     }
   }
   const F = S[c.id];
+  if (c.id === 'garage') { const V = trainVeh; $('trainStatus').textContent = V ? '目前：' + V.T.name + '（生命 ' + Math.round(V.hp) + ' / ' + V.maxHp + '）' + (V.rider === player ? '　搭乘中不能換車' : '') : '還沒有召喚載具';
+    box.querySelectorAll('[data-k^="v_"]').forEach((b) => { b.disabled = !!(V && V.rider === player); }); return; }
   if (c.id === 'ally') { const n = trainTeamN(), nm = [...nightAllies().map((u) => u.def.name), ...(trainCrew ? [trainCrew.def.name + '（坦克駕駛員）'] : [])]; $('trainStatus').textContent = (S.allyLoading ? '載入素材中…　' : '') + '隊友 ' + n + ' / ' + TRAIN_ALLY_MAX + (n ? '：' + nm.join('、') : '');
     box.querySelectorAll('[data-k^="a_"]').forEach((b) => { b.disabled = n >= TRAIN_ALLY_MAX || !!S.allyLoading; }); const off = box.querySelector('[data-k="off"]'); if (off) off.disabled = !nightAllies().length; return; }
   if (c.id === 'npcA') { const own = trainNpcAllies.filter((n) => !n.sqLead); $('trainStatus').textContent = '隊友 ' + trainTeamN() + ' / ' + TRAIN_ALLY_MAX + '　友方 NPC：' + (own.length ? own.map((n) => n.def.name).join('、') : '無'); box.querySelectorAll('[data-k^="m_"]').forEach((b) => { b.disabled = trainTeamN() >= TRAIN_ALLY_MAX; }); return; }
