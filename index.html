@@ -4633,14 +4633,14 @@ function npcStep(n, dt, foe) {
     // 索敵：鎖敵距離內最近的目標
     let tgt = null, best = D.lockRange;
     if (foe) { for (const u of [...friendlyUnits(), ...(isTrain() ? trainFriends().filter((o) => !o.aiSq) : [])]) { if (!u || u.hp <= 0 || u.dead) continue; const d = Math.hypot(u.x - n.x, u.y - n.y); if (d < best) { best = d; tgt = u; } } }
-    else if (!inCave(n)) for (const e of enemies) { if (e.hp <= 0 || e.dead) continue; if (npcFlee() && colStage < 4 && e.x < n.x + 20) continue;   /* 爆炸之後（走出安全屋）：四面八方的敵人都打 */ const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < best) { best = d; tgt = e; } }   // 逃跑中：後方（左邊）的敵人不理
+    else if (!inCave(n)) for (const e of enemies) { if (e.hp <= 0 || e.dead || e.dummy) continue; if (npcFlee() && colStage < 4 && e.x < n.x + 20) continue;   /* 爆炸之後（走出安全屋）：四面八方的敵人都打 */ const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < best) { best = d; tgt = e; } }   // 逃跑中：後方（左邊）的敵人不理
     if (!tgt && foe) {   // 敵對：往玩家靠近到射程內
       const d = Math.hypot(player.x - n.x, player.y - n.y), ux = (player.x - n.x) / d, uy = (player.y - n.y) / d;
       if (d > D.lockRange * 0.85) { if (!go(ux, uy, D.speed) && !go(Math.sign(ux), 0, D.speed)) go(0, Math.sign(uy) || 1, D.speed); if (Math.abs(ux) > 0.2) n.faceLeft = ux < 0; }
       return;
     }
     if (!tgt && n.lastStand) {   // 殿後：主動找附近的敵人交戰
-      let ne = null, nd = 1500; for (const e of enemies) { if (e.hp <= 0) continue; const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < nd) { nd = d; ne = e; } }
+      let ne = null, nd = 1500; for (const e of enemies) { if (e.hp <= 0 || e.dummy) continue; const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < nd) { nd = d; ne = e; } }
       if (ne && Math.abs(ne.x) < MAPGEN.hw - 100 && Math.abs(ne.y) < MAPGEN.hh - 100) { const ux = (ne.x - n.x) / nd, uy = (ne.y - n.y) / nd; if (go(ux, uy, D.speed) && Math.abs(ux) > 0.2) n.faceLeft = ux < 0; }   // 不追到地圖外
       n.x = clamp(n.x, -MAPGEN.hw + 60, MAPGEN.hw - 60); n.y = clamp(n.y, -MAPGEN.hh + 60, MAPGEN.hh - 60);
       return;
@@ -5544,7 +5544,7 @@ function vsSync() {
   for (const g of vs.guards) if (!g.dead) (g.vsTeam === vs.myTeam ? al : en).push(g);
   aiAllies = al; enemies = en;
 }
-const vsFoesOf = (f) => f.vsTeam === vs.myTeam ? enemies : [...(vsDead() ? [] : [player]), ...clones, ...aiAllies];
+const vsFoesOf = (f) => f.vsTeam === vs.myTeam ? (trainDummies.length ? enemies.filter((e) => !e.dummy) : enemies) : [...(vsDead() ? [] : [player]), ...clones, ...aiAllies];
 const vsFriendsOf = (f) => f.vsTeam === vs.myTeam ? [...(vsDead() ? [] : [player]), ...clones, ...aiAllies] : enemies;
 const vsAlive = (u) => !!u && (u === player ? !vsDead() : u.clone ? clones.includes(u) : u.guard ? !u.dead : u.fighter ? (u.isClone ? !u.lead.dead && u.lead.clones.includes(u) : !u.dead) : !!(vs && vs.night && u.hp > 0 && enemies.includes(u)));
 const vsUnitDef = (u) => u.def || cfg;
@@ -8551,7 +8551,7 @@ function aiSquadTick(u, dt) {
   else if (u.ammo <= 0 && !(pb.srl > 0)) u.reload = reloadOf(u, D);
   // 索敵：射程內最近的敵人；射程 +200 內有敵人就記下時間
   let tgt = null, bd = D.lockRange, near = false;
-  for (const e of enemies) { if (e.hp <= 0 || unitFaction(e) === FACTION.NONE || factionsHostile(FACTION.PLAYER, unitFaction(e)) === false) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d <= D.lockRange + 200) near = true; if (d < bd) { bd = d; tgt = e; } }
+  for (const e of enemies) { if (e.hp <= 0 || e.dummy || unitFaction(e) === FACTION.NONE || factionsHostile(FACTION.PLAYER, unitFaction(e)) === false) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d <= D.lockRange + 200) near = true; if (d < bd) { bd = d; tgt = e; } }
   if (near) u.lastNear = gameTime;
   if (tgt && u.aiTgt === tgt && dt > 0 && Math.hypot(tgt.x - u.tpx, tgt.y - u.tpy) < 40) {   // 目標的移動速度（平滑；瞬移、被擊飛那種跳動不算，最多 450／秒）
     u.tvx = (tgt.x - u.tpx) / dt * 0.15 + (u.tvx || 0) * 0.85; u.tvy = (tgt.y - u.tpy) / dt * 0.15 + (u.tvy || 0) * 0.85;
@@ -9290,7 +9290,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e0c72b66e1","class_SG":"36aea22026","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"9dfd33ff10","codexf_sf":"2e8c48ef72","codexf_kcco":"0e28d02449","codexf_paradeus":"1a1cfcaad7","codexf_unknown":"75161f53e0","codex_menu":"bef89b2e82"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"b3876a15c0","class_SG":"36aea22026","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"9dfd33ff10","codexf_sf":"2e8c48ef72","codexf_kcco":"0e28d02449","codexf_paradeus":"1a1cfcaad7","codexf_unknown":"75161f53e0","codex_menu":"bef89b2e82"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -10781,7 +10781,7 @@ function crewTick(dt) {
 function crewTarget(V) {   // 駕駛員主砲的目標：射程內最近的敵人
   if (!V.T.ammo.length) return null;
   const R = V.T.lockR || V.T.ammo[1].range; let best = null, bd = R;   // LOSAT：鎖敵範圍
-  for (const e of enemies) { if (!e || e.hp <= 0 || e.escaped || e.npcAlly || e.dead) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d < bd) { bd = d; best = e; } }
+  for (const e of enemies) { if (!e || e.hp <= 0 || e.escaped || e.npcAlly || e.dead || e.dummy) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function crewDriveMove(V, dt) {   // 駕駛員開車：開到玩家旁邊約 230 的位置待命，太遠才動
@@ -11693,6 +11693,46 @@ function trainBegin() {
   trainState = { allyLoading: false, shadow: { on: false, t: 0, clock: 0 }, sf: { on: false, tier: 0, clock: 0 }, kcco: { on: false, tier: 0, clock: 0 }, para: { on: false, tier: 0, clock: 0 }, open: null };
   trainNpcAllies = []; trainKid = null; barKid = null; ensurePack('kid2b14').catch(() => {}); ensurePack('at4kid').then(() => { if (isTrain() && !trainKid) trainKidSpawn(); }).catch(() => {});
   player.x = 0; player.y = 0; cam.x = 0; cam.y = 0; $('trainPanel').hidden = true; trainVeh = null; trainCrew = null; player.ride = null; vehShots = []; vehFx = [];
+  trainDummies = TRAIN_DUMMY.ys.map((y) => trainDummyMake(TRAIN_DUMMY.x, y));
+}
+/* ═════ 訓練場標靶（地圖左邊 3 個）═════
+   放在 enemies 裡（玩家的子彈、技能、載具都打得到），但不動、不攻擊、不會死；友方 AI 不會去打它。
+   每一幀把扣掉的生命記成傷害、再補滿（持續傷害也算）；傷害按「秒」分格，只保留最近 10 格（第 11 秒丟掉第 1 秒）
+   DPS＝這 10 秒內的總傷害 ÷ 經過的秒數（從最早那一格開始算，最多 10 秒）。超過 10 秒沒被打就歸零 */
+const TRAIN_DUMMY = { x: -1360, ys: [-200, 20, 240], r: 20, hp: 1e9, h: 78, win: 10 };
+let trainDummies = [];
+function trainDummyMake(x, y) {
+  const D = TRAIN_DUMMY, T = { ...ENEMY, name: '標靶', hp: D.hp, radius: D.r, armor: 0, evade: 0, speed: 0 };
+  const e = { T, dummy: true, x, y, hx: x, hy: y, r: D.r, hp: D.hp, maxHp: D.hp, ammo: 0, angle: Math.PI, cool: 1e9, touchCd: 1e9, def: cfg, shot: 0, moving: false, phase: 0, faceLeft: false, kvx: 0, kvy: 0, buckets: [], total: 0 };
+  enemies.push(e); return e;
+}
+function trainDummyTick(dt) {
+  const W = TRAIN_DUMMY.win;
+  for (const e of trainDummies) {
+    if (!enemies.includes(e)) enemies.push(e);   // 被「清除敵人」之類的功能移掉：放回去
+    const dmg = e.maxHp - e.hp; e.hp = e.maxHp; e.x = e.hx; e.y = e.hy; e.kvx = e.kvy = 0; e.dead = false; e.stunT = 0;
+    const sec = Math.floor(gameTime);
+    if (dmg > 0) { const b = e.buckets[e.buckets.length - 1]; if (b && b.s === sec) b.d += dmg; else e.buckets.push({ s: sec, d: dmg }); e.hitFx = 0.12; e.lastHit = gameTime; }
+    while (e.buckets.length && e.buckets[0].s <= sec - W) e.buckets.shift();   // 只留最近 10 秒
+    e.total = e.buckets.reduce((a, b) => a + b.d, 0);
+    e.span = e.buckets.length ? Math.min(W, Math.max(1, gameTime - e.buckets[0].s)) : 0;
+    e.dps = e.span ? e.total / e.span : 0;
+    if (e.hitFx > 0) e.hitFx -= dt;
+  }
+}
+function drawDummy(e) {
+  const im = vehImg('dummy'), q = proj(e.x, e.y), D = TRAIN_DUMMY;
+  ground(q, e.x, e.y); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(e.x, e.y, 26, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  upright(q, e.x, e.y);
+  if (im) { const h = D.h, w = h * im.naturalWidth / im.naturalHeight, sx = e.hitFx > 0 ? rand(-1.5, 1.5) : 0;
+    ctx.drawImage(im, e.x - w / 2 + sx, e.y - h + 2, w, h);
+    if (e.hitFx > 0) { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, e.x - w / 2 + sx, e.y - h + 2, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } }
+  const y0 = e.y - D.h - 10, on = e.buckets.length > 0;   // DPS 面板
+  ctx.textAlign = 'center'; ctx.font = '800 15px sans-serif'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  const t1 = 'DPS ' + (on ? Math.round(e.dps).toLocaleString() : '—'); ctx.strokeText(t1, e.x, y0); ctx.fillStyle = on ? '#ffd76a' : '#9fb3bd'; ctx.fillText(t1, e.x, y0);
+  ctx.font = '700 11px sans-serif'; ctx.lineWidth = 3;
+  const t2 = on ? Math.round(e.span) + ' 秒內 ' + Math.round(e.total).toLocaleString() : '標靶（最近 10 秒）'; ctx.strokeText(t2, e.x, y0 + 15); ctx.fillStyle = '#e3eef2'; ctx.fillText(t2, e.x, y0 + 15);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 // 不生成敵人的區域：酒吧、重裝小隊營地、車庫（含 AT4小將閒晃的地方）
 const trainSafeZones = () => [{ x0: 820, x1: 1500, y0: -1100, y1: -520 }, { x0: BAR.x - 200, x1: BAR.x + 200, y0: BAR.y - 220, y1: BAR.y + 150 }, { x0: SQ_CAMP.x0 - 60, x1: SQ_CAMP.x1 + 60, y0: SQ_CAMP.y0 - 60, y1: SQ_CAMP.y1 + 60 },
@@ -11730,6 +11770,7 @@ function trainTick(dt) {
   if (clones.some((c) => c.nightAlly && c.hp <= 0)) clones = clones.filter((c) => !(c.nightAlly && c.hp <= 0));
   // 靠近操作台：顯示按鈕（B）
   let near = null; for (const c of TRAIN.consoles) if (Math.hypot(player.x - c.x, player.y - (c.y + 30)) < TRAIN.useR) near = c;
+  trainDummyTick(dt);
   vehTick(dt); vehShotsTick(dt); const va = vehAction();   // 載具：召喚／搭乘／下車
   $('boardBtn').hidden = !near && !va; if (va) $('boardBtn').firstChild.textContent = va.label; else if (near) $('boardBtn').firstChild.textContent = near.bar ? near.name : near.name + '操作台';
   boardKey(va && va.id !== 'summon' && va.id !== 'crew' ? 'T' : 'B');   // 電腦版的按鍵提示（召喚坦克、召喚駕駛員是 B）
@@ -11868,7 +11909,7 @@ function beginGame() {
   mapOpen = false;
   if (bigMap()) { const b = MAPGEN.bases[0]; player.x = b.x; player.y = b.y; cam = { x: b.x, y: b.y }; parts = []; chunks.clear(); coverCache = null; stream(); resetCapture(); }   // 戰局：從藍方基地出發
   if (phase && phase.versus) vsBegin();
-  if (isTrain()) trainBegin(); else { trainState = null; $('trainPanel').hidden = true; }
+  if (isTrain()) trainBegin(); else { trainState = null; trainDummies = []; $('trainPanel').hidden = true; }
   if (isDef()) defBegin(); else { $('defBlock').hidden = true; $('defModem').hidden = true; $('boardBtn').hidden = true; $('defBoard').hidden = true; $('defRev').hidden = true; $('defNet').hidden = true; $('specBanner').hidden = true; }   // 對戰：建立雙方隊伍（玩家在自己隊伍的大本營出發）
   $('score').textContent = '0'; refreshCharHud();
   if (selectedLevel === 'night') floatText(player.x, player.y - 80, '敵方勢力：' + NIGHT_ROSTERS[nightRoster].name, '#ff9a8a');   // 夜戰：這場抽到的出敵清單
@@ -12110,6 +12151,7 @@ function pushOut(u) {
 }
 function nightAfterEnemies(dt) {
   for (const e of enemies) {
+    if (e.dummy) continue;
     pushOut(e);
     e.ckT = (e.ckT || 0) + dt;
     if (e.ckT >= 1.5) {
@@ -20096,6 +20138,7 @@ function update(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     { const s = enemies[i]; if (s.tpsDownT > 0) s.tpsDownT -= dt; if (s.stunT > 0 && !s.fighter) { s.stunT -= dt; s.moving = false; s.aiming = false; s.firing = false; continue; } }   // 眩暈：不能移動、不能攻擊（計時也停住）
     if (enemies[i].npcFoe) { npcStep(enemies[i], dt, true); continue; }   // 訓練場召喚的敵對 NPC
+    if (enemies[i].dummy) continue;   // 訓練場標靶：不動、不攻擊（傷害在 trainDummyTick 結算）
     const eO = enemies[i], nbF = bullets.length, C0 = clones, nT = isNight() || isTrain() || (phase && phase.collapse) ? nightEnemyTarget(enemies[i]) : null;   // 夜戰：敵人會鎖定離自己最近的人形（含 AI 隊友）
     if (nT && nT !== P0) { player = nT; clones = C0.filter((c) => c !== nT); nightProxy = nT; }
     try {
@@ -20808,6 +20851,7 @@ function draw(t) {
     const q = proj(it.x, it.y);
     if (!onScreen(q, 120 * q.k)) continue;
     if (k === 'e' && (it.stunT > 0 || it.marked || it.atkDownT > 0 || it.jhT > 0 || it.wdT > 0 || it.avT > 0 || preyN(it) || gameTime < (it.mstU || 0) || it.skullT > 0)) drawLater.push(it);
+    if (k === 'e' && it.dummy) { drawDummy(it); continue; }
     if (k === 'e' && it.npcFoe) { drawNpc(it); continue; }
     if (it.fighter) { drawFighter(it); continue; }
     if (it.guard) { drawGuard(it); continue; }
