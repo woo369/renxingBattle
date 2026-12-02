@@ -8631,12 +8631,12 @@ function drawBar(o) {
   const A = ASSETS.kid2b14, m = A && A.meta, box = imgs.kid2b14, k = barKid;
   if (m && box && k) {   // 2B14小將：腳在吧檯檯面下 24
     const key = k.moving ? 'm' + String(Math.floor(((gameTime + k.phase) % m.moveDur) / m.moveDur * m.n.m) % m.n.m + 1).padStart(2, '0') : 'i01', im = box[key], sc = KID2B14.sc, b = m.box;
-    const fy = BAR.y - (194 - 128) * s + 24;
+    const fy = BAR.y - (194 - 128) * s + 34;   // 腳在吧檯檯面下 34
     if (im) { ctx.save(); ctx.translate(BAR.x + k.lx, fy); if (k.faceLeft) ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }
   }
   ctx.drawImage(bf, x0, y0, BAR.w, H);   // 吧檯（前）
   ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const [dx, t, col] of [[-BAR.w / 2 - 14, '友方 NPC', '#9fe6a0'], [BAR.w / 2 + 14, '敵對 NPC', '#ff9de0']]) { ctx.fillStyle = 'rgba(10,14,20,0.7)'; ctx.fillRect(BAR.x + dx - 34, BAR.y - 70, 68, 18); ctx.fillStyle = col; ctx.fillText(t, BAR.x + dx, BAR.y - 61); }
+  for (const [dx, t, col] of [[-BAR.w / 2 - 14, '友方NPC', '#9fe6a0'], [BAR.w / 2 + 14, '敵對NPC', '#ff9de0']]) { ctx.fillStyle = 'rgba(10,14,20,0.7)'; ctx.fillRect(BAR.x + dx - 34, BAR.y - 70, 68, 18); ctx.fillStyle = col; ctx.fillText(t, BAR.x + dx, BAR.y - 61); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 /* ═════ 訓練場：AT4 小將（純功能性 NPC，之後會加功能）═════
@@ -10616,15 +10616,17 @@ const TEST_ENEMIES = [['影子敵人', () => ENEMY, null], ['兵蟻', () => DINO
    有限邊界的地圖：上半部是空曠的主訓練區（四台操作台），下方是一排排的地形群系方塊（森林地、殘破廢墟、雪地、爛泥地；之後新增的地形往下一排排擴展）。
    不再自動生成影子敵人：要對戰什麼敵人，到操作台按按鈕切換 */
 /* 訓練場右上方：城堡（招募 AI 人形隊友）——城堡主體、城堡前的告示牌（走到告示牌前招募）、左右兩側的殘垣斷壁和樹叢遮擋；招募的人形從城門跑出來 */
-const CASTLE = { x: 1220, y: -800, w: 540, gateW: 74, boardY: -640, boardW: 120,
-  props: [{ k: 'ruin', x: 905, y: -760, w: 92, flip: false }, { k: 'bush', x: 850, y: -860, w: 120 }, { k: 'bush', x: 940, y: -660, w: 96 }, { k: 'ruin', x: 1470, y: -700, w: 80, flip: true }, { k: 'bush', x: 1440, y: -600, w: 100 }, { k: 'bush', x: 1010, y: -560, w: 80 }] };
+const CASTLE = { x: 1220, y: -800, w: 430, gateW: 60, boardY: -650, boardW: 110,
+  // 城堡左右兩端的斷面用樹叢蓋住（貼在城堡前面），再往外放殘垣斷壁
+  props: [{ k: 'bush', x: 1012, y: -786, w: 150 }, { k: 'bush', x: 1428, y: -786, w: 150, flip: true }, { k: 'bush', x: 960, y: -830, w: 110 },
+    { k: 'ruin', x: 905, y: -720, w: 88, flip: false }, { k: 'ruin', x: 1470, y: -690, w: 78, flip: true }, { k: 'bush', x: 930, y: -620, w: 90 }] };
 const TRAIN = {
   arena: { x0: -1500, x1: 1500, y0: -1100, y1: 1100 },
   biomeTop: 1180, cell: { w: 750, h: 880, gapY: 80 }, perRow: 4,
   biomes: [{ id: 'forest', name: '森林地' }, { id: 'ruin', name: '殘破廢墟' }, { id: 'snow', name: '雪地' }, { id: 'mud', name: '爛泥地' }],   // 新地形加在這裡，滿四個會自動往下開新的一排
   consoles: [{ id: 'shadow', name: '影子敵人', x: -480, y: -420, img: 'c_shadow', col: '#78e6ff' }, { id: 'sf', name: '鐵血工造', x: -240, y: -420, img: 'c_sf', col: '#ff6a5a' },
     { id: 'kcco', name: '正規軍', x: 0, y: -420, img: 'c_kcco', col: '#6eff96' }, { id: 'para', name: '帕拉蒂斯', x: 240, y: -420, img: 'c_para', col: '#dcf0ff' },
-    { id: 'ally', name: '招募 AI 人形隊友（告示牌）', x: CASTLE.x, y: CASTLE.boardY + 10, bar: true, col: '#ffd76a' }, { id: 'npcA', name: '招募友方 NPC（酒吧左側）', x: 520, y: -905, bar: true, col: '#9fe6a0' }, { id: 'npc', name: '招募敵對 NPC（酒吧右側）', x: 680, y: -905, bar: true, col: '#ff9de0' },
+    { id: 'ally', name: '招募隊友', x: CASTLE.x, y: CASTLE.boardY + 10, bar: true, col: '#ffd76a' }, { id: 'npcA', name: '友方NPC', x: 520, y: -905, bar: true, col: '#9fe6a0' }, { id: 'npc', name: '敵對NPC', x: 680, y: -905, bar: true, col: '#ff9de0' },
     { id: 'squad', name: '重裝小隊營地', x: -1120, y: -500, img: 'c_ally', col: '#ffb36b' }],
   useR: 90, solids: [], ground: [], grid: new Map(), G: 400, built: false,
 };
