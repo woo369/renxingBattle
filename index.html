@@ -9502,8 +9502,8 @@ function playShot(cls, vol = 1, key = cls, gap) {
    炮聲：車上＝艙內＋艙外合體、車外＝艙外（依距離變小聲）；之後接裝彈機的聲音，在填裝結束時剛好放完
    引擎：怠速／行進兩段無縫循環，依油門（V.thr）交叉淡化，行進越快音高稍微拉高；上車淡入、下車／暫停淡出
    引擎檔存「循環兩遍」：mp3 前後的編碼補白會讓開頭位移，所以用中間那一段當循環區 */
-const VEH_SFX = {"abr_shot_in":"assets/sfx_abr_shot_in.mp3","abr_shot_out":"assets/sfx_abr_shot_out.mp3","abr_load_in":"assets/sfx_abr_load_in.mp3","abr_load_out":"assets/sfx_abr_load_out.mp3","abr_eng_idle":"assets/sfx_abr_eng_idle.mp3","abr_eng_drive":"assets/sfx_abr_eng_drive.mp3"};
-const VEH_LOOP = { abr_eng_idle: 2.3, abr_eng_drive: 4.4 };   // 每段循環的實際長度（秒）
+const VEH_SFX = {"abr_shot_in":"assets/sfx_abr_shot_in.mp3","abr_shot_out":"assets/sfx_abr_shot_out.mp3","abr_load_in":"assets/sfx_abr_load_in.mp3","abr_load_out":"assets/sfx_abr_load_out.mp3","abr_eng_idle":"assets/sfx_abr_eng_idle.mp3","abr_eng_drive":"assets/sfx_abr_eng_drive.mp3","lo_kem_launch":"assets/sfx_lo_kem_launch.mp3","lo_kem_hit":"assets/sfx_lo_kem_hit.mp3","lo_eng_idle":"assets/sfx_lo_eng_idle.mp3","lo_eng_drive":"assets/sfx_lo_eng_drive.mp3"};
+const VEH_LOOP = { abr_eng_idle: 2.3, abr_eng_drive: 4.4, lo_eng_idle: 3.6, lo_eng_drive: 3.7 };   // 每段循環的實際長度（秒）
 const vehBuf = {};
 function loadVehSfx(a) {
   if (loadVehSfx.done || !a) return; loadVehSfx.done = true;
@@ -9543,12 +9543,14 @@ function vehEngineTick() {
   const a = AC, inside = player && player.ride && player.ride.T ? player.ride : null;
   let V = inside, vol = 1;
   if (!V && state === 'play') { let bd = 1300; for (const t of engineTanks()) { const d = Math.hypot(t.x - player.x, t.y - player.y); if (d < bd) { bd = d; V = t; } } if (V) vol = clamp(1 - bd / 1300, 0, 1) ** 1.6; }
-  const on = !!(a && !muted && state === 'play' && V && vol > 0.01 && vehBuf.abr_eng_idle && vehBuf.abr_eng_drive);
+  const EK = (V && V.T && V.T.eng) || ['abr_eng_idle', 'abr_eng_drive'];   // 每種車各自的引擎聲（LOSAT 用自己的）
+  if (vehEng && vehEng.ek !== EK[0]) { const E = vehEng, t = a ? a.currentTime : 0; vehEng = null; try { E.out.gain.cancelScheduledValues(t); E.out.gain.setValueAtTime(E.out.gain.value, t); E.out.gain.linearRampToValueAtTime(0, t + 0.3); E.idle.src.stop(t + 0.35); E.drive.src.stop(t + 0.35); } catch (e) { /* 已經停了 */ } }   // 換車：舊的淡出
+  const on = !!(a && !muted && state === 'play' && V && vol > 0.01 && vehBuf[EK[0]] && vehBuf[EK[1]]);
   if (on && !vehEng) {
     const out = a.createGain(); out.gain.setValueAtTime(0, a.currentTime); out.gain.linearRampToValueAtTime(0.42, a.currentTime + 0.8); out.connect(sfxOut(a));   // 上車：0.8 秒淡入
     const mk = (k) => { const b = vehBuf[k], L = VEH_LOOP[k], s0 = (b.duration - L) / 2, src = a.createBufferSource(), g = a.createGain();
       src.buffer = b; src.loop = true; src.loopStart = s0; src.loopEnd = s0 + L; g.gain.value = 0; src.connect(g); g.connect(out); src.start(a.currentTime, s0 + Math.random() * L * 0.9); return { src, g }; };
-    vehEng = { out, idle: mk('abr_eng_idle'), drive: mk('abr_eng_drive') };
+    vehEng = { out, ek: EK[0], idle: mk(EK[0]), drive: mk(EK[1]) };
   }
   if (!on && vehEng) {   // 下車、暫停、結束：0.5 秒淡出再停掉
     const E = vehEng, t = a ? a.currentTime : 0; vehEng = null;
@@ -10673,12 +10675,13 @@ const VEH = {
      piv＝車長塔翻面中心；lo＝圖層位置（遊戲尺寸的圖片座標）、負重輪輪轂、履帶外緣 */
   losat: { name: 'LOSAT 反戰車飛彈車', sc: 0.28, ax: 305.5, ay: 543.0, r: 32, rx: 72, ry: 24, shadow: [84, 24], speed: 400, accel: 3.6, coast: 1.5, brake: 1,
     piv: [241.6, 218.3], bp: [543.8, 210.0], muzzle: [543.8, 210.0], elev: 0, dep: 0, depRear: 0, flip: 0.4, shk: 1.5, top: 163,
-    hatch: [229.5, 196.0], doll: 1, cut: 0.6, recoil: 0, openR: 1400, lockR: 1400, trackEnd: [160.1, 539.0], range: 1400, reload: 6,
+    hatch: [229.5, 196.0], doll: 1, cut: 0.6, recoil: 0, openR: 1600, lockR: 1600, trackEnd: [160.1, 539.0], range: 1600, reload: 2, mag: 6, refill: 5,   // 開火間隔 2 秒；彈艙 6 發，逐發補充每發 5 秒（打光自動補充＝30 秒；R 隨時可以開始補充）
     /* MGM-166GF 動能導彈：末端火箭噴射器，發射後 2 秒內從 3 倍子彈速度（550 → 1650）加速到 10 倍（5500）；
        動能彈：命中當下的速度越快，傷害（dmg 200 → 1200）、穿甲值（ap 50 → 2000）越高（依 v0～v1 線性換算）
-       自動追蹤，但轉彎能力＝aMax ÷ 速度（越快越難拐彎）；hitR＝彈體的命中範圍加大。front／rear＝發射管口、發射器後端（圖片 x），ty＝上下兩排發射管（輪流） */
-    ammo: [{ id: 'kem', name: 'MGM-166GF', full: '動能反戰車導彈 MGM-166GF', icon: 'ammo_kem', kem: true, dmg: [200, 1200], ap: [50, 2000], v0: 1650, v1: 5500, accT: 2, aMax: 3900, len: 70, wid: 3.4, hitR: 12, range: 1550 }],
-    launch: { front: 465, rear: 146, ty: [269, 299], arc: 35 },
+       自動追蹤，但轉彎能力＝aMax ÷ 速度（越快越難拐彎）；hitR＝彈體的命中範圍加大。
+       加速 0.8 秒（約飛 2860 才到 10 倍）：命中 600 ≈ 傷害 520、1000 ≈ 680、1600 ≈ 870front／rear＝發射管口、發射器後端（圖片 x），ty＝上下兩排發射管（輪流） */
+    ammo: [{ id: 'kem', name: 'MGM-166GF', full: '動能反戰車導彈 MGM-166GF', icon: 'ammo_kem', kem: true, dmg: [200, 1200], ap: [50, 2000], v0: 1650, v1: 5500, accT: 0.8, aMax: 3900, len: 70, wid: 3.4, hitR: 12, range: 1750 }],
+    launch: { front: 465, rear: 146, ty: [269, 299], arc: 30 }, eng: ['lo_eng_idle', 'lo_eng_drive'],
     hp: 800, armor: 40,
     mg: { name: '車頂機槍', piv: [287.6, 198.8], muzzle: [381.4, 182.2], dmg: 30, mag: 40, rate: 7.2, reload: 8, range: 600, speed: 720, elev: 30, dep: 10, recoil: 2, jitter: 0.035 },
     equipSlots: 1, lo: {"offs":{"gear":[29,397],"hull":[12,303],"tur_c":[142,13],"tur_o":[142,13],"cup":[188,189],"mg":[236,167]},"wheels":[[140.3,492.8],[203.9,493.2],[267.1,493.7],[330.2,494.2],[393.4,494.7],[456.6,495.1]],"wr":40.4,"ratio":0.664,"hub":37,"trackT":8.2,"spr":[91.1,453.4,78,37.5],"idl":[544.9,450.6,61,29.2],"track":[[31.1,440.6],[31.9,433.5],[32.6,426.4],[33.4,419.2],[34.1,412.1],[34.9,405.0],[37.9,404.2],[45.4,402.9],[52.9,401.6],[59.2,401.0],[65.6,400.4],[72.0,399.8],[78.4,399.2],[84.8,398.6],[90.8,398.7],[96.9,398.7],[102.9,398.7],[109.0,398.7],[115.1,398.8],[121.1,398.8],[127.2,398.8],[133.2,398.9],[139.3,398.9],[145.4,398.9],[151.4,399.0],[157.5,399.0],[163.5,399.0],[169.6,399.1],[175.7,399.1],[181.7,399.1],[187.8,399.1],[193.8,399.2],[199.9,399.2],[206.0,399.2],[212.0,399.3],[218.1,399.3],[224.1,399.3],[230.2,399.4],[236.3,399.4],[242.3,399.4],[248.4,399.4],[254.5,399.5],[260.5,399.5],[266.6,399.5],[272.6,399.6],[278.7,399.6],[284.8,399.6],[290.8,399.7],[296.9,399.7],[302.9,399.7],[309.0,399.8],[315.1,399.8],[321.1,399.8],[327.2,399.8],[333.2,399.9],[339.3,399.9],[345.4,399.9],[351.4,400.0],[357.5,400.0],[363.5,400.0],[369.6,400.1],[375.7,400.1],[381.7,400.1],[387.8,400.1],[393.9,400.2],[399.9,400.2],[406.0,400.2],[412.0,400.3],[418.1,400.3],[424.2,400.3],[430.2,400.4],[436.3,400.4],[442.3,400.4],[448.4,400.4],[454.5,400.5],[460.5,400.5],[466.6,400.5],[472.6,400.6],[478.7,400.6],[484.8,400.6],[490.8,400.7],[496.9,400.7],[502.9,400.7],[509.0,400.8],[515.1,400.8],[521.1,400.8],[527.2,400.8],[533.2,400.9],[540.3,401.3],[547.3,401.8],[554.4,402.2],[561.5,402.7],[568.5,403.1],[573.4,407.4],[578.2,411.8],[579.4,413.2],[580.1,415.9],[579.8,422.5],[579.6,429.2],[579.3,435.8],[579.0,442.5],[578.6,449.6],[575.9,455.1],[573.2,460.5],[570.5,465.9],[567.8,471.4],[565.9,474.8],[562.9,480.0],[561.0,482.2],[555.4,487.1],[551.2,490.5],[549.8,491.6],[544.8,495.3],[539.9,498.9],[535.0,502.6],[530.1,506.2],[525.1,509.9],[520.2,513.6],[515.3,517.2],[510.4,520.9],[504.6,525.2],[498.8,529.5],[496.1,531.4],[488.6,536.2],[486.8,537.0],[485.6,537.4],[483.0,538.1],[480.0,538.9],[471.6,540.8],[463.1,542.6],[457.1,543.8],[451.0,543.8],[444.9,543.8],[438.7,543.8],[432.6,543.8],[426.4,543.8],[420.3,543.8],[414.2,543.8],[408.0,543.8],[401.9,543.8],[395.8,543.8],[389.6,543.8],[383.5,543.7],[377.4,543.6],[371.2,543.6],[365.1,543.5],[359.0,543.5],[352.9,543.4],[346.8,543.4],[340.6,543.3],[334.5,543.3],[328.4,543.2],[322.2,543.2],[316.1,543.1],[310.0,543.1],[303.9,543.0],[297.8,543.0],[291.6,542.9],[285.5,542.9],[279.4,542.8],[273.2,542.8],[267.1,542.7],[261.0,542.7],[254.9,542.6],[248.7,542.6],[242.6,542.5],[236.5,542.4],[230.4,542.4],[224.2,542.3],[218.1,542.3],[212.0,542.2],[205.9,542.2],[199.8,542.1],[193.6,542.1],[187.5,542.0],[181.4,542.0],[175.2,541.9],[169.1,541.9],[161.9,541.8],[154.7,541.7],[147.5,541.6],[140.2,541.5],[137.6,541.1],[133.9,540.4],[128.6,538.1],[124.1,535.9],[118.2,532.6],[112.3,529.2],[106.4,525.9],[100.6,522.6],[94.7,519.3],[88.8,515.9],[82.9,512.6],[76.2,508.9],[69.6,505.1],[63.0,501.4],[57.8,498.4],[52.9,495.0],[51.4,493.9],[50.2,492.8],[47.2,489.0],[45.0,485.6],[41.6,479.6],[38.2,473.6],[34.9,467.6],[31.5,461.6],[31.1,460.5],[31.1,453.9],[31.1,447.2]]} },     // 人形：跟平常站著一樣大（用待機圖量出人物高度），露出頭頂往下 60%
@@ -10716,7 +10719,7 @@ function vehUse(only) {   // only：'summon'（B）／'ride'（T）；不給＝�
     if (cfg.squad && player.pb) { player.pb.dep = 0; player.pb.depDir = 0; player.pb.burstN = 0; player.pb.pendT = 0; player.pb.aiming = false; }   // 重裝小隊上車：收起部署
     const V = trainVeh; player.ride = V; V.rider = player; player.r0 = player.r; player.r = V.r; player.x = V.x; player.y = V.y; player.prone = 0; V.thr = 0; updateHp();
     player.stowed = clones.filter((c) => !c.nightAlly); clones = clones.filter((c) => c.nightAlly);
-    const ic = ASSETS.ui[V.equip ? V.equip.icon : 'veh_slot']; $('skillImg').src = ic; $('tSkillImg').src = ic; $('skillBtn').title = '坦克裝備（Q）'; $('tDodge').textContent = '機槍'; $('tReload').textContent = '引信'; $('tAmmo').hidden = false; updateSkill();   // 技能鍵＝坦克裝備、閃避鍵＝車頂機槍   // 擴編人形：收進車裡（不畫、打不到、不行動），下車再放出來
+    const ic = ASSETS.ui[V.equip ? V.equip.icon : 'veh_slot']; $('skillImg').src = ic; $('tSkillImg').src = ic; $('skillBtn').title = '坦克裝備（Q）'; $('tDodge').textContent = '機槍'; $('tReload').textContent = V.T.lo ? '補充' : '引信'; $('tAmmo').hidden = false; updateSkill();   // 技能鍵＝坦克裝備、閃避鍵＝車頂機槍   // 擴編人形：收進車裡（不畫、打不到、不行動），下車再放出來
     floatText(V.x, V.y - 90, '搭乘：' + V.T.name, '#9fe6a0');
   } else if (a.id === 'exit') vehExit();
   return true;
@@ -10831,7 +10834,16 @@ function vehDestroy(V) {
 }
 function vehHud(V) {
   const T = V.T, am = T.ammo[V.ammo || 0];
-  if (!am) { if (!V._hud) { V._hud = true; $('ammoLabel').textContent = '主武器　反戰車導彈（尚未裝備）'; $('ammoNum').textContent = '—'; $('ammoNum').style.color = ''; $('reloadBar').style.width = '0'; } return; }
+  if (!am) return;
+  if (am.kem) {   // LOSAT：彈艙剩幾發；開火間隔／逐發補充的進度
+    const n = losatAmmo(V), key = n + (V.refilling ? 'r' : '');
+    if (V._hud !== key) { V._hud = key; $('ammoLabel').innerHTML = '<img src="' + ASSETS.ui[am.icon] + '" alt="" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;border-radius:3px">' + am.name + '　' + n + ' / ' + T.mag + (V.refilling ? '（補充中）' : ''); }
+    const busy = V.refilling || V.reload > 0 || n <= 0;
+    $('ammoNum').textContent = V.refilling ? '補充 ' + (T.refill - V.refillT).toFixed(1) + ' 秒' + (n > 0 && !(V.reload > 0) ? '（可發射）' : '') : V.reload > 0 ? '間隔 ' + V.reload.toFixed(1) + ' 秒' : '就緒';
+    $('ammoNum').style.color = busy && !(V.refilling && n > 0 && !(V.reload > 0)) ? 'var(--danger)' : '';
+    $('reloadBar').style.width = V.refilling ? (100 * V.refillT / T.refill) + '%' : V.reload > 0 ? (100 * (1 - V.reload / (V.reloadMax || T.reload))) + '%' : '0';
+    return;
+  }
   if (!V._hud) { V._hud = true; $('ammoLabel').innerHTML = '<img src="' + ASSETS.ui[am.icon] + '" alt="" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;border-radius:3px">主砲　' + am.name + (am.fuze ? '（' + vehFuzeName(V) + '）' : ''); }
   $('ammoNum').textContent = V.reload > 0 ? '填裝中 ' + V.reload.toFixed(1) + ' 秒' : '就緒';   // 只顯示主砲（機槍不顯示）
   $('ammoNum').style.color = V.reload > 0 ? 'var(--danger)' : '';
@@ -10894,7 +10906,7 @@ function vehTick(dt) {
   if (ride) vehMgTick(V, dt);
   if (T.lo && crewDrive && ctg && !V.moving) V.faceLeft = ctg.x < V.x;   // LOSAT 發射器不能轉：停下來時車頭轉向目標
   const arcC = ctg ? (T.lo ? losatArc(V, ctg) : vehArcOk(V, Ag, ctg)) : null; V.arcDeadT = arcC && !arcC.ok && arcC.why === '射擊死角' ? (V.arcDeadT || 0) + dt : 0; V.crewTgt = ctg;
-  if (T.lo) { if (ctg && V.reload <= 0 && arcC.ok && !V.fireQ) V.fireQ = { tgt: ctg, A: Math.atan2(ctg.y - V.y, ctg.x - V.x) }; }
+  if (T.lo) { if (ctg && V.reload <= 0 && arcC.ok && !V.fireQ && losatAmmo(V) > 0 && !V.refilling) V.fireQ = { tgt: ctg, A: Math.atan2(ctg.y - V.y, ctg.x - V.x) }; }
   else if (ctg && V.reload <= 0 && Math.abs(V.tsx) >= 0.95 && Math.cos(Ag - A) > 0.8 && arcC.ok) crewFire(V, Ag, mC, ctg);   // 駕駛員開炮（射擊死角一樣不打）
   V.shake += ((ride || crewDrive ? V.thr : 0) - V.shake) * (1 - Math.exp(-dt * 6));   // 速度越快震得越大
   V.reload = Math.max(0, (V.reload || 0) - dt); V.recoil = Math.max(0, (V.recoil || 0) - dt / 0.7); V.jolt = Math.max(0, (V.jolt || 0) - dt / 0.35);
@@ -10930,17 +10942,29 @@ function losatAimA(V) {   // 玩家瞄準的地面方向（從發射管口）
 }
 function losatPlayerFire(V) {
   if (V.reload > 0 || V.fireQ) return false;
+  if (losatAmmo(V) <= 0) { if (!(V.noAmmoT > gameTime)) { V.noAmmoT = gameTime + 1.2; floatText(V.x, V.y - 100, '導彈補充中', '#ffd27a'); } return false; }
   const tgt = losatPlayerTarget(V), A = tgt ? Math.atan2(tgt.y - V.y, tgt.x - V.x) : losatAimA(V), fwd = V.faceLeft ? Math.PI : 0;
   if (!tgt && Math.cos(A - fwd) < Math.cos(V.T.launch.arc * DEG)) { if (!(V.noArcT > gameTime)) { V.noArcT = gameTime + 1.2; floatText(V.x, V.y - 100, '射界外（發射器不能轉向）', '#cfd8dc'); } return false; }
   V.fireQ = { tgt, A }; return true;
 }
+const losatAmmo = (V) => (V.kem == null ? (V.kem = V.T.mag) : V.kem);
+function losatRefill(V) {   // R：開始逐發補充（已經滿了就不用）
+  if (losatAmmo(V) >= V.T.mag) { floatText(V.x, V.y - 100, '導彈已滿', '#cfd8dc'); return; }
+  if (!V.refilling) { V.refilling = true; V.refillT = 0; floatText(V.x, V.y - 100, '開始補充導彈', '#ffd27a'); }
+}
 function losatTick(V, dt, manned) {
   const T = V.T; let near = false;
+  if (losatAmmo(V) <= 0 && !V.refilling) { V.refilling = true; V.refillT = 0; }   // 打光：自動補充
+  if (V.refilling) {   // 逐發補充：每 refill 秒裝一發，裝滿為止
+    V.refillT += dt;
+    if (V.refillT >= T.refill) { V.refillT -= T.refill; V.kem = Math.min(T.mag, V.kem + 1); if (V.rider === player) sfx.reload(); if (V.kem >= T.mag) { V.refilling = false; V.refillT = 0; } }
+  }
   if (manned) for (const e of enemies) { if (e && e.hp > 0 && !e.escaped && !e.npcAlly && Math.hypot(e.x - V.x, e.y - V.y) < T.openR) { near = true; break; } }
   if (V.fireQ) { V.holdOpen = gameTime + 2.5; if (!manned) V.fireQ = null; }
   const want = near || V.holdOpen > gameTime;   // 鎖敵範圍內有敵人、或剛按了開火：前蓋張開
   V.open = clamp((V.open || 0) + (want ? 1 : -1) * dt / 0.35, 0, 1);
-  if (V.fireQ && V.open >= 1 && V.reload <= 0) { const q = V.fireQ; V.fireQ = null; losatFire(V, q.tgt && q.tgt.hp > 0 ? q.tgt : null, q.A); }
+  if (V.fireQ && V.open >= 1 && V.reload <= 0 && losatAmmo(V) > 0) { const q = V.fireQ; V.fireQ = null; losatFire(V, q.tgt && q.tgt.hp > 0 ? q.tgt : null, q.A); }
+  if (V.fireQ && losatAmmo(V) <= 0) V.fireQ = null;
   if (V.blastT > 0) {   // 發射器後端：導彈燃氣往後噴
     V.blastT -= dt; const r = losatPt(V, true), hs = V.faceLeft ? -1 : 1, n = Math.ceil(dt * 90);
     for (let i = 0; i < n; i++) vehFx.push({ kind: 'smoke', gx: r.x, gy: r.y + rand(-4, 4), h: r.h + rand(-3, 3), vx: -hs * rand(220, 520), vy: rand(-60, 60), vh: rand(-10, 25), r: rand(4, 7), gr: rand(30, 55), life: rand(0.5, 1.0), max: 1.0, drag: 3.4, col: '214,208,196' });
@@ -10952,8 +10976,9 @@ function losatFire(V, tgt, A) {
   const da = clamp(Math.atan2(Math.sin(A - fwd), Math.cos(A - fwd)), -12 * DEG, 12 * DEG), a = fwd + da;   // 發射器固定：出管方向最多偏 12°，之後靠追蹤
   vehShots.push({ am, kem: true, gx: m.x, gy: m.y, h: m.h, dx: Math.cos(a), dy: Math.sin(a), t: 0, d: 0, v: am.v0, tgt, pAcc: 0 });
   const RL = T.reload * (V.rider === player && cfg.squad ? SQUAD_CREW.reload : 1); V.reload = RL; V.reloadMax = RL; V.jolt = 0.5; V.blastT = 0.35; V.tube = 1 - (V.tube || 0);
+  V.kem = losatAmmo(V) - 1; V.refilling = false; V.refillT = 0;   // 發射會中斷補充（已經裝好的不會掉）
   const inside = V.rider === player, d = Math.hypot(V.x - player.x, V.y - player.y); if (inside || d < 600) shake = Math.max(shake, inside ? 5 : 2);
-  playShot('TOW', inside ? 1 : clamp(1 - d / 1300, 0, 1) * 0.6, inside ? 'TOW' : 'TOW:ai');   // 發射聲（暫用拖式飛彈的聲音）
+  { const v = inside ? 1 : clamp(1 - d / 1600, 0, 1) ** 1.3 * 0.8; if (!playVeh('lo_kem_launch', v)) playShot('TOW', v); }   // 發射＋音爆激光聲＋飛行（實錄）
   vehFx.push({ kind: 'flash', gx: m.x + Math.cos(a) * 8, gy: m.y + Math.sin(a) * 8, h: m.h, r: 15, life: 0.08, max: 0.08 });
   for (let i = 0; i < 8; i++) { const sp = rand(40, 220), b = a + rand(-0.6, 0.6); vehFx.push({ kind: 'smoke', gx: m.x, gy: m.y, h: m.h + rand(-3, 3), vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, vh: rand(4, 26), r: rand(5, 8), gr: rand(18, 30), life: rand(0.8, 1.4), max: 1.4, drag: 3.2, col: '200,196,188' }); }
 }
@@ -10986,7 +11011,7 @@ function kemStep(S, dt) {   // 回傳 true＝這枚導彈結束
     hitEnemy.apv = ap; hitEnemy.dirA = Math.atan2(-S.dy, -S.dx); hitEnemy(hitE, dmg, '#ffd27a', false, 0); hitEnemy.apv = 0; hitEnemy.dirA = null;
     burst(hitE.x, hitE.y, '#ffd27a', 18); burst(hitE.x, hitE.y, '#fff3c4', 10); if (hitE.hp <= 0) killEnemy(hitE);
     vehFx.push({ kind: 'flash', gx: S.gx, gy: S.gy, h: S.h, r: 20, life: 0.1, max: 0.1 }); shake = Math.max(shake, 4);
-    playShot('AT4X', clamp(1 - Math.hypot(S.gx - player.x, S.gy - player.y) / 1400, 0.15, 1) * 0.8, 'KEMX');
+    { const v = clamp(1 - Math.hypot(S.gx - player.x, S.gy - player.y) / 1600, 0.15, 1) * 0.9; if (!playVeh('lo_kem_hit', v)) playShot('AT4X', v, 'KEMX'); }   // 命中（實錄）
   } else if (wallD <= go + 1e-6) { burst(S.gx, S.gy, '#ffd27a', 12); vehFx.push({ kind: 'flash', gx: S.gx, gy: S.gy, h: S.h, r: 14, life: 0.08, max: 0.08 }); }
   else if (S.d < am.range - 1e-6) return false;
   if (S.d < am.range - 1e-6) vehFx.push({ kind: 'puff', gx: S.gx, gy: S.gy, h: S.h * 0.5, vx: 0, vy: 0, vh: 10, r: 7, gr: 30, life: 0.7, max: 0.7, drag: 2, col: '210,200,180' });
@@ -11203,6 +11228,7 @@ const vehFuzeName = (V) => (V.fuze === 'prox' ? '近炸引信' : '碰撞引信')
 function vehToggleFuze() {   // R：切換引信（只有破甲彈有）
   const V = player.ride; if (!V) return; const am = V.T.ammo[V.ammo || 0];
   if (!am) return;
+  if (am.kem) { losatRefill(V); return; }   // LOSAT：R＝補充導彈
   if (!am.fuze) { floatText(V.x, V.y - 90, am.name + ' 沒有引信可以切換', '#cfd8dc'); return; }
   V.fuze = V.fuze === 'prox' ? 'contact' : 'prox'; V._hud = false; floatText(V.x, V.y - 90, vehFuzeName(V), '#ffd27a'); sfx.reload();
 }
