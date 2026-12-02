@@ -9274,7 +9274,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"a4311db90c","class_SG":"36aea22026","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"9dfd33ff10","codexf_sf":"2e8c48ef72","codexf_kcco":"0e28d02449","codexf_paradeus":"1a1cfcaad7","codexf_unknown":"75161f53e0","codex_menu":"bef89b2e82"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e0c72b66e1","class_SG":"36aea22026","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"9dfd33ff10","codexf_sf":"2e8c48ef72","codexf_kcco":"0e28d02449","codexf_paradeus":"1a1cfcaad7","codexf_unknown":"75161f53e0","codex_menu":"bef89b2e82"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -9517,14 +9517,14 @@ function abramsShotSfx(inside, src, reload = 5) {
 // 玩家坐在車上＝全音量；在車外依距離變小聲（1300 外聽不到）
 function engineTanks() {
   const L = [];
-  if (player && player.ride && player.ride.kind === 'abrams') L.push(player.ride);
+  if (player && player.ride && player.ride.T) L.push(player.ride);
   if (trainVeh && trainVeh.rider && trainVeh.rider !== player) L.push(trainVeh);
   if (vs && vs.guards) for (const g of vs.guards) if (g.role === 't' && !g.dead && g.hp > 0) L.push(g);
   return L;
 }
 let vehEng = null;
 function vehEngineTick() {
-  const a = AC, inside = player && player.ride && player.ride.kind === 'abrams' ? player.ride : null;
+  const a = AC, inside = player && player.ride && player.ride.T ? player.ride : null;
   let V = inside, vol = 1;
   if (!V && state === 'play') { let bd = 1300; for (const t of engineTanks()) { const d = Math.hypot(t.x - player.x, t.y - player.y); if (d < bd) { bd = d; V = t; } } if (V) vol = clamp(1 - bd / 1300, 0, 1) ** 1.6; }
   const on = !!(a && !muted && state === 'play' && V && vol > 0.01 && vehBuf.abr_eng_idle && vehBuf.abr_eng_drive);
@@ -10651,27 +10651,41 @@ const VEH = {
       { id: 'm830', name: 'M830GF', full: '多用途破甲彈 M830GF', icon: 'ammo_m830', sprite: 'veh_heat', len: 30, dmg: 850, ap: 25, blast: 100, speed: 1760, sabotT: 0.05, range: 700, fuze: true, proxR: 35 }],   // 多用途破甲彈：撞到目標爆炸，範圍 100、傷害 850、穿甲值 25；約一般子彈 3.2 倍速；引信：碰撞／近炸（R 切換；近炸距離 35）   // 傷害 500、穿甲值 100（只打直接命中的目標）；速度約一般子彈的 4 倍；發射 0.05 秒彈托脫落
     hp: 1000, armor: 100,
     mg: { name: '車頂機槍', piv: [256, 33], muzzle: [333, 33.5], dmg: 30, mag: 40, rate: 7.2, reload: 8, range: 600, speed: 720, elev: 30, dep: 10, recoil: 3, jitter: 0.035 },   // 副武器：每發 30、40 發、每秒 7.2 發、填裝 8 秒
-    equipSlots: 1 },   // 坦克最多額外攜帶 1 個裝備（技能鍵使用）     // 人形：跟平常站著一樣大（用待機圖量出人物高度），露出頭頂往下 60%
+    equipSlots: 1 },   // 坦克最多額外攜帶 1 個裝備（技能鍵使用）
+  /* LOSAT 反戰車飛彈車（3D 模型分圖層渲染：履帶輪組／車身／砲塔（合、開）／車長塔／機槍；模型 CC-BY-4.0 by KojfDiscord）
+     砲塔不能轉（跟著車身翻面）、沒有俯仰角；車長塔＋機槍一起轉向（翻面），機槍有俯仰。導彈之後再做（ammo 先空著）
+     piv＝車長塔翻面中心；lo＝圖層位置（遊戲尺寸的圖片座標）、負重輪輪轂、履帶外緣 */
+  losat: { name: 'LOSAT 反戰車飛彈車', sc: 0.28, ax: 305.5, ay: 543.0, r: 32, rx: 72, ry: 24, shadow: [84, 24], speed: 400, accel: 3.6, coast: 1.5, brake: 1,
+    piv: [241.6, 218.3], bp: [543.8, 210.0], muzzle: [543.8, 210.0], elev: 0, dep: 0, depRear: 0, flip: 0.4, shk: 1.5, top: 163,
+    hatch: [229.5, 196.0], doll: 1, cut: 0.6, recoil: 0, openR: 900, trackEnd: [160.1, 539.0], ammo: [], range: 0, reload: 0,
+    hp: 1000, armor: 100,
+    mg: { name: '車頂機槍', piv: [287.6, 198.8], muzzle: [381.4, 182.2], dmg: 30, mag: 40, rate: 7.2, reload: 8, range: 600, speed: 720, elev: 30, dep: 10, recoil: 2, jitter: 0.035 },
+    equipSlots: 1, lo: {"offs":{"gear":[29,397],"hull":[12,303],"tur_c":[142,13],"tur_o":[142,13],"cup":[188,189],"mg":[236,167]},"wheels":[[140.3,492.8],[203.9,493.2],[267.1,493.7],[330.2,494.2],[393.4,494.7],[456.6,495.1]],"wr":40.4,"ratio":0.664,"hub":37,"trackT":8.2,"spr":[91.1,453.4,78,37.5],"idl":[544.9,450.6,61,29.2],"track":[[31.1,440.6],[31.9,433.5],[32.6,426.4],[33.4,419.2],[34.1,412.1],[34.9,405.0],[37.9,404.2],[45.4,402.9],[52.9,401.6],[59.2,401.0],[65.6,400.4],[72.0,399.8],[78.4,399.2],[84.8,398.6],[90.8,398.7],[96.9,398.7],[102.9,398.7],[109.0,398.7],[115.1,398.8],[121.1,398.8],[127.2,398.8],[133.2,398.9],[139.3,398.9],[145.4,398.9],[151.4,399.0],[157.5,399.0],[163.5,399.0],[169.6,399.1],[175.7,399.1],[181.7,399.1],[187.8,399.1],[193.8,399.2],[199.9,399.2],[206.0,399.2],[212.0,399.3],[218.1,399.3],[224.1,399.3],[230.2,399.4],[236.3,399.4],[242.3,399.4],[248.4,399.4],[254.5,399.5],[260.5,399.5],[266.6,399.5],[272.6,399.6],[278.7,399.6],[284.8,399.6],[290.8,399.7],[296.9,399.7],[302.9,399.7],[309.0,399.8],[315.1,399.8],[321.1,399.8],[327.2,399.8],[333.2,399.9],[339.3,399.9],[345.4,399.9],[351.4,400.0],[357.5,400.0],[363.5,400.0],[369.6,400.1],[375.7,400.1],[381.7,400.1],[387.8,400.1],[393.9,400.2],[399.9,400.2],[406.0,400.2],[412.0,400.3],[418.1,400.3],[424.2,400.3],[430.2,400.4],[436.3,400.4],[442.3,400.4],[448.4,400.4],[454.5,400.5],[460.5,400.5],[466.6,400.5],[472.6,400.6],[478.7,400.6],[484.8,400.6],[490.8,400.7],[496.9,400.7],[502.9,400.7],[509.0,400.8],[515.1,400.8],[521.1,400.8],[527.2,400.8],[533.2,400.9],[540.3,401.3],[547.3,401.8],[554.4,402.2],[561.5,402.7],[568.5,403.1],[573.4,407.4],[578.2,411.8],[579.4,413.2],[580.1,415.9],[579.8,422.5],[579.6,429.2],[579.3,435.8],[579.0,442.5],[578.6,449.6],[575.9,455.1],[573.2,460.5],[570.5,465.9],[567.8,471.4],[565.9,474.8],[562.9,480.0],[561.0,482.2],[555.4,487.1],[551.2,490.5],[549.8,491.6],[544.8,495.3],[539.9,498.9],[535.0,502.6],[530.1,506.2],[525.1,509.9],[520.2,513.6],[515.3,517.2],[510.4,520.9],[504.6,525.2],[498.8,529.5],[496.1,531.4],[488.6,536.2],[486.8,537.0],[485.6,537.4],[483.0,538.1],[480.0,538.9],[471.6,540.8],[463.1,542.6],[457.1,543.8],[451.0,543.8],[444.9,543.8],[438.7,543.8],[432.6,543.8],[426.4,543.8],[420.3,543.8],[414.2,543.8],[408.0,543.8],[401.9,543.8],[395.8,543.8],[389.6,543.8],[383.5,543.7],[377.4,543.6],[371.2,543.6],[365.1,543.5],[359.0,543.5],[352.9,543.4],[346.8,543.4],[340.6,543.3],[334.5,543.3],[328.4,543.2],[322.2,543.2],[316.1,543.1],[310.0,543.1],[303.9,543.0],[297.8,543.0],[291.6,542.9],[285.5,542.9],[279.4,542.8],[273.2,542.8],[267.1,542.7],[261.0,542.7],[254.9,542.6],[248.7,542.6],[242.6,542.5],[236.5,542.4],[230.4,542.4],[224.2,542.3],[218.1,542.3],[212.0,542.2],[205.9,542.2],[199.8,542.1],[193.6,542.1],[187.5,542.0],[181.4,542.0],[175.2,541.9],[169.1,541.9],[161.9,541.8],[154.7,541.7],[147.5,541.6],[140.2,541.5],[137.6,541.1],[133.9,540.4],[128.6,538.1],[124.1,535.9],[118.2,532.6],[112.3,529.2],[106.4,525.9],[100.6,522.6],[94.7,519.3],[88.8,515.9],[82.9,512.6],[76.2,508.9],[69.6,505.1],[63.0,501.4],[57.8,498.4],[52.9,495.0],[51.4,493.9],[50.2,492.8],[47.2,489.0],[45.0,485.6],[41.6,479.6],[38.2,473.6],[34.9,467.6],[31.5,461.6],[31.1,460.5],[31.1,453.9],[31.1,447.2]]} },     // 人形：跟平常站著一樣大（用待機圖量出人物高度），露出頭頂往下 60%
 };
 let trainVeh = null;
+const VEH_KINDS = ['abrams', 'losat'], vehHp = {};   // 車庫可以召喚的載具（按一次換下一台；每台各自保留血量）
+const vehNextKind = () => (trainVeh ? VEH_KINDS[(VEH_KINDS.indexOf(trainVeh.kind) + 1) % VEH_KINDS.length] : 'abrams');
 const vehDoor = () => ({ x: VEH.garage.x, y: VEH.garage.y + VEH.garage.h / 2 + 40 });
 function vehAction() {   // 現在按 T（手機：按鈕）會做什麼
   if (!isTrain() || !player || player.hp <= 0) return null;
   if (player.ride) return { id: 'exit', label: '下車' };
   if (trainVeh) { const T = trainVeh.T, dx = (player.x - trainVeh.x) / (T.rx + 60), dy = (player.y - trainVeh.y) / (T.ry + 60); if (dx * dx + dy * dy < 1) return { id: 'board', label: trainVeh.rider === trainCrew && trainCrew ? '上車（跟駕駛員交換）' : '上車' }; }
-  const d = vehDoor(); if (Math.hypot(player.x - d.x, player.y - d.y) < 170) return { id: 'summon', label: trainVeh ? '召回坦克' : '召喚坦克' };
+  const d = vehDoor(); if (Math.hypot(player.x - d.x, player.y - d.y) < 170) return { id: 'summon', label: trainVeh ? '換成' + VEH[vehNextKind()].name : '召喚' + VEH[vehNextKind()].name };
   const cd = crewDoor(); if (Math.hypot(player.x - cd.x, player.y - cd.y) < 120) return { id: 'crew', label: trainCrew ? '駕駛員已在隊伍中' : '召喚坦克駕駛員' };
   return null;
 }
 function vehUse(only) {   // only：'summon'（B）／'ride'（T）；不給＝手機按鈕，全部
-  const a = vehAction(); if (!a) return false;
+  let a = vehAction();
+  if (only === 'summon' && a && a.id === 'board' && !player.ride) { const d = vehDoor(); if (Math.hypot(player.x - d.x, player.y - d.y) < 170) a = { id: 'summon' }; }   // 坦克停在門口：召喚鍵照樣換車
+  if (!a) return false;
   if (only === 'summon' && a.id !== 'summon' && a.id !== 'crew') return false;
   if (only === 'ride' && (a.id === 'summon' || a.id === 'crew')) return false;
   if (a.id === 'crew') { crewSummon(); return true; }
   if (a.id === 'summon') {
     if (trainVeh && trainVeh.rider === trainCrew && trainCrew) crewEject();   // 召回：駕駛員先下車
-    const d = vehDoor(), T = VEH.abrams, hp0 = trainVeh ? trainVeh.hp : T.hp;   // 召回：保留原本的血量
-    trainVeh = { kind: 'abrams', T, x: d.x, y: d.y + 60, r: T.r, rx: T.rx, ry: T.ry, speed: T.speed, faceLeft: false, moving: false, shake: 0, rider: null, thr: 0, dir: 0, dist: 0, tsx: 1, el: 0, hp: hp0, maxHp: T.hp };
+    const kind = vehNextKind(); if (trainVeh) vehHp[trainVeh.kind] = trainVeh.hp;
+    const d = vehDoor(), T = VEH[kind], hp0 = vehHp[kind] ?? T.hp;   // 換車：每台保留原本的血量
+    trainVeh = { kind, T, x: d.x, y: d.y + 60, r: T.r, rx: T.rx, ry: T.ry, speed: T.speed, faceLeft: false, moving: false, shake: 0, rider: null, thr: 0, dir: 0, dist: 0, tsx: 1, el: 0, hp: hp0, maxHp: T.hp };
     burst(trainVeh.x, trainVeh.y, '#ffd76a', 18); floatText(trainVeh.x, trainVeh.y - 90, T.name, '#ffd76a');
   } else if (a.id === 'board') {
     if (trainVeh.rider === trainCrew && trainCrew) { crewEject(); floatText(trainVeh.x, trainVeh.y - 110, '跟駕駛員交換', '#9fe6a0'); }   // 駕駛員下車，玩家上車
@@ -10738,6 +10752,7 @@ function crewTick(dt) {
   npcStep(n, dt, false);
 }
 function crewTarget(V) {   // 駕駛員主砲的目標：射程內最近的敵人
+  if (!V.T.ammo.length) return null;   // 沒有主砲（LOSAT：導彈之後再做）
   const R = V.T.ammo[1].range; let best = null, bd = R;
   for (const e of enemies) { if (!e || e.hp <= 0 || e.escaped || e.npcAlly || e.dead) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d < bd) { bd = d; best = e; } }
   return best;
@@ -10792,6 +10807,7 @@ function vehDestroy(V) {
 }
 function vehHud(V) {
   const T = V.T, am = T.ammo[V.ammo || 0];
+  if (!am) { if (!V._hud) { V._hud = true; $('ammoLabel').textContent = '主武器　反戰車導彈（尚未裝備）'; $('ammoNum').textContent = '—'; $('ammoNum').style.color = ''; $('reloadBar').style.width = '0'; } return; }
   if (!V._hud) { V._hud = true; $('ammoLabel').innerHTML = '<img src="' + ASSETS.ui[am.icon] + '" alt="" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;border-radius:3px">主砲　' + am.name + (am.fuze ? '（' + vehFuzeName(V) + '）' : ''); }
   $('ammoNum').textContent = V.reload > 0 ? '填裝中 ' + V.reload.toFixed(1) + ' 秒' : '就緒';   // 只顯示主砲（機槍不顯示）
   $('ammoNum').style.color = V.reload > 0 ? 'var(--danger)' : '';
@@ -10857,6 +10873,8 @@ function vehTick(dt) {
   V.shake += ((ride || crewDrive ? V.thr : 0) - V.shake) * (1 - Math.exp(-dt * 6));   // 速度越快震得越大
   V.reload = Math.max(0, (V.reload || 0) - dt); V.recoil = Math.max(0, (V.recoil || 0) - dt / 0.7); V.jolt = Math.max(0, (V.jolt || 0) - dt / 0.35);
   vehTrackFx(V, dt);
+  if (T.lo) { let near = false; if (ride || crewDrive) for (const e of enemies) { if (e && e.hp > 0 && !e.escaped && !e.npcAlly && Math.hypot(e.x - V.x, e.y - V.y) < T.openR) { near = true; break; } }
+    V.open = clamp((V.open || 0) + (near ? 1 : -1) * dt / 0.35, 0, 1); }   // LOSAT：瞄準敵人時發射器前蓋張開
   if (ride) vehHud(V);
 }
 /* ── 主砲：M829GF 長桿硬芯穿甲彈 ──
@@ -10929,7 +10947,7 @@ function vehAimA(V, m) {
   if (!isTouch() && mouse.seen) p = mouseWorld();
   else if (lockedTarget && lockedTarget.hp > 0 && enemies.includes(lockedTarget)) { p = lockedTarget; z = vehBodyH(lockedTarget) / 2; }
   else {   // 沒有準星也沒有鎖定（手機手動拖曳）：瞄準方向附近、射程內最近的敵人身體中間
-    let bd = 1e9; const R = V.T.ammo[V.ammo || 0].range;
+    let bd = 1e9; const R = (V.T.ammo[V.ammo || 0] || { range: V.T.openR || 900 }).range;
     for (const e of enemies) { if (!e || e.hp <= 0 || e.escaped || e.npcAlly) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d > R) continue; let df = Math.atan2(e.y - V.y, e.x - V.x) - player.angle; df = Math.abs(Math.atan2(Math.sin(df), Math.cos(df))); if (df < 0.35 && d < bd) { bd = d; p = e; } }
     if (p) z = vehBodyH(p) / 2;
   }
@@ -10939,6 +10957,7 @@ function vehAimA(V, m) {
 }
 function vehFire() {
   const V = player.ride, T = V.T; if (!V || V.reload > 0 || Math.abs(V.tsx) < 0.95) return false;
+  if (!T.ammo.length) { if (!(V.noAmmoT > gameTime)) { V.noAmmoT = gameTime + 1.5; floatText(V.x, V.y - 100, '導彈尚未裝備', '#cfd8dc'); } return false; }
   const am = T.ammo[V.ammo || 0], m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m));
   if (!vehArcOk(V, A).ok) return false;   // 砲管還沒轉到位：先不開火（瞄準方向已經卡在射界內）
   vehShots.push({ am, gx: m.x, gy: m.y, h: m.h, dx: Math.cos(A), dy: Math.sin(A), t: 0, d: 0, sabot: true, prox: !!am.fuze && V.fuze === 'prox' });
@@ -11028,17 +11047,18 @@ function vehBlast(x, y, am) {   // 爆炸：範圍內所有敵人都受到傷害
   }
 }
 function vehSwitchAmmo() {   // E：切換彈藥（立刻換，不用重新填裝）
-  const V = player.ride; if (!V) return; const L = V.T.ammo; V.ammo = ((V.ammo || 0) + 1) % L.length; V._hud = false;
+  const V = player.ride; if (!V || !V.T.ammo.length) return; const L = V.T.ammo; V.ammo = ((V.ammo || 0) + 1) % L.length; V._hud = false;
   const am = L[V.ammo]; floatText(V.x, V.y - 90, am.full + (am.fuze ? '（' + vehFuzeName(V) + '）' : ''), '#ffd27a'); sfx.reload();
 }
 const vehFuzeName = (V) => (V.fuze === 'prox' ? '近炸引信' : '碰撞引信');
 function vehToggleFuze() {   // R：切換引信（只有破甲彈有）
   const V = player.ride; if (!V) return; const am = V.T.ammo[V.ammo || 0];
+  if (!am) return;
   if (!am.fuze) { floatText(V.x, V.y - 90, am.name + ' 沒有引信可以切換', '#cfd8dc'); return; }
   V.fuze = V.fuze === 'prox' ? 'contact' : 'prox'; V._hud = false; floatText(V.x, V.y - 90, vehFuzeName(V), '#ffd27a'); sfx.reload();
 }
 function drawVehAim() {   // 主砲的瞄準線：砲口的高度沿著瞄準方向畫到射程；填裝中變淡、翻面時不畫
-  const V = player && player.ride; if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95) return;
+  const V = player && player.ride; if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !V.T.ammo.length) return;
   const m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m)), R = V.T.ammo[V.ammo || 0].range, ready = !(V.reload > 0) && vehArcOk(V, A).ok;   // 跟實際彈道同一個方向（卡在射界邊緣）
   ctx.save(); ctx.setLineDash([10, 7]); ctx.lineDashOffset = -gameTime * 40; ctx.lineWidth = ready ? 2 : 1.4; ctx.strokeStyle = ready ? 'rgba(255,110,70,0.8)' : 'rgba(210,210,210,0.35)';
   ctx.beginPath();
@@ -11090,14 +11110,36 @@ function drawVehShots() {
   }
 }
 const vehIms = {};
-const vehImg = (k) => { let im = vehIms[k]; if (!im) { im = vehIms[k] = new Image(); im.src = ASSETS.ui[k]; } return im.complete && im.naturalWidth ? im : null; };
+const vehImg = (k) => { let im = vehIms[k]; if (!im) { const src = ASSETS.ui[k]; if (!src) { const t = (imgs[packBox.train] || {})[k]; return t && t.complete && t.naturalWidth ? t : null; } im = vehIms[k] = new Image(); im.src = src; } return im.complete && im.naturalWidth ? im : null; };   // LOSAT 的圖在訓練場素材包
 function vehRing(V, front) {   // 碰撞圈（橢圓）：後半畫在坦克底下、前半畫在坦克上面
   const q = proj(V.x, V.y); ground(q, V.x, V.y);
   ctx.strokeStyle = V.rider ? 'rgba(202,160,255,0.7)' : 'rgba(180,184,190,0.55)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(V.x, V.y, V.rx, V.ry, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); ctx.stroke();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
+function vehDoll(V, T) {   // 砲塔艙口（LOSAT：車長塔）的人形立繪
+  const u = V.rider;
+  if (u && !((u === player ? cfg : u.def) || {}).squad) {   // 人形立繪：畫在砲塔組最底下（不會蓋到砲塔上的武器），只露出腰部以上；重裝小隊（整組人）不畫
+    const D = u === player ? cfg : u.def, im = D && vehImg(D.portrait), nm = D && D.codexCls === 'NPC' && ASSETS[D.sprite] && ASSETS[D.sprite].meta, pv = D && !nm && D.frames ? (imgs[D.id] || {})[D.frames.preview] : null;
+    if (im && nm && nm.rects && nm.rects.w01) {   // NPC 駕駛（雲圖對戰的格里芬步戰協同組）：人物高度＝待機圖裡從頭頂到腳底
+      const r = nm.rects.w01, k = Math.max(20, nm.cy - r[1]) * nm.scale * T.doll / T.sc / im.naturalHeight, ch = im.naturalHeight * T.cut;
+      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k);
+    } else if (im && pv && pv.complete && pv.naturalWidth) {
+      if (!pv._fh) {   // 待機圖裡人物的實際高度（素材像素）
+        const c = document.createElement('canvas'); c.width = pv.naturalWidth; c.height = pv.naturalHeight; const g = c.getContext('2d'); g.drawImage(pv, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data; let t0 = -1, t1 = -1;
+        for (let y = 0; y < c.height; y++) { let any = false; for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 160) { any = true; break; } if (any) { if (t0 < 0) t0 = y; t1 = y; } }
+        pv._fh = Math.max(20, t1 - t0) * D.assets.meta.body[2] / pv.naturalWidth;
+      }
+      const k = pv._fh * D.anim.scale * T.doll / T.sc / im.naturalHeight, ch = im.naturalHeight * T.cut;   // 人形跟平常站著一樣高
+      if (u.invT > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.abs(Math.sin(gameTime * 18));
+      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
 function drawVehicle(V) {
+  if (V.T.lo) { drawLosat(V); return; }
   const T = V.T, G = vehImg('veh_gear'), HU = vehImg('veh_hull'), TU = vehImg('veh_turret'), BA = vehImg('veh_barrel');
   if (!G || !HU || !TU || !BA) return;
   const q = proj(V.x, V.y);
@@ -11130,25 +11172,7 @@ function drawVehicle(V) {
   ctx.restore();
   // ── 砲塔組：翻面中心在車身上的位置跟著車身方向；砲塔自己的方向跟著瞄準
   ctx.translate(hs * (T.piv[0] - T.ax) + hx, T.piv[1] - T.ay + ty); ctx.scale(V.tsx, 1); ctx.translate(-T.piv[0], -T.piv[1]);
-  const u = V.rider;
-  if (u && !((u === player ? cfg : u.def) || {}).squad) {   // 人形立繪：畫在砲塔組最底下（不會蓋到砲塔上的武器），只露出腰部以上；重裝小隊（整組人）不畫
-    const D = u === player ? cfg : u.def, im = D && vehImg(D.portrait), nm = D && D.codexCls === 'NPC' && ASSETS[D.sprite] && ASSETS[D.sprite].meta, pv = D && !nm && D.frames ? (imgs[D.id] || {})[D.frames.preview] : null;
-    if (im && nm && nm.rects && nm.rects.w01) {   // NPC 駕駛（雲圖對戰的格里芬步戰協同組）：人物高度＝待機圖裡從頭頂到腳底
-      const r = nm.rects.w01, k = Math.max(20, nm.cy - r[1]) * nm.scale * T.doll / T.sc / im.naturalHeight, ch = im.naturalHeight * T.cut;
-      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k);
-    } else if (im && pv && pv.complete && pv.naturalWidth) {
-      if (!pv._fh) {   // 待機圖裡人物的實際高度（素材像素）
-        const c = document.createElement('canvas'); c.width = pv.naturalWidth; c.height = pv.naturalHeight; const g = c.getContext('2d'); g.drawImage(pv, 0, 0);
-        const d = g.getImageData(0, 0, c.width, c.height).data; let t0 = -1, t1 = -1;
-        for (let y = 0; y < c.height; y++) { let any = false; for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 160) { any = true; break; } if (any) { if (t0 < 0) t0 = y; t1 = y; } }
-        pv._fh = Math.max(20, t1 - t0) * D.assets.meta.body[2] / pv.naturalWidth;
-      }
-      const k = pv._fh * D.anim.scale * T.doll / T.sc / im.naturalHeight, ch = im.naturalHeight * T.cut;   // 人形跟平常站著一樣高
-      if (u.invT > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.abs(Math.sin(gameTime * 18));
-      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k);
-      ctx.globalAlpha = 1;
-    }
-  }
+  vehDoll(V, T);
   { const r = V.recoil || 0, back = T.recoil * (r > 0.85 ? (1 - r) / 0.15 : r / 0.85);   // 後座：很快退到底，再慢慢回位
     ctx.save(); ctx.translate(T.bp[0], T.bp[1]); ctx.rotate(V.el); ctx.translate(-back, 0); ctx.translate(-T.bp[0], -T.bp[1]); ctx.drawImage(BA, 0, 0); ctx.restore(); }   // 砲管：繞耳軸上下轉，後座時沿砲管方向往後退
   ctx.drawImage(TU, 0, 0);
@@ -11156,7 +11180,63 @@ function drawVehicle(V) {
     ctx.save(); ctx.translate(M.piv[0], M.piv[1]); ctx.rotate(V.mgEl || 0); ctx.translate(-back, 0); ctx.translate(-M.piv[0], -M.piv[1]); ctx.drawImage(MG, 0, 0); ctx.restore(); } }
   ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   vehRing(V, true);
-  if (V.hp < V.maxHp) { const qb = proj(V.x, V.y); upright(qb, V.x, V.y); const w = 70, yb = -228 * T.sc - 8;   // 坦克的血條（受傷後顯示）
+  if (V.hp < V.maxHp) { const qb = proj(V.x, V.y); upright(qb, V.x, V.y); const w = 70, yb = -(T.top || 228) * T.sc - 8;   // 坦克的血條（受傷後顯示）
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(V.x - w / 2 - 1, V.y + yb - 1, w + 2, 6); ctx.fillStyle = '#d23b3b'; ctx.fillRect(V.x - w / 2, V.y + yb, w, 4); ctx.fillStyle = '#4fd36a'; ctx.fillRect(V.x - w / 2, V.y + yb, w * Math.max(0, V.hp) / V.maxHp, 4);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+}
+/* LOSAT：圖層（由下到上）主動輪／誘導輪（轉動）→ 履帶輪組 → 履帶紋路（沿履帶外緣捲動）→ 負重輪輪轂（轉動）→ 車體 → 砲塔（合／開交叉淡入）
+   → 車長塔組（人形 → 車長塔 → 機槍，左右翻面、機槍俯仰）。震動跟艾布蘭同一套（shk：圖比較小，震幅放大回同樣的畫面大小） */
+function losatTrack(O) {   // 履帶外緣：累積長度、往內的法線
+  if (O._L) return O._L;
+  const P = O.track, n = P.length; let cx = 0, cy = 0; for (const p of P) { cx += p[0] / n; cy += p[1] / n; }
+  const cum = [0]; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  return (O._L = { P, cum, len: cum[n], cx, cy });
+}
+function drawLosat(V) {
+  const T = V.T, O = T.lo, I = (k) => vehImg('lo_' + k), G = I('gear'), HU = I('hull'), TC = I('tur_c'), TO = I('tur_o'), CU = I('cup'), MG = I('mg'), HB = I('hub');
+  if (!G || !HU || !TC || !CU || !MG) return;
+  const q = proj(V.x, V.y);
+  ground(q, V.x, V.y); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(V.x, V.y, T.shadow[0], T.shadow[1], 0, 0, Math.PI * 2); ctx.fill();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  vehRing(V, false);
+  upright(q, V.x, V.y);
+  const t = gameTime, P2 = Math.PI * 2, K = T.shk || 1, a = (1.3 + 3.0 * V.shake + 7 * (V.jolt || 0)) * K;
+  const hy = a * (0.62 * Math.sin(t * P2 * 9.1) + 0.38 * Math.sin(t * P2 * 13.7 + 0.7)) + V.shake * 1.8 * K * Math.sin(t * P2 * 2.3);
+  const hx = a * 0.25 * Math.sin(t * P2 * 7.3 + 1.3);
+  const ty = hy + a * 0.35 * Math.sin(t * P2 * 9.1 - 0.9) + a * 0.2 * Math.sin(t * P2 * 17.3);
+  const hs = V.faceLeft ? -1 : 1, D2 = V.dist / T.sc, of = O.offs;
+  ctx.save(); ctx.translate(V.x, V.y); ctx.scale(T.sc, T.sc);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.save(); ctx.scale(hs, 1); ctx.translate(-T.ax, -T.ay);
+  for (const [k, w] of [['spr', O.spr], ['idl', O.idl]]) { const W_ = I(k); if (!W_) continue;   // 後主動輪（齒輪）、前誘導輪：畫在履帶輪組層底下轉（那一層在輪子的位置挖空）
+    ctx.save(); ctx.translate(w[0], w[1]); ctx.scale(O.ratio, 1); ctx.rotate(D2 / w[3]); ctx.drawImage(W_, -w[2] / 2, -w[2] / 2, w[2], w[2]); ctx.restore(); }
+  ctx.drawImage(G, of.gear[0], of.gear[1]);
+  { const L = losatTrack(O), sp = 7, P = L.P, n = P.length;   // 履帶紋路：沿外緣等距的履帶板縫，往車尾捲動（底部那段跟地面同速往後）
+    ctx.strokeStyle = 'rgba(14,16,14,0.6)'; ctx.lineWidth = 1.7; ctx.beginPath();
+    let j = 0; const off = ((D2 % sp) + sp) % sp;
+    for (let s0 = off; s0 < L.len; s0 += sp) {
+      while (j < n - 1 && L.cum[j + 1] < s0) j++;
+      const A = P[j], B = P[(j + 1) % n], sl = L.cum[j + 1] - L.cum[j] || 1, f = (s0 - L.cum[j]) / sl, x = A[0] + (B[0] - A[0]) * f, y = A[1] + (B[1] - A[1]) * f;
+      let nx = -(B[1] - A[1]) / sl, ny = (B[0] - A[0]) / sl; if (nx * (L.cx - x) + ny * (L.cy - y) < 0) { nx = -nx; ny = -ny; }
+      ctx.moveTo(x + nx * 0.8, y + ny * 0.8); ctx.lineTo(x + nx * O.trackT, y + ny * O.trackT);
+    }
+    ctx.stroke(); }
+  if (HB) for (const w of O.wheels) {   // 負重輪：輪轂（螺栓環）跟著轉；輪子在畫面上是橢圓（ratio）
+    ctx.save(); ctx.translate(w[0], w[1]); ctx.scale(O.ratio, 1); ctx.rotate(D2 / O.wr); ctx.drawImage(HB, -O.hub / 2, -O.hub / 2, O.hub, O.hub); ctx.restore(); }
+  ctx.drawImage(HU, of.hull[0] + hx, of.hull[1] + hy);
+  const op = V.open || 0;   // 發射器前蓋：合 → 開
+  if (op < 1 || !TO) ctx.drawImage(TC, of.tur_c[0] + hx, of.tur_c[1] + ty);
+  if (op > 0 && TO) { ctx.globalAlpha = op; ctx.drawImage(TO, of.tur_o[0] + hx, of.tur_o[1] + ty); ctx.globalAlpha = 1; }
+  ctx.restore();
+  // ── 車長塔組：翻面中心在車身上的位置跟著車身方向；車長塔自己的方向跟著瞄準
+  ctx.translate(hs * (T.piv[0] - T.ax) + hx, T.piv[1] - T.ay + ty); ctx.scale(V.tsx, 1); ctx.translate(-T.piv[0], -T.piv[1]);
+  vehDoll(V, T);
+  ctx.drawImage(CU, of.cup[0], of.cup[1]);
+  { const M = T.mg, back = M.recoil * (V.mgRecoil || 0);   // 機槍：繞槍架頂端上下轉，開火時往後退
+    ctx.save(); ctx.translate(M.piv[0], M.piv[1]); ctx.rotate(V.mgEl || 0); ctx.translate(-back, 0); ctx.translate(-M.piv[0], -M.piv[1]); ctx.drawImage(MG, of.mg[0], of.mg[1]); ctx.restore(); }
+  ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  vehRing(V, true);
+  if (V.hp < V.maxHp) { const qb = proj(V.x, V.y); upright(qb, V.x, V.y); const w = 70, yb = -(T.top || 228) * T.sc - 8;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(V.x - w / 2 - 1, V.y + yb - 1, w + 2, 6); ctx.fillStyle = '#d23b3b'; ctx.fillRect(V.x - w / 2, V.y + yb, w, 4); ctx.fillStyle = '#4fd36a'; ctx.fillRect(V.x - w / 2, V.y + yb, w * Math.max(0, V.hp) / V.maxHp, 4);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 }
