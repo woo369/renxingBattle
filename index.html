@@ -3178,6 +3178,7 @@ const LEVELS = [
   { id: 'night', name: '夜戰', open: true, desc: '在漆黑的野外作戰，分成三個階段，跟亂序戰事一樣每階段末尾會出現 Boss。每名人形都有自己的視野：手槍 500，其他槍種只有 200（隊伍裡有手槍人形時提高到 450），且每名手槍人形讓全隊命中 +20%；所有單位迴避率 +20%。只能帶一名人形出擊，撿到通訊器後可以呼叫遠處的友方人形支援，最多再帶三名隊友，並且可以切換操控；零件全隊共用，改用來強化目前操控的人形（子彈傷害、生命 ×1.2，最多 5 次）。前 3 分鐘是準備階段，敵人很少。' },
   { id: 'battle', name: '戰局', open: true, desc: '（開發中）100×100 格的大地圖，之後會做成 7 打 7 的戰局。地圖上有三個佔領點，站在點上就能佔領；山、房屋、樹木會擋路與子彈，樹林會遮擋視線。左上角是小地圖，按 M 或點小地圖可以打開全圖（單位會變成點）。' },
   { id: 'versus', name: '雲圖對戰', open: true, desc: '（開發中）5 打 5 的團隊對戰，所有人形的生命都是原本的 3 倍，60×30 格的長條地圖，藍隊、紅隊的大本營在左右兩側。擊倒敵方人形本體得 1 分，先到 30 分獲勝；初始零件 10，地圖中間會出現零件和醫療包，擊倒敵人可拿走對方 50% 的零件。可以加入普通或精銳 AI，倒下 5 秒後重生。大本營有會無限重生的守衛，會攻擊太靠近的敵人。' },
+  { id: 'drill', name: '模擬演習', open: true, desc: '（開發中）6 打 6 的大型團隊戰鬥：除了人形，還有 NPC 小兵、重裝小隊和主戰坦克加入，摧毀對方的要塞即獲勝。地圖是 100×50 格的森林岩地，分成上路和下路；雙方要塞周圍有營地（出生點）、車庫、戰地醫療帳篷和露天彈藥存放庫。目前先開放地圖，可以自由走動查看。' },
   { id: 'test', name: '測試模式', open: true, desc: '不會自動出怪，可以自選召喚任何敵人或精英，零件無限。' },
   { id: 'defense', name: '滅星行動', open: true, desc: '鐵血工造在羅馬尼亞的多布羅加高地建立了一座木星砲。由於海拔的差異，他們能夠輕易地透過木星砲封鎖多瑙河下游一帶，掐住格里芬的補給線。\n玩家和四名人形一起組隊，來到座落於多布羅加的高功率網路基地站，使用遠端連線到報廢在山區的正規軍營站，並操控軍方機甲九頭蛇，摧毀木星砲。\n由於行動被鐵血工造偵察，他們也調動大量的兵力來防守並奪取網路基地站，玩家需要保衛住基地站並為其充電，使其能夠連線上遠處的九頭蛇。需要在鐵血工造的大軍抵達前搶先摧毀木星砲，否則將迎來全滅的下場。' },
   { id: 'collapse', name: '塌縮之谷', open: true, desc: '經過與新蘇聯正規軍的聯絡，我們達成了一致剿滅鐵血工造的共識，在東喀爾巴阡的山麓河谷展開與鐵血的決戰。我們派出了所有的主力與正規軍協同追戰，但就在此時，異變突生……' },
@@ -3858,6 +3859,7 @@ const DUEL_PHASES = [
 ];
 // 測試模式：不自動出怪、不會結束；零件無限，畫面左側有召喚面板
 const TEST_PHASES = [{ name: '測試模式', end: Infinity, spawnTable: [], initial: 0, packs: [], test: true, infiniteParts: true }];
+const DRILL_PHASES = [{ name: '模擬演習', end: Infinity, spawnTable: [], initial: 0, packs: [], bigmap: true, noParts: true, drill: true }];   // 模擬演習：目前只有地圖
 const BATTLE_PHASES = [{ name: '戰局', end: Infinity, spawnTable: [], initial: 0, packs: [], bigmap: true, noParts: true }];   // 戰局：沒有零件（也不能擴編）
 const COLLAPSE_PHASES = [{ name: '塌縮之谷・第一階段', end: Infinity, spawnTable: [], initial: 0, packs: ['argo', 'cave', 'hydra', 'guard', 'striker', 'dragoon', 'cyc', 'cent', 'wasp', 'ripper', 'maxim', 'c14', 'lynx', 'vepr', 'm43', 'cf05', 'apc', 'm1', 'ak47', 'm1014', 'qsb', 'tmp', 'hk23', 'arx', 'm14'], bigmap: true, noParts: true, collapse: true }];   // 線性模式：分段載入，目前只有第一段地圖
 const VERSUS_PHASES = [{ name: '雲圖對戰', end: Infinity, spawnTable: [], initial: 0, packs: [], bigmap: true, versus: true, startParts: 10 }];   // 對戰：零件由對戰模式自己生成
@@ -3946,7 +3948,7 @@ const DEFENSE_PHASES = [
   { name: '最終時段', end: 360, spawnTable: DEF_T3, sc: DEF_SC3, initial: 0, spawn: { every: 10, min: 8, max: 6 }, eliteWave: 3, elitePool: 'tier2', aceLegion: true, campDefend: true, mechs: true, legion: { max: 2, first: 10, every: 25 } },   // 10:00～16:00：敵人往鐵血營地集結防守（最多 6 隻、2 個兵團）；可以操作九頭蛇   // 6:00 第二時段結束：基地東側出現 2 隻鐵血工造一階精英     // 之後的時段還沒做：暫時沿用第二時段；16:00 時間到＝任務失敗
 ].map((p) => ({ ...p, packs: ['dino', 'jaguar', 'wasp', 'ripper', 'beast', 'lion', 'striker', 'jaeg', 'dragoon', 'guard', 'jupiter', 'scorp', 'night', 'defbase', 'ouro', 'ouroE', 'dreamer', 'agent', 'witch', 'exe', 'hunter', 'moth', 'dest', 'elk', 'dose', 'arch', 'intr', 'scarecrow', 'goliath', 'gfac', 'judge', 'hydra'], night: true, defense: true, day: true, bossPool: null, medkitEvery: 30, medkitHeal: 10 }));
 const TRAIN_PHASES = [{ name: '訓練場', end: Infinity, spawnTable: [], initial: 0, packs: ['train'], test: true, train: true, bossScale: 'tier', medkitEvery: 8, medkitHeal: 10, medkitMax: 3 }];   // 訓練場：不自動出怪；精英以菁英對決的強度出現，可以同時好幾隻
-const LEVEL_PHASES = { training: TRAIN_PHASES, defense: DEFENSE_PHASES, night: NIGHT_PHASES, war: WAR_PHASES, duel: DUEL_PHASES, test: TEST_PHASES, battle: BATTLE_PHASES, versus: VERSUS_PHASES, collapse: COLLAPSE_PHASES };   // 有分階段的關卡
+const LEVEL_PHASES = { training: TRAIN_PHASES, defense: DEFENSE_PHASES, night: NIGHT_PHASES, war: WAR_PHASES, duel: DUEL_PHASES, test: TEST_PHASES, battle: BATTLE_PHASES, drill: DRILL_PHASES, versus: VERSUS_PHASES, collapse: COLLAPSE_PHASES };   // 有分階段的關卡
 const levelPhases = () => LEVEL_PHASES[selectedLevel] || null;
 let phase = null, phaseIdx = 0, phaseStart = 0, spawnIdx = 0;   // 目前階段、階段開始時間、輪到第幾種敵人
 const phaseClock = () => gameTime - phaseStart;
@@ -4148,7 +4150,7 @@ function drawNightGround(x0, x1, y0, y1) {
   }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-let MAPGEN = BATTLE_MAP, VERSUS_MAP = null; const VS_MAPS = {};   // 目前使用的地圖（對戰模式開局時換成對戰地圖）
+let MAPGEN = BATTLE_MAP, VERSUS_MAP = null, DRILL_MAP = null; const VS_MAPS = {};   // 目前使用的地圖（對戰模式開局時換成對戰地圖）
 // 某個位置（半徑 r）有沒有撞到地形。bullet＝子彈：湖擋不住子彈
 function mapSolidAt(x, y, r, bullet) {
   if (isTrain()) { const B = TRAIN.bounds; if (x - r < B.x0 || x + r > B.x1 || y - r < B.y0 || y + r > B.y1) return TRAIN_EDGE; }   // 訓練場：地圖邊界
@@ -4179,7 +4181,7 @@ function losBlocked(ax, ay, bx, by) {
     const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n;
     for (const o of MAPGEN.near(x, y)) {
       if ((o.kind === 'mountain' || o.kind === 'rock') && (x - o.x) ** 2 + (y - o.y) ** 2 < o.r * o.r) return true;
-      if ((o.kind === 'house' || o.kind === 'tower' || o.kind === 'rwall' || o.kind === 'console') && Math.abs(x - o.x) < o.w / 2 && Math.abs(y - o.y) < o.h / 2) return true;
+      if ((o.kind === 'house' || o.kind === 'tower' || o.kind === 'rwall' || o.kind === 'console' || o.kind === 'fortress' || o.kind === 'garage') && Math.abs(x - o.x) < o.w / 2 && Math.abs(y - o.y) < o.h / 2) return true;
       if (o.kind === 'igloo' && (x - o.x) ** 2 + (y - o.y) ** 2 < o.r * o.r) return true;
       if (o.kind === 'forest' && (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r - 80) ** 2) return true;
     }
@@ -4212,13 +4214,13 @@ function updateCapture(dt) {
     }
   }
 }
-const MAPCOL = { road: '#4b5a52', snowroad: '#b6c6d1', street: '#2c2f32', creek: '#28485a' };   // 不透明：重疊的地方才不會一塊深一塊淺
+const MAPCOL = { road: '#4b5a52', snowroad: '#b6c6d1', street: '#2c2f32', creek: '#28485a', trail: '#5b4c35', rockg: '#55574c' };   // trail：森林土路、rockg：岩石地面（模擬演習）   // 不透明：重疊的地方才不會一塊深一塊淺
 // 地面層：路、湖、山、樹林地面、佔領圈；邊界與基地先裁到畫面範圍再投影
 function drawBigMapGround(x0, x1, y0, y1) {
   const vis = (x, y, r) => !(x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1);
   if (MAPGEN.cave && cam.y > MAPGEN.hh + 1500) { drawCave(); return; }   // 鏡頭在山洞裡
-  if (MAPGEN.theme === 'valley') drawValleyMountains();
-  if (MAPGEN.ground) { for (const d of MAPGEN.blobs) { if (!vis(d.x, d.y, d.r)) continue; const q = proj(d.x, d.y); ground(q, d.x, d.y); ctx.fillStyle = MAPCOL[d.kind]; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); } drawGroundItems(MAPGEN.ground, x0, x1, y0, y1); if (MAPGEN.theme === 'valley') drawValleyBounds(); if (MAPGEN.hills) drawValleyHills(x0, x1); return; }   // 雪地、戰亂城市、塌縮之谷
+  if (MAPGEN.theme === 'valley' || MAPGEN.theme === 'woods') drawValleyMountains();
+  if (MAPGEN.ground) { for (const d of MAPGEN.blobs) { if (!vis(d.x, d.y, d.r)) continue; const q = proj(d.x, d.y); ground(q, d.x, d.y); ctx.fillStyle = MAPCOL[d.kind]; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); } drawGroundItems(MAPGEN.ground, x0, x1, y0, y1); if (MAPGEN.theme === 'valley' || MAPGEN.theme === 'woods') drawValleyBounds(); if (MAPGEN.hills) drawValleyHills(x0, x1); return; }   // 雪地、戰亂城市、塌縮之谷
   for (const d of MAPGEN.blobs) { if (!vis(d.x, d.y, d.r)) continue; const q = proj(d.x, d.y); ground(q, d.x, d.y); ctx.fillStyle = MAPCOL[d.kind]; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); }
   for (const f of MAPGEN.forests) { if (!vis(f.x, f.y, f.r)) continue; const q = proj(f.x, f.y); ground(q, f.x, f.y); ctx.fillStyle = '#1a4038'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
   for (const o of MAPGEN.solids) {
@@ -4261,7 +4263,7 @@ function drawBigMapGround(x0, x1, y0, y1) {
   poly(-HX, -HY, HX, HY, null, 'rgba(255,214,120,0.7)', 3);
 }
 // 立體物件（跟角色一起依前後排序）：樹、平房、佔領點旗桿
-const ACTOR_KIND = { pillbox: 'k', factory: 'k', ironfence: 'k', tree: 't', house: 'h', rock: 'r', igloo: 'i', tower: 'T', log: 'L', cprop: 'C', npc: 'N', safehouse: 'X', tent: 'k', crate: 'k', drum: 'k', rwall: 'w', lowwall: 'w', rubble: 'w', bush: 'w', console: 'w', bar: 'w', castle: 'w', cboard: 'w', cprop2: 'w', garage: 'w', guardhouse: 'w' };   // 半磚（lowrock）跟全磚畫成同一塊岩石
+const ACTOR_KIND = { pillbox: 'k', factory: 'k', ironfence: 'k', tree: 't', house: 'h', rock: 'r', igloo: 'i', tower: 'T', log: 'L', cprop: 'C', npc: 'N', safehouse: 'X', tent: 'k', crate: 'k', drum: 'k', rwall: 'w', lowwall: 'w', rubble: 'w', bush: 'w', console: 'w', bar: 'w', castle: 'w', cboard: 'w', cprop2: 'w', garage: 'w', guardhouse: 'w', fortress: 'w' };   // 半磚（lowrock）跟全磚畫成同一塊岩石
 function mapActors() {
   if (!bigMap() && !isNight() && !isTrain()) return [];
   const vb = viewBounds(), [x0, x1, y0, y1] = viewClip(cam.x - vb.hw - 300, cam.x + vb.hw + 300, cam.y + vb.t - 300, cam.y + vb.b + 400), out = [];
@@ -4313,7 +4315,7 @@ function drawCamp(o) {
   if (o.kind === 'factory') { drawFactory(o); return; }
   if (o.kind === 'ironfence') { drawIronFence(o); return; }
   if (o.kind === 'tent') {
-    const by = o.y + o.h / 2, q = proj(o.x, by), [c1, c2] = o.burnt ? ['#4a463c', '#2f2c26'] : TENTCOL[o.col], L = o.x - o.w / 2, R = o.x + o.w / 2, Ht = 105, back = 52;
+    const by = o.y + o.h / 2, q = proj(o.x, by), [c1, c2] = o.burnt ? ['#4a463c', '#2f2c26'] : o.med ? ['#e4e0d4', '#b7b2a4'] : TENTCOL[o.col], L = o.x - o.w / 2, R = o.x + o.w / 2, Ht = o.med ? 120 : 105, back = 52;
     ground(q, o.x, by); ctx.fillStyle = 'rgba(5,15,20,0.4)'; ctx.fillRect(L + 10, by - 8, o.w, 22);
     upright(q, o.x, by);
     ctx.fillStyle = c2; ctx.beginPath(); ctx.moveTo(L, by); ctx.lineTo(o.x, by - Ht); ctx.lineTo(o.x + 18, by - Ht - back); ctx.lineTo(R + 18, by - back * 0.4); ctx.lineTo(R, by); ctx.closePath(); ctx.fill();   // 側面屋頂往後延伸
@@ -4321,6 +4323,10 @@ function drawCamp(o) {
     ctx.fillStyle = '#2a2a22'; ctx.beginPath(); ctx.moveTo(o.x - 26, by); ctx.lineTo(o.x, by - 62); ctx.lineTo(o.x + 26, by); ctx.closePath(); ctx.fill();   // 門
     ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x, by - Ht); ctx.lineTo(o.x + 18, by - Ht - back); ctx.stroke();
     ctx.fillStyle = '#4a3a2a'; ctx.fillRect(o.x - 2, by - Ht - 10, 4, 12);
+    if (o.med) {   // 戰地醫療帳篷：正面兩側的紅十字、頂上的紅十字旗
+      for (const cx of [L + (o.x - L) * 0.45, o.x + (R - o.x) * 0.55]) { const cy = by - Ht * 0.32, a = 15, t = 5.5; ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - a - 3, cy - a - 3, a * 2 + 6, a * 2 + 6); ctx.fillStyle = '#d23b3b'; ctx.fillRect(cx - a, cy - t, a * 2, t * 2); ctx.fillRect(cx - t, cy - a, t * 2, a * 2); }
+      ctx.fillStyle = '#4a3a2a'; ctx.fillRect(o.x + 16, by - Ht - back - 46, 3, 50); ctx.fillStyle = '#ffffff'; ctx.fillRect(o.x + 19, by - Ht - back - 46, 30, 20); ctx.fillStyle = '#d23b3b'; ctx.fillRect(o.x + 31, by - Ht - back - 43, 6, 14); ctx.fillRect(o.x + 27, by - Ht - back - 39, 14, 6);
+    }
     return;
   }
   const q = proj(o.x, o.y);
@@ -5034,15 +5040,15 @@ let mapOpen = false, miniCanvas = null;
 function miniBase(size) {
   const c = document.createElement('canvas'), sh = Math.round(size * MAPGEN.hh / MAPGEN.hw); c.width = size; c.height = sh;
   const g = c.getContext('2d'), k = size / (MAPGEN.hw * 2), X = (v) => (v + MAPGEN.hw) * k, Y = (v) => (v + MAPGEN.hh) * k;
-  g.fillStyle = MAPGEN.theme === 'snow' ? '#a9bccb' : MAPGEN.theme === 'city' ? '#3f4245' : MAPGEN.theme === 'valley' ? '#24402a' : '#16343c'; g.fillRect(0, 0, size, sh);
+  g.fillStyle = MAPGEN.theme === 'snow' ? '#a9bccb' : MAPGEN.theme === 'city' ? '#3f4245' : MAPGEN.theme === 'valley' ? '#24402a' : MAPGEN.theme === 'woods' ? '#2a4626' : '#16343c'; g.fillRect(0, 0, size, sh);
   if (MAPGEN.hills) { g.fillStyle = '#6a6a50'; for (const H of MAPGEN.hills) { g.beginPath(); g.ellipse(X(H.x), Y(H.y), H.rx * k, H.ry * k, 0, 0, Math.PI * 2); g.fill(); } }
   if (MAPGEN.theme === 'valley') { g.fillStyle = '#4a3a28'; for (const c of MAPGEN.ground) if (c.kind === 'crater') { g.beginPath(); g.arc(X(c.x), Y(c.y), Math.max(1, c.r * k), 0, Math.PI * 2); g.fill(); } }
-  g.fillStyle = MAPGEN.theme === 'snow' ? '#d5e0e8' : MAPGEN.theme === 'city' ? '#2a2d30' : MAPGEN.theme === 'valley' ? '#28485a' : '#7d765c'; for (const d of MAPGEN.blobs) { g.beginPath(); g.arc(X(d.x), Y(d.y), Math.max(0.7, d.r * k), 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = MAPGEN.theme === 'snow' ? '#d5e0e8' : MAPGEN.theme === 'city' ? '#2a2d30' : MAPGEN.theme === 'valley' ? '#28485a' : '#7d765c'; for (const d of MAPGEN.blobs) { if (MAPGEN.theme === 'woods') g.fillStyle = d.kind === 'rockg' ? '#5c5e54' : '#7a6646'; g.beginPath(); g.arc(X(d.x), Y(d.y), Math.max(0.7, d.r * k), 0, Math.PI * 2); g.fill(); }
   g.fillStyle = '#285c3c'; for (const f of MAPGEN.forests) { g.beginPath(); g.arc(X(f.x), Y(f.y), f.r * k, 0, Math.PI * 2); g.fill(); }
-  g.fillStyle = MAPGEN.theme === 'snow' ? '#2c5a46' : '#2f7a4c'; for (const t of MAPGEN.trees) g.fillRect(X(t.x) - 1, Y(t.y) - 1, MAPGEN.theme === 'snow' ? 2 : 1, MAPGEN.theme === 'snow' ? 2 : 1);
+  { const ts = MAPGEN.theme === 'snow' || MAPGEN.theme === 'woods' ? 2 : 1; g.fillStyle = MAPGEN.theme === 'snow' ? '#2c5a46' : MAPGEN.theme === 'woods' ? '#3d9160' : '#2f7a4c'; for (const t of MAPGEN.trees) g.fillRect(X(t.x) - 1, Y(t.y) - 1, ts, ts); }
   for (const o of MAPGEN.solids) {
-    if (o.kind === 'crate' || o.kind === 'drum') continue;
-    if (o.w) { g.fillStyle = o.kind === 'tent' ? '#7d8a5a' : o.kind === 'tower' ? '#8d9194' : '#c9c2b0'; g.fillRect(X(o.x - o.w / 2), Y(o.y - o.h / 2), Math.max(1.5, o.w * k), Math.max(1.5, o.h * k)); continue; }
+    if (o.kind === 'crate' || o.kind === 'drum' || o.kind === 'forest' || o.kind === 'bush' || o.kind === 'rubble') continue;   // 密林範圍已經畫成綠色圈
+    if (o.w) { g.fillStyle = o.kind === 'fortress' ? (o.team === 'red' ? '#ffb0a8' : '#b8dcff') : o.kind === 'tent' ? '#7d8a5a' : o.kind === 'tower' ? '#8d9194' : '#c9c2b0'; g.fillRect(X(o.x - o.w / 2), Y(o.y - o.h / 2), Math.max(1.5, o.w * k), Math.max(1.5, o.h * k)); continue; }
     g.fillStyle = o.kind === 'igloo' ? '#eef4f8' : o.kind === 'lake' || o.kind === 'river' ? '#3a86c4' : o.kind === 'rock' || o.kind === 'lowrock' ? '#9a948a' : '#6e6253'; g.beginPath(); g.arc(X(o.x), Y(o.y), Math.max(0.8, o.r * k), 0, Math.PI * 2); g.fill();
   }
   g.fillStyle = '#a07a50'; for (const b of MAPGEN.bridges) { g.beginPath(); g.arc(X(b.x), Y(b.y), Math.max(1.5, 230 * k), 0, Math.PI * 2); g.fill(); }
@@ -5446,6 +5452,129 @@ function genCollapseMap1() {
   for (const b of blasts) ground.push({ kind: 'blast', x: b.x, y: b.y, r: 430, s: rnd() });   // 爆炸後才會出現的焦土大坑
   const M = finishVsMap({ hw: HW, hh: HH, cellsX: CX, cellsY: CY, label: '塌縮之谷・第一階段　220 × 26 格', theme: 'valley', bases: [{ team: 'blue', x: start.x, y: start.y, x0: start.x - 200, x1: start.x + 200, y0: start.y - 160, y1: start.y + 160 }], blobs, solids, trees, ground });
   M.hills = hills; M.cine = cineAt; M.blasts = blasts; M.safe = safe; M.cave = cave; M.slowAt = (x, y) => (Math.abs(y - creekY(x)) < 100 && Math.abs(x) < HW ? 0.3 : 0); /* 河流：減速 70% */ M.npcs = npcs; M.sites = sites; return M;
+}
+/* ═════ 模擬演習地圖：100 × 50 格（11000 × 5500）的森林岩地，左右對稱 ═════
+   ・藍方基地在左、紅方在右：要塞（之後的摧毀目標）、營地（出生點）、車庫、戰地醫療帳篷、露天彈藥存放庫，外圍沙包牆留出往上路／下路的出口
+   ・上路、下路：從基地出口分開，地圖中段拉到上下兩側；路上散布岩石、倒木、灌木當掩體，岩石地面一片一片
+   ・兩路中間是密林＋岩石帶，留兩條穿越的小徑；地圖上下緣也是森林 */
+const DRILL = { cx: 100, cy: 50, baseW: 1900, gateY: 680, laneY: 1800, laneHalf: 360 };
+function drillLaneY(x, HW) {   // 上路中心線的 |y|（下路對稱）：基地出口 gateY → 地圖中段 laneY，再加一點蜿蜒
+  const D = DRILL, u = clamp((HW - Math.abs(x) - D.baseW) / 1500, 0, 1), sm = u * u * (3 - 2 * u);
+  return D.gateY + (D.laneY - D.gateY) * sm + Math.cos(x / 950) * 110 * sm;
+}
+function genDrillMap() {
+  let seed = 20261203; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, rr = (a, b) => a + rnd() * (b - a);
+  const D = DRILL, CX = D.cx, CY = D.cy, HW = CX * 110 / 2, HH = CY * 110 / 2, BW = D.baseW, solids = [], trees = [], blobs = [], ground = [], forests = [];
+  const laneD = (x, y) => Math.abs(Math.abs(y) - drillLaneY(x, HW));   // 離最近那條路中心線多遠
+  const inBase = (x, y, m = 0) => Math.abs(x) > HW - BW - m && Math.abs(y) < 1350 + m;
+  const trailX = [-1700, 1700], onTrail = (x, y, m) => trailX.some((tx) => Math.abs(x - tx - Math.sin(y / 500) * 120) < 120 + m);
+  const hitS = (x, y, r) => solids.some((o) => o.w ? Math.abs(x - o.x) < o.w / 2 + r && Math.abs(y - o.y) < o.h / 2 + r : Math.hypot(x - o.x, y - o.y) < (o.len ? o.len / 2 : o.r) + r);
+  const both = (o) => { solids.push(o, { ...o, x: -o.x, side: o.side ? -o.side : o.side, ang: o.ang != null ? Math.PI - o.ang : o.ang, team: o.team === 'blue' ? 'red' : o.team === 'red' ? 'blue' : o.team, faceLeft: o.faceLeft != null ? !o.faceLeft : o.faceLeft }); };   // 左右對稱
+  // ── 土路：上路、下路（基地出口到出口），兩條穿越密林的小徑
+  for (let x = -HW + BW - 200; x <= HW - BW + 200; x += 110) for (const sg of [-1, 1]) blobs.push({ x, y: sg * drillLaneY(x, HW), r: 190, kind: 'trail' });
+  for (const tx of trailX) for (let y = -D.laneY + 150; y <= D.laneY - 150; y += 90) blobs.push({ x: tx + Math.sin(y / 500) * 120, y, r: 85, kind: 'trail' });
+  // ── 岩石地面：一大片一大片（路邊、密林裡都有）
+  for (let n = 0, t = 0; n < 34 && t < 2000; t++) {
+    const x = rr(-HW + BW + 200, -150), y = rr(-HH + 300, HH - 300); if (inBase(x, y, 200)) continue;
+    const R = rr(180, 380), k = 4 + Math.floor(rnd() * 4);
+    for (let i = 0; i < k; i++) { const a = rnd() * 6.28, d = rnd() * R * 0.8, bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d * 0.7, br = R * rr(0.35, 0.6); blobs.push({ x: bx, y: by, r: br, kind: 'rockg' }, { x: -bx, y: by, r: br, kind: 'rockg' }); }
+    n++;
+  }
+  // ── 雙方基地（先做藍方，再鏡像）
+  const bx0 = -HW, bx1 = -HW + BW, fx = -HW + 420;
+  for (let x = bx0 + 120; x <= bx1 - 60; x += 230) for (let y = -1260; y <= 1260; y += 230) {   // 夯實的泥土地：一團一團疊起來，邊緣不規則
+    const edge = x > bx1 - 300 || Math.abs(y) > 1100, gx = x + (edge ? rr(-90, 60) : rr(-30, 30)), gy = y + rr(-40, 40), r = edge ? rr(120, 200) : 200;
+    ground.push({ kind: 'blob', x: gx, y: gy, r, fill: '#4c4636' }, { kind: 'blob', x: -gx, y: gy, r, fill: '#4c4636' });
+  }
+  both({ kind: 'fortress', team: 'blue', x: fx, y: 0, w: 460, h: 230 });   // 要塞
+  // 營地（出生點）：三頂帳篷圍著營火
+  const camp = { x: -HW + 1050, y: 40 };
+  ground.push({ kind: 'campfire', x: camp.x, y: camp.y + 30, r: 26 }, { kind: 'campfire', x: -camp.x, y: camp.y + 30, r: 26 });
+  both({ kind: 'tent', x: camp.x - 210, y: camp.y - 120, w: 200, h: 140, col: 0 }); both({ kind: 'tent', x: camp.x + 190, y: camp.y - 130, w: 200, h: 140, col: 2 }); both({ kind: 'tent', x: camp.x, y: camp.y + 230, w: 200, h: 140, col: 1 });
+  both({ kind: 'crate', x: camp.x - 250, y: camp.y + 120, r: 36, n: 2, s: 0.3 }); both({ kind: 'drum', x: camp.x + 260, y: camp.y + 110, r: 22, n: 1, col: 1, s: 0.5 });
+  // 車庫（上方，靠上路出口）
+  both({ kind: 'garage', x: -HW + 900, y: -800, w: 300, h: 90 });
+  ground.push({ kind: 'rect', x0: -HW + 760, y0: -755, x1: -HW + 1040, y1: -560, fill: '#5a5546' }, { kind: 'rect', x0: HW - 1040, y0: -755, x1: HW - 760, y1: -560, fill: '#5a5546' });   // 車庫前的水泥地
+  // 戰地醫療帳篷（下方）
+  both({ kind: 'tent', med: true, x: -HW + 820, y: 760, w: 240, h: 150, col: 0 });
+  both({ kind: 'crate', x: -HW + 1010, y: 820, r: 36, n: 1, s: 0.7 }); both({ kind: 'drum', x: -HW + 640, y: 840, r: 22, n: 1, col: 2, s: 0.2 });
+  // 露天彈藥存放庫：沙包圍起來，裡面堆彈藥箱、油桶（入口朝營地）
+  const am = { x: -HW + 1250, y: 1050 };   // 左下角，入口朝上（營地）
+  ground.push({ kind: 'rect', x0: am.x - 230, y0: am.y - 150, x1: am.x + 230, y1: am.y + 150, fill: '#5d5340' }, { kind: 'rect', x0: -am.x - 230, y0: am.y - 150, x1: -am.x + 230, y1: am.y + 150, fill: '#5d5340' });
+  for (const [dx, dy, w, h] of [[-150, -165, 180, 22], [150, -165, 180, 22], [-245, 0, 22, 330], [245, 0, 22, 330], [0, 165, 480, 22]]) both({ kind: 'lowwall', x: am.x + dx, y: am.y + dy, w, h, hgt: 24 });
+  for (const [dx, dy, n] of [[-160, 110, 3], [-70, 115, 3], [30, 110, 2], [130, 115, 3], [-160, 10, 2], [150, 20, 3], [-160, -80, 1]]) both({ kind: 'crate', x: am.x + dx, y: am.y + dy, r: 36, n, s: (dx + 200) / 400 });
+  for (const [dx, dy, c] of [[40, 0, 0], [75, 25, 0], [15, 40, 2], [60, -60, 1]]) both({ kind: 'drum', x: am.x + dx, y: am.y + dy, r: 22, n: 1, col: c, s: 0.4 });
+  // 基地外圍：沙包牆（半磚，子彈飛得過去），上下兩個出口通往上路、下路，正面（地圖中間方向）封起來
+  const wx = bx1 - 40;
+  for (let y = -1280; y <= 1280; y += 160) { if (Math.abs(Math.abs(y) - D.gateY) < 300) continue; both({ kind: 'lowwall', x: wx, y, w: 26, h: 150, hgt: 24 }); }
+  for (let x = bx0 + 180; x <= bx1 - 120; x += 170) for (const sg of [-1, 1]) both({ kind: 'lowwall', x, y: sg * 1320, w: 160, h: 24, hgt: 24 });
+  for (const sg of [-1, 1]) both({ kind: 'rwall', x: wx, y: sg * (D.gateY - 340), w: 40, h: 60, hgt: 60 }), both({ kind: 'rwall', x: wx, y: sg * (D.gateY + 340), w: 40, h: 60, hgt: 60 });   // 出口兩側的水泥墩
+  const bases = [{ team: 'blue', x: camp.x, y: camp.y + 110, x0: bx0, x1: bx1, y0: -1350, y1: 1350 }, { team: 'red', x: -camp.x, y: camp.y + 110, x0: -bx1, x1: -bx0, y0: -1350, y1: 1350 }];
+  // ── 岩石（只在左半邊產生，右半邊鏡像）
+  const okR = (x, y, r) => !inBase(x, y, 250 + r) && Math.abs(y) < HH - 200 - r && !hitS(x, y, r + 60) && !onTrail(x, y, r + 40) && x < -r - 60;
+  for (let n = 0, t = 0; n < 16 && t < 1500; t++) {   // 中間密林裡的岩石帶
+    const x = rr(-HW + BW + 400, -300), y = rr(-1100, 1100), W = rr(230, 330); if (laneD(x, y) < D.laneHalf + 150 + W * 0.6 || laneD(x, y - W * 0.25) < D.laneHalf + 150 + W * 0.6 || !okR(x, y, W * 0.6)) continue;
+    const sd = rnd(), side = rnd() < 0.5 ? 1 : -1; makeRock(solids, x, y, W, side, sd); makeRock(solids, -x, y, W, -side, sd); n++;
+  }
+  for (let n = 0, t = 0; n < 14 && t < 1500; t++) {   // 路邊的岩石掩體（不擋路中間）
+    const x = rr(-HW + BW + 300, -300), sg = rnd() < 0.5 ? -1 : 1, off = rr(150, D.laneHalf + 60) * (rnd() < 0.5 ? -1 : 1), y = sg * (drillLaneY(x, HW) + off), W = rr(200, 270);
+    if (laneD(x, y) < 170 + W * 0.6 || laneD(x, y - W * 0.25) < 170 + W * 0.6 || !okR(x, y, W * 0.6)) continue;   // 岩石整塊都不能壓到路中間
+    const sd = rnd(), side = rnd() < 0.5 ? 1 : -1; makeRock(solids, x, y, W, side, sd); makeRock(solids, -x, y, W, -side, sd); n++;
+  }
+  // ── 森林：兩路中間密林、上下緣森林；路上只有零星的樹
+  const treeOk = (x, y, gap) => x < -30 && !inBase(x, y, 120) && Math.abs(y) < HH - 60 && !hitS(x, y, 50) && !onTrail(x, y, 30) && !trees.some((t) => Math.abs(t.x - x) < gap && Math.hypot(t.x - x, t.y - y) < gap);
+  for (let i = 0, t = 0; i < 1500 && t < 26000; t++) {
+    const x = rr(-HW + BW - 100, -40), y = rr(-HH + 80, HH - 80), ld = laneD(x, y);
+    if (ld < D.laneHalf + 40) continue;   // 路上先不放
+    const dense = Math.abs(y) < drillLaneY(x, HW);   // 兩路中間：密林；外側：一般森林
+    if (!treeOk(x, y, dense ? 105 : 125)) continue;
+    const sz = rr(0.95, 1.45); trees.push({ x, y, sz }, { x: -x, y, sz }); i++;
+  }
+  for (let i = 0, t = 0; i < 40 && t < 3000; t++) { const x = rr(-HW + BW + 200, -100), sg = rnd() < 0.5 ? -1 : 1, y = sg * (drillLaneY(x, HW) + rr(-D.laneHalf, D.laneHalf)); if (laneD(x, y) < 170 || !treeOk(x, y, 160)) continue; const sz = rr(0.9, 1.3); trees.push({ x, y, sz }, { x: -x, y, sz }); i++; }   // 路邊零星的樹
+  // 密林擋視線：沿著兩路中間放視線遮擋圈
+  for (let x = -HW + BW + 300; x < -150; x += 420) for (let y = -drillLaneY(x, HW) + D.laneHalf + 260; y < drillLaneY(x, HW) - D.laneHalf - 260; y += 420) { if (onTrail(x, y, 120)) continue; forests.push({ kind: 'forest', x, y, r: 300 }, { kind: 'forest', x: -x, y, r: 300 }); }
+  // ── 路上的掩體：倒木、灌木、碎石
+  for (let i = 0, t = 0; i < 18 && t < 3000; t++) {
+    const x = rr(-HW + BW + 300, -260), sg = rnd() < 0.5 ? -1 : 1, y = sg * (drillLaneY(x, HW) + rr(-D.laneHalf - 40, D.laneHalf + 40)), len = rr(130, 200);
+    let ang = rnd() < 0.5 ? rr(-0.5, 0.4) : Math.PI - rr(-0.4, 0.5);
+    if (laneD(x, y) < len / 2 + 70 || Math.abs(x) > HW - BW - 700 || !okR(x, y, len / 2)) continue;   // 出口外 700 內不放（讓出口寬敞）   // 倒木放在路邊，不橫在路中間
+    both({ kind: 'log', x, y, len, ang, th: rr(11, 15), r: len / 2, s: rnd() }); i++;
+  }
+  for (let i = 0, t = 0; i < 70 && t < 4000; t++) { const x = rr(-HW + BW + 100, -100), y = rr(-HH + 150, HH - 150); if (!okR(x, y, 30)) continue; both({ kind: 'bush', x, y, r: 18, s: rnd(), dry: rnd() < 0.3 }); i++; }
+  for (let i = 0, t = 0; i < 60 && t < 4000; t++) { const x = rr(-HW + BW + 100, -100), y = rr(-HH + 150, HH - 150); if (!okR(x, y, 20)) continue; both({ kind: 'rubble', x, y, r: rr(14, 24), s: rnd() }); i++; }
+  for (const f of forests) solids.push(f);
+  const M = finishVsMap({ hw: HW, hh: HH, cellsX: CX, cellsY: CY, label: '模擬演習地圖・森林岩地　100 × 50 格', theme: 'woods', bases, blobs, solids, trees, ground, forests });
+  M.drill = true; return M;
+}
+function drawFortress(o) {   // 要塞：混凝土堡壘＋四角塔樓、城垛、隊伍顏色的旗幟和大門
+  const by = o.y + o.h / 2, q = proj(o.x, by), tc = o.team === 'red' ? ['#c9483e', '#8e2e28'] : ['#3f7fd0', '#2a5694'];
+  ground(q, o.x, by); ctx.fillStyle = 'rgba(5,10,8,0.5)'; ctx.fillRect(o.x - o.w / 2 + 18, by - 8, o.w + 10, 30);
+  upright(q, o.x, by);
+  const L = o.x - o.w / 2, R = o.x + o.w / 2, Hm = 150, back = 70, sx = 30, sy = -back * 0.45, top = by - Hm, OL = '#2a2c2a';
+  const face = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); };
+  const side = (x, y0, y1, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x + sx, y1 + sy); ctx.lineTo(x + sx, y0 + sy); ctx.lineTo(x, y0); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.stroke(); };
+  const roof = (x0, x1, y, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.lineTo(x1 + sx, y + sy); ctx.lineTo(x0 + sx, y + sy); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.stroke(); };
+  // 主體
+  side(R, top, by, '#6e716b'); roof(L, R, top, '#9a9d95'); face(L, top, o.w, Hm, '#868982');
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = top + 22; y < by; y += 26) ctx.fillRect(L, y, o.w, 2);   // 混凝土分層
+  for (let x = L + 8; x < R - 20; x += 34) { roof(x, x + 20, top - 16, '#a3a69e'); face(x, top - 16, 20, 16, '#8f928a'); }   // 城垛
+  // 四角塔樓（前面兩座）
+  for (const tx of [L - 26, R - 54]) { const tw = 80, th = Hm + 60, ty = by - th; side(tx + tw, ty, by, '#62655f'); roof(tx, tx + tw, ty, '#a7aaa2'); face(tx, ty, tw, th, '#7c7f78');
+    ctx.fillStyle = '#1b1d1c'; ctx.fillRect(tx + tw / 2 - 16, ty + 26, 32, 10); ctx.fillRect(tx + tw / 2 - 16, ty + 76, 32, 10);   // 射擊口
+    for (let x = tx + 4; x < tx + tw - 10; x += 22) { roof(x, x + 14, ty - 12, '#b0b3ab'); face(x, ty - 12, 14, 12, '#92958d'); } }
+  // 大門
+  const gw = 110, gh = 96; face(o.x - gw / 2, by - gh, gw, gh, '#2c2f2c'); ctx.fillStyle = '#4c4a40'; for (let x = o.x - gw / 2 + 8; x < o.x + gw / 2; x += 16) ctx.fillRect(x, by - gh + 6, 6, gh - 6);
+  ctx.fillStyle = tc[0]; ctx.fillRect(o.x - gw / 2 - 8, by - gh - 18, gw + 16, 12);
+  // 隊伍旗幟：門兩側的直幅＋屋頂的大旗
+  for (const bx of [o.x - 120, o.x + 120]) { ctx.fillStyle = tc[0]; ctx.beginPath(); ctx.moveTo(bx - 20, top + 14); ctx.lineTo(bx + 20, top + 14); ctx.lineTo(bx + 20, top + 92); ctx.lineTo(bx, top + 80); ctx.lineTo(bx - 20, top + 92); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(bx, top + 42, 9, 0, Math.PI * 2); ctx.fill(); }
+  const px = o.x + sx * 0.5, py = top + sy * 0.5, wv = Math.sin(gameTime * 3) * 6;
+  ctx.fillStyle = '#3a3a36'; ctx.fillRect(px - 2, py - 120, 5, 120);
+  ctx.fillStyle = tc[0]; ctx.beginPath(); ctx.moveTo(px + 3, py - 118); ctx.quadraticCurveTo(px + 40, py - 126 + wv, px + 78, py - 112); ctx.lineTo(px + 78, py - 70); ctx.quadraticCurveTo(px + 40, py - 84 + wv, px + 3, py - 76); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = tc[1]; ctx.fillRect(px + 3, py - 98, 75, 6);
+  ctx.font = '800 15px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; const nm = (o.team === 'red' ? '紅方' : '藍方') + '要塞';
+  ctx.strokeText(nm, o.x, top - 30); ctx.fillStyle = tc[0] === '#3f7fd0' ? '#9cc8ff' : '#ffaaa0'; ctx.fillText(nm, o.x, top - 30);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 function genVersusMap(kind) {
   if (kind === 'snow') return genSnowMap();
@@ -11899,7 +12028,7 @@ function beginGame() {
   // 依關卡決定敵人數值
   phase = levelPhases() ? levelPhases()[0] : null; phaseIdx = 0; phaseStart = 0; spawnIdx = 0;
   $('phaseBlock').hidden = !phase || !!phase.bigmap;   // 戰局：時間照算但不顯示
-  MAPGEN = phase && phase.collapse ? genCollapseMap1() /* 每場重新產生：深坑、彈坑會動態加進地圖 */ : phase && phase.versus ? (VS_MAPS[vsMapId()] || (VS_MAPS[vsMapId()] = genVersusMap(vsMapId()))) : phase && phase.train ? TRAIN_MAP : phase && phase.night ? NIGHT_MAP : BATTLE_MAP; miniCanvas = null;
+  MAPGEN = phase && phase.collapse ? genCollapseMap1() /* 每場重新產生：深坑、彈坑會動態加進地圖 */ : phase && phase.drill ? (DRILL_MAP || (DRILL_MAP = genDrillMap())) : phase && phase.versus ? (VS_MAPS[vsMapId()] || (VS_MAPS[vsMapId()] = genVersusMap(vsMapId()))) : phase && phase.train ? TRAIN_MAP : phase && phase.night ? NIGHT_MAP : BATTLE_MAP; miniCanvas = null;
   if (phase && phase.night) capPoints = [];
   nightReset();   // 依模式換地圖
   vs = null; aiAllies = []; vsNades = []; vsShells = [];
@@ -20695,6 +20824,7 @@ function drawGround(t) {
   else if (isTrain()) { g.addColorStop(0, '#0e3a4c'); g.addColorStop(VIEW3D.anchor * 0.7, '#0a2a3a'); g.addColorStop(1, '#061a26'); }   // 訓練場：帶青藍色亮光的電子空間
   else if (isNight()) { g.addColorStop(0, '#1d3a2e'); g.addColorStop(VIEW3D.anchor * 0.7, '#173027'); g.addColorStop(1, '#0f231c'); }   // 夜戰：野外草地
   else if (bigMap() && MAPGEN.theme === 'snow') { g.addColorStop(0, '#dde7ee'); g.addColorStop(VIEW3D.anchor * 0.7, '#cad8e2'); g.addColorStop(1, '#b4c5d1'); }   // 雪地
+  else if (bigMap() && MAPGEN.theme === 'woods') { g.addColorStop(0, '#34502f'); g.addColorStop(VIEW3D.anchor * 0.7, '#2c4628'); g.addColorStop(1, '#213720'); }   // 模擬演習：森林岩地
   else if (bigMap() && MAPGEN.theme === 'valley') { g.addColorStop(0, '#2f4a33'); g.addColorStop(VIEW3D.anchor * 0.7, '#26402b'); g.addColorStop(1, '#1b3121'); }   // 塌縮之谷：森林地
   else if (bigMap() && MAPGEN.theme === 'city') { g.addColorStop(0, '#53575a'); g.addColorStop(VIEW3D.anchor * 0.7, '#45484b'); g.addColorStop(1, '#35383b'); }   // 戰亂城市：水泥地
   else { g.addColorStop(0, '#24505a'); g.addColorStop(VIEW3D.anchor * 0.7, '#183a43'); g.addColorStop(1, '#0d2530'); }
@@ -20853,7 +20983,8 @@ function draw(t) {
     if (k === 'm' && it.mech) { drawMech(it); continue; }
     if (k === 'V') { drawVehicle(it); continue; }                          // 停著的載具
     if (k === 'w' && it.kind === 'garage') { drawGarage(it); continue; }
-    if (k === 'w' && it.kind === 'guardhouse') { drawGuardHouse(it); continue; }   // 車庫很寬：不做畫面外判斷
+    if (k === 'w' && it.kind === 'guardhouse') { drawGuardHouse(it); continue; }
+    if (k === 'w' && it.kind === 'fortress') { drawFortress(it); continue; }   // 要塞很寬：不做畫面外判斷   // 車庫很寬：不做畫面外判斷
     const q = proj(it.x, it.y);
     if (!onScreen(q, 120 * q.k)) continue;
     if (k === 'e' && (it.stunT > 0 || it.marked || it.atkDownT > 0 || it.jhT > 0 || it.wdT > 0 || it.avT > 0 || preyN(it) || gameTime < (it.mstU || 0) || it.skullT > 0)) drawLater.push(it);
