@@ -8635,7 +8635,7 @@ Object.defineProperty(CHARACTERS, 'bgm71', { enumerable: false, value: defineCha
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '反坦克導彈', class: 'HV', magazine: 1, pellets: 1, damage: 96, spread: 0, jitter: 0, speed: [680, 680], radius: 6, cooldown: 0.3, reloadMode: 'magazine', reload: 3.8, anim: 0.6 },
   skill: { id: 'tow', name: '充能導彈', icon: 'skill_tow', cooldown: 8,
-    desc: '主動：下一發導彈改成強化導彈，穿甲值為普通導彈的 160%，並對命中的目標額外造成 1.8 倍普攻傷害。冷卻 8 秒。\n被動「王牌小組」：每次填裝後，填裝時間減少 8%，最多減少 40%。\n被動「弱點洞悉」：連續攻擊同一個目標時，每次傷害 +10%，最多 +50%；換目標就解除。\n破盾值：命中時先直接削掉目標的護盾、金盾（不會傷到生命），再計算傷害。\n部署：閃避鍵改成部署（5 秒），部署後才能攻擊、不能移動；再按一次解除部署（5 秒）。單發裝填，每發反坦克導彈造成 96 撞擊傷害＋半徑 55 的濺射傷害 34，命中的目標燃燒 2 秒，穿甲值 550（裝甲特攻）、破盾值 300。' },
+    desc: '主動：下一發導彈改成強化導彈，穿甲值為普通導彈的 160%，並對命中的目標額外造成 1.8 倍普攻傷害。冷卻 8 秒。\n被動「王牌小組」：每次填裝後，填裝時間減少 8%，最多減少 40%。\n被動「弱點洞悉」：連續攻擊同一個目標時，每次傷害 +10%，最多 +50%；換目標就解除。' },
   portrait: 'portrait_bgm71', radius: 40, assets: ASSETS.bgm71, runFx: false,
 }) });
 Object.defineProperty(CHARACTERS, 'mk47', { enumerable: false, value: defineCharacter({
@@ -8643,7 +8643,7 @@ Object.defineProperty(CHARACTERS, 'mk47', { enumerable: false, value: defineChar
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '榴彈', class: 'HV', magazine: 5, pellets: 1, damage: 22, spread: 0, jitter: 0, speed: [520, 520], radius: 5, cooldown: 0.3, reloadMode: 'magazine', reload: 2.4, anim: 0.3 },
   skill: { id: 'airburst', name: '清場指令', icon: 'skill_airburst', cooldown: 12,
-    desc: '主動：按下技能後瞄準目標區域，再按開火發射 5 枚空爆彈。空爆彈帶有近炸引信：落點半徑 135 內有敵人就提前在空中爆炸（半徑 135），沒有就落地爆炸（半徑 100）。每次爆炸造成 6 段 20% 普通傷害，由爆炸範圍內的敵人平分（超過 6 個敵人時每個各吃 1 段）；空爆彈穿甲值 20、破盾值 150。發射期間不能開炮，發射完會填裝 2.4 秒（同時裝滿彈鏈），填裝中也不能開炮。冷卻 12 秒（再按一次技能取消瞄準）。\n被動「耐受反制」：不會受到攻擊降低的負面效果。\n被動「破甲銳意」：普通榴彈命中帶有護盾的單位時，額外造成等同自身穿甲值（100%）的傷害。\n部署：閃避鍵改成部署（2.8 秒），部署後才能攻擊、不能移動；再按一次解除部署（2.8 秒）。每次攻擊固定 5 連發榴彈（間隔 0.18 秒，落點有隨機散佈，距離越遠散得越開），每發造成半徑 55 的 22 爆炸傷害，穿甲值 80、破盾值 115；彈鏈 5 發，整匣填裝 2.4 秒。' },
+    desc: '主動：按下技能後瞄準目標區域，再按開火發射 5 枚空爆彈。空爆彈帶有近炸引信：落點半徑 135 內有敵人就提前在空中爆炸（半徑 135），沒有就落地爆炸（半徑 100）。每次爆炸造成 6 段 20% 普通傷害，由爆炸範圍內的敵人平分（超過 6 個敵人時每個各吃 1 段）；空爆彈穿甲值 20、破盾值 150。發射期間不能開炮，發射完會填裝 2.4 秒（同時裝滿彈鏈），填裝中也不能開炮。冷卻 12 秒（再按一次技能取消瞄準）。\n被動「耐受反制」：不會受到攻擊降低的負面效果。\n被動「破甲銳意」：普通榴彈命中帶有護盾的單位時，額外造成等同自身穿甲值（100%）的傷害。' },
   portrait: 'portrait_mk47', radius: 40, assets: ASSETS.mk47, runFx: false,
 }) });
 Object.defineProperty(CHARACTERS, 'ags30', { enumerable: false, value: defineCharacter({
@@ -8651,7 +8651,7 @@ Object.defineProperty(CHARACTERS, 'ags30', { enumerable: false, value: defineCha
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '30mm 榴彈', class: 'HV', magazine: 6, pellets: 1, damage: 15, spread: 0, jitter: 0, speed: [560, 560], radius: 5, cooldown: 0.3, reloadMode: 'magazine', reload: 2, anim: 0.3 },
   skill: { id: 'superlob', name: '超級榴彈', icon: 'skill_superlob', cooldown: 6,
-    desc: '主動：下一輪攻擊的第 4 發和第 6 發榴彈造成 2.2 倍傷害。冷卻 6 秒。\n被動「聚焦經驗」：每輪攻擊的後 3 發各有 40% 機率打出超精準的砲彈（沒有隨機散佈）；由 AI 操控時，這 3 發另外各有 30% 機率打出最完美的預判（完全依目標移動預瞄）。\n被動「穿甲震盪」：每發榴彈命中的敵人有 30% 機率護甲降低 20%，持續 6 秒；可疊加（最多降低 100%），再次觸發會重置時間。\n普通攻擊：每輪 6 連發拋物線榴彈，每發傷害 15、爆炸半徑 65，穿甲值 55、破盾值 80；整條彈鏈填裝 2 秒。' },
+    desc: '主動：下一輪攻擊的第 4 發和第 6 發榴彈造成 2.2 倍傷害。冷卻 6 秒。\n被動「聚焦經驗」：每輪攻擊的後 3 發各有 40% 機率打出超精準的砲彈（沒有隨機散佈）；由 AI 操控時，這 3 發另外各有 30% 機率打出最完美的預判（完全依目標移動預瞄）。\n被動「穿甲震盪」：每發榴彈命中的敵人有 30% 機率護甲降低 20%，持續 6 秒；可疊加（最多降低 100%），再次觸發會重置時間。' },
   portrait: 'portrait_ags30', radius: 40, assets: ASSETS.ags30, runFx: false,
 }) });
 Object.defineProperty(CHARACTERS, 'rpg29', { enumerable: false, value: defineCharacter({
@@ -8659,7 +8659,7 @@ Object.defineProperty(CHARACTERS, 'rpg29', { enumerable: false, value: defineCha
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '反坦克火箭彈', class: 'HV', magazine: 1, pellets: 1, damage: 90, spread: 0, jitter: 0, speed: [760, 760], radius: 6, cooldown: 0.3, reloadMode: 'magazine', reload: 3.1, anim: 0.3 },
   skill: { id: 'pulse', name: '脈衝導彈', icon: 'skill_pulse', cooldown: 8,
-    desc: '主動：下一發改成強化導彈，命中的單位暈眩 2 秒；如果目標有護甲，額外造成 1.5 倍普攻傷害（穿透護盾、無視護甲、必中）。\n被動「爆破解析」：目標每損失 10% 生命，RPG-29 對它的傷害 +5%，最多 +30%。\n被動「內核溶解」：目標身上每有一種減益或負面效果（暈眩、燃燒、致盲、易傷、減速、護甲降低等），RPG-29 對它的傷害 +8%，最多 +40%。兩個被動可以相加，最多 1.7 倍。\n普通攻擊：單發裝填的反坦克火箭彈（沒有追蹤能力，直線飛行），每發傷害 90，命中後對半徑 55 內造成 30 濺射傷害；穿甲值 550、破盾值 258；填裝 3.1 秒。' },
+    desc: '主動：下一發改成強化導彈，命中的單位暈眩 2 秒；如果目標有護甲，額外造成 1.5 倍普攻傷害（穿透護盾、無視護甲、必中）。\n被動「爆破解析」：目標每損失 10% 生命，RPG-29 對它的傷害 +5%，最多 +30%。\n被動「內核溶解」：目標身上每有一種減益或負面效果（暈眩、燃燒、致盲、易傷、減速、護甲降低等），RPG-29 對它的傷害 +8%，最多 +40%。兩個被動可以相加，最多 1.7 倍。' },
   portrait: 'portrait_rpg29', radius: 40, assets: ASSETS.rpg29, runFx: false,
 }) });
 Object.defineProperty(CHARACTERS, 'at4', { enumerable: false, value: defineCharacter({
@@ -8667,7 +8667,7 @@ Object.defineProperty(CHARACTERS, 'at4', { enumerable: false, value: defineChara
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '反坦克火箭彈', class: 'HV', magazine: 1, pellets: 1, damage: 78, spread: 0, jitter: 0, speed: [760, 760], radius: 6, cooldown: 0.3, reloadMode: 'magazine', reload: 2.2, anim: 0.3 },
   skill: { id: 'at4', name: '沖擊濺射', icon: 'skill_at4', cooldown: 8,
-    desc: '主動：下一發火箭彈的濺射範圍改成 200，並額外對濺射範圍內的敵人造成 2 倍濺射傷害。冷卻 8 秒。\n被動「致盲閃光」：被命中的目標有 60% 機率命中降低 20%，持續 6 秒（不可疊加，再次觸發會重置時間）。\n被動「烈性灼燒」：被命中的目標有 70% 機率燃燒 5 秒。\n火箭彈沒有追蹤能力，直線飛行。\n部署：閃避鍵改成部署（1.5 秒），部署後才能攻擊、不能移動；再按一次解除部署（1.5 秒）。單發裝填，每發反坦克火箭彈命中目標造成 78 撞擊傷害，並對半徑 55 造成 26 濺射傷害；穿甲值 550、破盾值 210；填裝 2.2 秒（開火動畫播完才開始填裝）。' },
+    desc: '主動：下一發火箭彈的濺射範圍改成 200，並額外對濺射範圍內的敵人造成 2 倍濺射傷害。冷卻 8 秒。\n被動「致盲閃光」：被命中的目標有 60% 機率命中降低 20%，持續 6 秒（不可疊加，再次觸發會重置時間）。\n被動「烈性灼燒」：被命中的目標有 70% 機率燃燒 5 秒。' },
   portrait: 'portrait_at4', radius: 40, assets: ASSETS.at4, runFx: false,
 }) });
 Object.defineProperty(CHARACTERS, 'm2b14', { enumerable: false, value: defineCharacter({
@@ -8675,7 +8675,7 @@ Object.defineProperty(CHARACTERS, 'm2b14', { enumerable: false, value: defineCha
   armor: { value: 0, blockLow: 0, blockHigh: 0 },
   weapon: { name: '迫擊砲彈', class: 'HV', magazine: 1, pellets: 1, damage: 75, spread: 0, jitter: 0, speed: [500, 500], radius: 6, cooldown: 0.3, reloadMode: 'magazine', reload: 1.8, anim: 0.5 },
   skill: { id: 'barrage', name: '陣地轟炸', icon: 'skill_barrage', cooldown: 10,
-    desc: '主動：下一發砲彈改成陣地轟炸，對半徑 150 內造成 1.8 倍普攻傷害的爆炸，並對 151～300 的範圍造成濺射傷害。冷卻 10 秒。\n被動「皮肉教訓」：命中沒有護盾的目標時，額外造成一次 0.25 倍普攻傷害。\n被動「干擾帷幕」：砲彈有 14% 機率讓被命中的目標（濺射波及不算）傷害、命中各降低 12%，持續 5 秒。\n部署：閃避鍵改成部署（3.2 秒），部署後才能攻擊、不能移動；再按一次解除部署（3.2 秒）。按下開火後約 0.5 秒砲彈滑到砲管底部才會發射，砲彈高拋、落地比榴彈慢。每發砲彈對半徑 60 內造成 75 爆炸傷害（命中），61～100 的範圍造成 30 濺射傷害；穿甲值 55、破盾值 50。單發裝填，填裝 1.8 秒。' },
+    desc: '主動：下一發砲彈改成陣地轟炸，對半徑 150 內造成 1.8 倍普攻傷害的爆炸，並對 151～300 的範圍造成濺射傷害。冷卻 10 秒。\n被動「皮肉教訓」：命中沒有護盾的目標時，額外造成一次 0.25 倍普攻傷害。\n被動「干擾帷幕」：砲彈有 14% 機率讓被命中的目標（濺射波及不算）傷害、命中各降低 12%，持續 5 秒。' },
   portrait: 'portrait_m2b14', radius: 40, assets: ASSETS.m2b14, runFx: false,
 }) });
 /* ═════ 訓練場：營地的 AI 重裝小隊 ═════
