@@ -5549,12 +5549,15 @@ function genDrillMap() {
   ground.push({ kind: 'rect', x0: -HW + 1360, y0: -1035, x1: -HW + 1640, y1: -840, fill: '#5a5546' }, { kind: 'rect', x0: HW - 1640, y0: -1035, x1: HW - 1360, y1: -840, fill: '#5a5546' });   // 車庫前的水泥地
   // 戰地醫療帳篷（下方）
   // 戰地醫療帳篷（上方）：新畫的帳篷圖 medtent2（work/medtent/tent.py），周圍擺 G&K 物件 mp0～mp7＋沙包 dp4
-  ground.push({ kind: 'rect', x0: -HW + 560, y0: -930, x1: -HW + 1120, y1: -640, fill: '#55503f' }, { kind: 'rect', x0: HW - 1120, y0: -930, x1: HW - 560, y1: -640, fill: '#55503f' });
+  ground.push({ kind: 'rect', x0: -HW + 700, y0: -930, x1: -HW + 1220, y1: -640, fill: '#55503f' }, { kind: 'rect', x0: HW - 1220, y0: -930, x1: HW - 700, y1: -640, fill: '#55503f' });
   both({ kind: 'medtent', x: -HW + 850, y: -790, w: 230, h: 70 });
+  // 左邊：機械臺（鋼板地台＋黃黑警示邊）——人形之後可以在這裡維修、改造；儀器類都放這裡
+  for (const sg of [-1, 1]) ground.push({ kind: 'workpad', x0: sg < 0 ? -HW + 280 : HW - 650, x1: sg < 0 ? -HW + 650 : HW - 280, y0: -960, y1: -660 });
+  // 物資、醫療類：帳篷右前方
   for (const [key, dx, dy, w, cw, ch] of [
-    ['mp1', -275, -75, 96, 90, 30], ['mp0', -290, 35, 60, 56, 24], ['mp2', -215, 125, 74, 70, 30],      // 左：物資架、醫藥櫃、紙箱
-    ['mp3', 285, 25, 80, 76, 30], ['mp4', 200, 120, 66, 60, 30], ['dp4', 60, 150, 92, 84, 30],          // 右前：醫療艙、反應槽、沙包紙箱
-    ['mp7', -150, -165, 52, 30, 26], ['mp6', 330, -95, 66, 50, 30], ['mp5', -40, -185, 66, 62, 30]])   // 後：天線、機械手臂、槍店
+    ['mp7', -520, -125, 64, 34, 26], ['mp5', -410, -135, 84, 76, 30], ['mp4', -275, -118, 84, 76, 30],   // 機械臺後排：天線、槍店、反應槽
+    ['mp6', -480, 55, 94, 66, 30], ['mp3', -265, 60, 100, 94, 30],                                         // 機械臺前排：機械手臂、醫療艙（中間留空給人形維修）
+    ['mp1', 300, -80, 96, 90, 30], ['mp0', 315, 35, 60, 56, 24], ['mp2', 220, 130, 74, 70, 30], ['dp4', 60, 150, 92, 84, 30]])   // 物資架、醫藥櫃、紙箱、沙包紙箱
     both({ kind: 'dprop', key, x: -HW + 850 + dx, y: -790 + dy, dw: w, w: cw, h: ch });
   // 露天彈藥存放庫：沙包圍起來，裡面堆彈藥箱、油桶（入口朝營地）
   const am = { x: -HW + 1360, y: 1060 };   // 左下角，入口朝上（營地）；縮小，左邊讓給軍火補給櫃臺
@@ -11942,6 +11945,24 @@ function drawGroundItems(list, x0, x1, y0, y1) {
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       continue;
     }   // 貼圖地面（城堡周圍的草皮）
+    if (g.kind === 'workpad') {   // 機械臺地台：鋼板、接縫、防滑點、黃黑警示邊
+      if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; const cx = (g.x0 + g.x1) / 2, cy = (g.y0 + g.y1) / 2, w = g.x1 - g.x0, h = g.y1 - g.y0; ground(proj(cx, cy), cx, cy);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(g.x0 + 6, g.y0 + 8, w, h);
+      ctx.fillStyle = '#69716d'; ctx.fillRect(g.x0, g.y0, w, h);
+      ctx.save(); ctx.beginPath(); ctx.rect(g.x0, g.y0, w, h); ctx.clip();
+      ctx.strokeStyle = 'rgba(30,34,32,0.5)'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let x = g.x0 + 60; x < g.x1; x += 60) { ctx.moveTo(x, g.y0); ctx.lineTo(x, g.y1); }
+      for (let y = g.y0 + 60; y < g.y1; y += 60) { ctx.moveTo(g.x0, y); ctx.lineTo(g.x1, y); }
+      ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      for (let x = g.x0 + 10; x < g.x1; x += 15) for (let y = g.y0 + 10; y < g.y1; y += 15) ctx.fillRect(x + ((y / 15) % 2) * 7, y, 4, 2);   // 防滑紋
+      ctx.fillStyle = '#2b302e'; for (let x = g.x0 + 60; x < g.x1; x += 60) for (let y = g.y0 + 60; y < g.y1; y += 60) for (const [ox, oy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) ctx.fillRect(x + ox - 1.5, y + oy - 1.5, 3, 3);   // 螺栓
+      ctx.fillStyle = 'rgba(90,60,40,0.25)'; ctx.beginPath(); ctx.ellipse(cx - w * 0.05, cy + h * 0.05, w * 0.16, h * 0.12, 0.3, 0, Math.PI * 2); ctx.fill();   // 油漬
+      const B = 14; ctx.beginPath(); ctx.rect(g.x0, g.y0, w, h); ctx.rect(g.x0 + B, g.y0 + B, w - 2 * B, h - 2 * B); ctx.clip('evenodd');
+      ctx.fillStyle = '#e8b62a'; ctx.fillRect(g.x0, g.y0, w, h); ctx.fillStyle = '#1e1e1c';
+      for (let t = -h; t < w + h; t += 28) { ctx.beginPath(); ctx.moveTo(g.x0 + t, g.y0); ctx.lineTo(g.x0 + t + 14, g.y0); ctx.lineTo(g.x0 + t + 14 - h, g.y1); ctx.lineTo(g.x0 + t - h, g.y1); ctx.closePath(); ctx.fill(); }
+      ctx.restore(); ctx.strokeStyle = '#1e2220'; ctx.lineWidth = 2.5; ctx.strokeRect(g.x0, g.y0, w, h); ctx.strokeRect(g.x0 + B, g.y0 + B, w - 2 * B, h - 2 * B);
+      continue;
+    }
     if (g.kind === 'rect') { if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; const cx = (g.x0 + g.x1) / 2, cy = (g.y0 + g.y1) / 2; ground(proj(cx, cy), cx, cy); ctx.fillStyle = g.fill; ctx.fillRect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0); continue; }
     if (g.x + g.r < x0 || g.x - g.r > x1 || g.y + g.r < y0 || g.y - g.r > y1) continue;
     ground(proj(g.x, g.y), g.x, g.y);
