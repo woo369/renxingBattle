@@ -515,6 +515,7 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
       <button id="settingsBtn" class="btn" type="button">設定</button>
       <button id="codexBtn" class="btn" type="button">人形圖鑑</button>
       <button id="ecodexBtn" class="btn" type="button">敵人圖鑑</button>
+      <button id="eqcodexBtn" class="btn" type="button">裝備圖鑑</button>
     </div>
     <button id="startBtn" class="btn primary" type="button" disabled>載入中…</button>
     <p class="help only-mouse">WASD／方向鍵移動 · 滑鼠瞄準 · 左鍵或空白鍵開火 · Shift 或右鍵閃避 · Q 技能 · E 擴編 · R 裝彈 · 滾輪縮放 · P／Esc 暫停</p>
@@ -551,6 +552,16 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
     <div class="codex-tabs" id="codexTabs"></div>
     <div id="codexDetail"></div>
     <div class="row" style="margin-top:18px"><button id="codexClose" class="btn primary" type="button">關閉</button></div>
+  </div>
+</div>
+
+<div id="eqcodex" class="overlay sub" hidden>
+  <div class="sheet codex">
+    <h2>裝備圖鑑</h2>
+    <div class="class-tabs" id="eqTabs"></div>
+    <div class="class-tabs" id="eqKind"></div>
+    <div class="equip-list" id="eqList"></div>
+    <div class="row" style="margin-top:18px"><button id="eqcodexClose" class="btn primary" type="button">關閉</button></div>
   </div>
 </div>
 
@@ -840,7 +851,7 @@ const EQUIPMENT = {
   m1022: { slot: 'mag', cat: '穿甲彈', name: 'M1022狙擊彈', icon: 'equip_m1022', cls: ['MG', 'RF'], fx: { dmgFlat: 15, ap: 24 }, desc: '傷害 +15、穿甲值 +24' },
   flare: { slot: 'mag', cat: '狀態彈', name: '信號彈', icon: 'equip_flare', cls: ['HG', 'SMG'], fx: { rate: -0.03, acc: 0.15 }, aura: { r: 500, acc: 0.15 }, desc: '射速 −3%；自身與周圍 500 範圍內的友方單位命中 +15%' },
   rmr_t4: { slot: 'acc', cat: '備用瞄具', name: 'RMR_T4紅點', icon: 'equip_rmr', cls: ['HG', 'MG'], fx: { acc: 0.3, crit: 0.3 }, desc: '命中 +30%、暴擊率 +30%' },
-  t4exo: { slot: 'doll', cat: '外骨骼', name: '16LabT4外骨骼', icon: 'equip_t4exo', cls: ['HG', 'SMG', 'AR'], walk: ['AR'], fx: { evade: 0.035, dmgFlat: -3 }, desc: '閃避值 +35（只提升迴避率）、傷害 −3' },
+  t4exo: { slot: 'doll', cat: '外骨骼', name: '16LabT4外骨骼', icon: 'equip_t4exo', cls: ['HG', 'SMG', 'AR'], walk: ['AR'], fx: { evade: 0.18, dmgFlat: -3 }, desc: '迴避率 +18%、傷害 −3' },
   mars16: { slot: 'acc', cat: '紅點瞄具', name: '16LabMARS', icon: 'equip_mars', notCls: ['HG'], fx: { acc: 0.25, rate: -0.02 }, desc: '命中 +25%、射速 −2%' },
   hv16: { slot: 'mag', cat: '高速彈', name: '16Lab高速彈', icon: 'equip_16hv', cls: ['AR'], fx: { dmgFlat: 10 }, desc: '傷害 +10' },
   scope16: { slot: 'acc', cat: '光學瞄具', name: '16Lab6-24×56', icon: 'equip_16scope', notCls: ['HG'], fx: { crit: 0.48 }, desc: '暴擊率 +48%' },
@@ -850,7 +861,7 @@ const EQUIPMENT = {
 const EQUIP_SLOTS = ['acc', 'mag', 'doll'], EQUIP_SLOT_NAME = { acc: '配件', mag: '彈匣', doll: '人形' };
 const EQUIP_CLS_NAME = { AR: '突擊步槍', SMG: '衝鋒槍', RF: '步槍', MG: '機槍', HG: '手槍', SG: '霰彈槍' };
 function equipOk(D, it) {   // 這名人形能不能穿這件（專屬、槍種、走射能力）
-  if (!it || !D || D.squad || !D.weapon) return false;
+  if (!it || !D || D.squad || !D.weapon || D.proto || D.weapon.class === 'PROTO') return false;   // 重裝小隊、協議同歸不能穿裝備
   if (it.owner) return it.owner === D.id;
   const c = D.weapon.class;
   if (it.cls && !it.cls.includes(c)) return false;
@@ -10383,22 +10394,25 @@ function buildCodex(id) {
     }
     info.append(eh, list);
   }
-  { // 這名人形能用的通用裝備
-    const gen = D.codexCls ? [] : Object.keys(EQUIPMENT).filter((id) => !EQUIPMENT[id].owner && equipOk(D, EQUIPMENT[id])).sort((x, y) => EQUIP_SLOTS.indexOf(EQUIPMENT[x].slot) - EQUIP_SLOTS.indexOf(EQUIPMENT[y].slot));
-    if (gen.length) {
-      const eh = document.createElement('p'); eh.className = 'codex-h'; eh.textContent = '可用的通用裝備';
-      const list = document.createElement('div'); list.className = 'equip-list';
-      for (const id of gen) {
-        const it = EQUIPMENT[id], c = document.createElement('div'); c.className = 'equip-card gen';
-        const ic = new Image(); ic.src = ASSETS.ui[it.icon]; ic.alt = '';
-        const tx = document.createElement('div'); const nm = document.createElement('b'); nm.textContent = it.name; const tg = document.createElement('span'); tg.className = 'cd'; tg.textContent = EQUIP_SLOT_NAME[it.slot] + '欄｜' + it.cat + '｜' + equipLimit(it); nm.append(' ', tg); const ds = document.createElement('p'); ds.textContent = it.desc;
-        tx.append(nm, ds); c.append(ic, tx); list.appendChild(c);
-      }
-      info.append(eh, list);
-    }
-  }
   body.append(pt, info); box.appendChild(body);
 }
+/* ───────── 裝備圖鑑：依欄位（配件／彈匣／人形）、通用／專屬分頁 ───────── */
+let eqTab = 'all', eqKind = 'gen';
+function buildEqCodex() {
+  const tabs = $('eqTabs'), kinds = $('eqKind'), list = $('eqList'); tabs.textContent = kinds.textContent = list.textContent = '';
+  const ids = Object.keys(EQUIPMENT), match = (id, t, k) => (t === 'all' || EQUIPMENT[id].slot === t) && (k === 'gen' ? !EQUIPMENT[id].owner : !!EQUIPMENT[id].owner);
+  for (const [k, nm] of [['gen', '通用裝備'], ['own', '專屬裝備']]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'class-tab' + (k === eqKind ? ' is-on' : ''); b.textContent = nm; const c = document.createElement('small'); c.textContent = ids.filter((id) => match(id, 'all', k)).length; b.appendChild(c); b.addEventListener('click', () => { eqKind = k; buildEqCodex(); }); kinds.appendChild(b); }
+  for (const [t, nm] of [['all', '全部'], ...EQUIP_SLOTS.map((x) => [x, EQUIP_SLOT_NAME[x]])]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'class-tab' + (t === eqTab ? ' is-on' : ''); b.textContent = nm; const c = document.createElement('small'); c.textContent = ids.filter((id) => match(id, t, eqKind)).length; b.appendChild(c); b.addEventListener('click', () => { eqTab = t; buildEqCodex(); }); tabs.appendChild(b); }
+  for (const id of ids.filter((id) => match(id, eqTab, eqKind)).sort((x, y) => EQUIP_SLOTS.indexOf(EQUIPMENT[x].slot) - EQUIP_SLOTS.indexOf(EQUIPMENT[y].slot))) {
+    const it = EQUIPMENT[id], c = document.createElement('div'); c.className = 'equip-card' + (it.owner ? '' : ' gen');
+    const ic = new Image(); ic.src = ASSETS.ui[it.icon]; ic.alt = '';
+    const own = it.owner && (CHARACTERS[it.owner] || {}).name;
+    const tx = document.createElement('div'); const nm = document.createElement('b'); nm.textContent = it.name; const tg = document.createElement('span'); tg.className = 'cd'; tg.textContent = EQUIP_SLOT_NAME[it.slot] + '欄｜' + it.cat + '｜' + (it.owner ? own + ' 專屬' : equipLimit(it)); nm.append(' ', tg); const ds = document.createElement('p'); ds.textContent = it.desc;
+    tx.append(nm, ds); c.append(ic, tx); list.appendChild(c);
+  }
+}
+$('eqcodexBtn').addEventListener('click', () => { $('eqcodex').hidden = false; buildEqCodex(); });
+$('eqcodexClose').addEventListener('click', () => { $('eqcodex').hidden = true; $('eqList').textContent = ''; });
 $('codexBtn').addEventListener('click', () => { $('codex').hidden = false; openCodexClass(CHARACTERS[selectedId].weapon.class); });
 $('codexClose').addEventListener('click', () => { $('codex').hidden = true; $('codexTabs').textContent = ''; $('codexDetail').textContent = ''; releaseMenuCache(); });
 
