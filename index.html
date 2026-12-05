@@ -4162,7 +4162,7 @@ function mapSolidAt(x, y, r, bullet) {
     if (o.noHit) continue;
     if (o.kind === 'npc' && bullet) continue;   // 倖存人形：擋人不擋子彈
     if (o.kind === 'log') { if (bullet) continue; const ux = Math.cos(o.ang), uy = Math.sin(o.ang), t = clamp((x - o.x) * ux + (y - o.y) * uy, -o.len / 2, o.len / 2); if (Math.hypot(x - o.x - ux * t, y - o.y - uy * t) < o.th + r) return o; continue; }   // 倒下的樹：擋人，子彈從上面飛過
-    if (o.kind === 'forest' || (bullet && (o.kind === 'lake' || o.kind === 'river' || o.kind === 'lowrock' || o.kind === 'lowwall' || o.kind === 'rubble' || o.kind === 'bush'))) continue;   // 子彈可以飛過湖、河、半磚掩體   // 子彈可以飛過湖和河
+    if (o.kind === 'forest' || (bullet && (o.kind === 'lake' || o.kind === 'river' || o.kind === 'lowrock' || o.kind === 'lowwall' || o.kind === 'rubble' || o.kind === 'bush' || o.kind === 'cliff'))) continue;   // 子彈可以飛過湖、河、半磚掩體   // 子彈可以飛過湖和河
     if (bullet && (o.kind === 'tent' || o.kind === 'pit' || o.kind === 'ironfence')) continue;   // 帳篷、砲擊線的深坑：擋人不擋子彈
     if (o.kind === 'tent') { const dx = (x - o.x) / (o.w / 2 + r), dy = (y - (o.y + o.h / 2 - 28)) / (34 + r); if (dx * dx + dy * dy < 1) return o; continue; }   // 帳篷：碰撞是貼著畫面上帳篷底部的橢圓（不是整個方框）
     if (o.w) { if (Math.abs(x - o.x) < o.w / 2 + r && Math.abs(y - o.y) < o.h / 2 + r) return o; }
@@ -5099,7 +5099,7 @@ function miniBase(size) {
   g.fillStyle = '#285c3c'; for (const f of MAPGEN.forests) { g.beginPath(); g.arc(X(f.x), Y(f.y), f.r * k, 0, Math.PI * 2); g.fill(); }
   { const ts = MAPGEN.theme === 'snow' || MAPGEN.theme === 'woods' ? 2 : 1; g.fillStyle = MAPGEN.theme === 'snow' ? '#2c5a46' : MAPGEN.theme === 'woods' ? '#3d9160' : '#2f7a4c'; for (const t of MAPGEN.trees) g.fillRect(X(t.x) - 1, Y(t.y) - 1, ts, ts); }
   for (const o of MAPGEN.solids) {
-    if (o.kind === 'crate' || o.kind === 'drum' || o.kind === 'forest' || o.kind === 'bush' || o.kind === 'rubble') continue;   // 密林範圍已經畫成綠色圈
+    if (o.kind === 'crate' || o.kind === 'drum' || o.kind === 'forest' || o.kind === 'bush' || o.kind === 'rubble' || o.kind === 'cliff') continue;   // 密林範圍已經畫成綠色圈
     if (o.w) { g.fillStyle = o.kind === 'fortress' ? (o.team === 'red' ? '#ffb0a8' : '#b8dcff') : o.kind === 'tent' ? '#7d8a5a' : o.kind === 'tower' ? '#8d9194' : '#c9c2b0'; g.fillRect(X(o.x - o.w / 2), Y(o.y - o.h / 2), Math.max(1.5, o.w * k), Math.max(1.5, o.h * k)); continue; }
     g.fillStyle = o.kind === 'igloo' ? '#eef4f8' : o.kind === 'lake' || o.kind === 'river' ? '#3a86c4' : o.kind === 'rock' || o.kind === 'lowrock' ? '#9a948a' : '#6e6253'; g.beginPath(); g.arc(X(o.x), Y(o.y), Math.max(0.8, o.r * k), 0, Math.PI * 2); g.fill();
   }
@@ -5533,14 +5533,24 @@ function genDrillMap() {
     n++;
   }
   // ── 上路中段北側：礦石採集區（岩石地＋礦石山 ore0～ore2，work/ore/ore.py）；之後採集資源用
+  const QRAMP = [-990, 0, 990], nearRamp = (x, y, m = 0) => QRAMP.some((r) => Math.abs(x - r) < 150 + m) && Math.abs(y + drillLaneY(x, HW) + D.laneHalf) < 260 + m;   // 坡道上下不放樹、石頭
   const inQ = (x, y, m = 0) => Math.abs(x) < 1650 + m && y < -(drillLaneY(x, HW) + D.laneHalf + 30) + m;
   {   // 抬升的岩石台地：一條一條切開畫（每條自己的地面投影），南緣是一道岩壁
     const QX = 1650, step = 110, edge = (x) => -(drillLaneY(x, HW) + D.laneHalf + 30);
-    for (let x = -QX; x < QX; x += step) ground.push({ kind: 'plateau', xa: x, xb: Math.min(QX, x + step), ya: edge(x), yb: edge(Math.min(QX, x + step)), top: -HH - 40, first: x === -QX, last: x + step >= QX, x0: x, x1: x + step, y0: -HH - 40, y1: edge(x) + 90 });
+    // 坡道：三條（中間一條、左右各一條），每條佔兩個切片（220 寬）；其他地方的岩壁擋人（不擋子彈，kind 'cliff' 看不見）
+    const RAMP = QRAMP, rampOf = (x) => RAMP.find((r) => x >= r - 110 && x < r + 110);
+    for (let x = -QX; x < QX; x += step) {
+      const xb = Math.min(QX, x + step), ya = edge(x), yb = edge(xb), rc = rampOf(x);
+      ground.push({ kind: 'plateau', xa: x, xb, ya, yb, top: -HH - 40, first: x === -QX, last: x + step >= QX, ramp: rc != null ? (x < rc ? 'L' : 'R') : null, x0: x, x1: x + step, y0: -HH - 40, y1: Math.max(ya, yb) + 140 });
+      if (rc == null) solids.push({ kind: 'cliff', x: (x + xb) / 2, y: (ya + yb) / 2 + 20, w: xb - x + 2, h: Math.abs(yb - ya) + 64 });
+    }
+    for (const sx of [-QX, QX]) { const ey = edge(sx); solids.push({ kind: 'cliff', x: sx, y: (-HH + ey) / 2 + 26, w: 34, h: ey + HH + 52 }); }   // 左右兩端的岩壁
+  }
+  {
   }
   for (const [key, x, y, dw] of [['ore0', -1350, -2420, 280], ['ore1', -920, -2460, 310], ['ore2', -520, -2400, 280], ['ore1', -1180, -2250, 220], ['ore0', -230, -2470, 250], ['ore2', -720, -2240, 200]])
     both({ kind: 'dprop', ore: true, key, x, y: y - 30, dw, w: dw * 0.85, h: 60 });
-  for (let i = 0, t = 0; i < 26 && t < 600; t++) { const x = rr(-1600, -120), y = rr(-HH + 120, -2150); if (!inQ(x, y) || hitS(x, y, 50)) continue; both({ kind: 'rubble', sk: 'srock' + Math.floor(rnd() * 4), x, y, r: rr(14, 26), s: rnd() }); i++; }   // 岩塊
+  for (let i = 0, t = 0; i < 26 && t < 600; t++) { const x = rr(-1600, -120), y = rr(-HH + 120, -2150); if (!inQ(x, y) || nearRamp(x, y, 30) || hitS(x, y, 50)) continue; both({ kind: 'rubble', sk: 'srock' + Math.floor(rnd() * 4), x, y, r: rr(14, 26), s: rnd() }); i++; }   // 岩塊
   // ── 雙方基地（先做藍方，再鏡像）
   const bx0 = -HW, bx1 = -HW + BW, fx = -HW + 450;
   for (let x = bx0 + 120; x <= bx1 - 60; x += 180) for (let y = -1260; y <= 1260; y += 160) {   // 夯實的泥土地：一團一團疊起來，邊緣不規則
@@ -5609,7 +5619,7 @@ function genDrillMap() {
   for (const sg of [-1, 1]) both({ kind: 'rwall', x: wx, y: sg * (D.gateY - 340), w: 40, h: 60, hgt: 60 }), both({ kind: 'rwall', x: wx, y: sg * (D.gateY + 340), w: 40, h: 60, hgt: 60 });   // 出口兩側的水泥墩
   const bases = [{ team: 'blue', x: camp.x, y: camp.y + 110, x0: bx0, x1: bx1, y0: -1350, y1: 1350 }, { team: 'red', x: -camp.x, y: camp.y + 110, x0: -bx1, x1: -bx0, y0: -1350, y1: 1350 }];
   // ── 岩石（只在左半邊產生，右半邊鏡像）
-  const okR = (x, y, r) => !inBase(x, y, 250 + r) && Math.abs(y) < HH - 200 - r && !hitS(x, y, r + 60) && !onTrail(x, y, r + 40) && x < -r - 60;
+  const okR = (x, y, r) => !inBase(x, y, 250 + r) && !nearRamp(x, y, r) && Math.abs(y) < HH - 200 - r && !hitS(x, y, r + 60) && !onTrail(x, y, r + 40) && x < -r - 60;
   for (let n = 0, t = 0; n < 16 && t < 1500; t++) {   // 中間密林裡的岩石帶
     const x = rr(-HW + BW + 400, -300), y = rr(-1100, 1100), W = rr(230, 330); if (laneD(x, y) < D.laneHalf + 150 + W * 0.6 || laneD(x, y - W * 0.25) < D.laneHalf + 150 + W * 0.6 || !okR(x, y, W * 0.6)) continue;
     const sd = rnd(), side = rnd() < 0.5 ? 1 : -1; makeRock(solids, x, y, W, side, sd); makeRock(solids, -x, y, W, -side, sd); n++;
@@ -5620,7 +5630,7 @@ function genDrillMap() {
     const sd = rnd(), side = rnd() < 0.5 ? 1 : -1; makeRock(solids, x, y, W, side, sd); makeRock(solids, -x, y, W, -side, sd); n++;
   }
   // ── 森林：兩路中間密林、上下緣森林；路上只有零星的樹
-  const treeOk = (x, y, gap) => x < -30 && !inQ(x, y, 60) && !inBase(x, y, 120) && Math.abs(y) < HH - 60 && !hitS(x, y, 50) && !onTrail(x, y, 30) && !trees.some((t) => Math.abs(t.x - x) < gap && Math.hypot(t.x - x, t.y - y) < gap);
+  const treeOk = (x, y, gap) => x < -30 && !inQ(x, y, 60) && !nearRamp(x, y, 40) && !inBase(x, y, 120) && Math.abs(y) < HH - 60 && !hitS(x, y, 50) && !onTrail(x, y, 30) && !trees.some((t) => Math.abs(t.x - x) < gap && Math.hypot(t.x - x, t.y - y) < gap);
   for (let i = 0, t = 0; i < 1500 && t < 26000; t++) {
     const x = rr(-HW + BW - 100, -40), y = rr(-HH + 80, HH - 80), ld = laneD(x, y);
     if (ld < D.laneHalf + 40) continue;   // 路上先不放
@@ -12021,7 +12031,7 @@ function drawGroundItems(list, x0, x1, y0, y1) {
     if (g.kind === 'plateau') {   // 抬升的岩石台地（一條）：台面、裂紋、礦砂亮點，南緣岩壁＋地上的陰影
       if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; const cx = (g.xa + g.xb) / 2, CH = 52; ground(proj(cx, g.ya), cx, g.ya);
       const e = 3, k = (g.yb - g.ya) / (g.xb - g.xa), xa = g.xa - e, xb = g.xb + e, ya = g.ya - k * e, yb = g.yb + k * e, top = g.top, sd = Math.round(g.xa);   // 左右各多畫 3，接縫才不會露出一條線
-      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.moveTo(g.xa, g.ya + CH); ctx.lineTo(g.xb, g.yb + CH); ctx.lineTo(g.xb, g.yb + CH + 34); ctx.lineTo(g.xa, g.ya + CH + 34); ctx.closePath(); ctx.fill();   // 岩壁腳下的陰影
+      if (!g.ramp) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.moveTo(g.xa, g.ya + CH); ctx.lineTo(g.xb, g.yb + CH); ctx.lineTo(g.xb, g.yb + CH + 34); ctx.lineTo(g.xa, g.ya + CH + 34); ctx.closePath(); ctx.fill(); }   // 岩壁腳下的陰影
       ctx.fillStyle = '#77736c'; ctx.beginPath(); ctx.moveTo(xa, top); ctx.lineTo(xb, top); ctx.lineTo(xb, yb); ctx.lineTo(xa, ya); ctx.closePath(); ctx.fill();   // 台面
       ctx.save(); ctx.clip();
       for (let i = 0; i < 10; i++) { const px = g.xa + 28 + hash(i, 1, sd) * (g.xb - g.xa - 56), py = top + 40 + hash(i, 2, sd) * (ya - top - 70); ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)'; ctx.beginPath(); ctx.ellipse(px, py, 16 + hash(i, 3, sd) * 10, 8 + hash(i, 4, sd) * 8, 0, 0, Math.PI * 2); ctx.fill(); }   // 深淺斑塊
@@ -12030,6 +12040,16 @@ function drawGroundItems(list, x0, x1, y0, y1) {
       ctx.stroke();
       for (let i = 0; i < 6; i++) { const px = xa + hash(i, 13, sd) * (xb - xa), py = top + hash(i, 14, sd) * (ya - top); ctx.fillStyle = ['#7fd8ec', '#f1c45a', '#c39af5'][i % 3]; ctx.fillRect(px, py, 2.5, 2.5); }   // 礦砂亮點
       ctx.restore();
+      if (g.ramp) {   // 坡道：從台地邊緣斜斜往下，外側收窄；橫紋＝階梯感，外側一道矮邊
+        const L = g.ramp === 'L', out = L ? g.xa : g.xb, oy = L ? g.ya : g.yb, RL = 70;
+        ctx.fillStyle = '#6e6a63'; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xb + (L ? 0 : -18), yb + CH + RL); ctx.lineTo(xa + (L ? 18 : 0), ya + CH + RL); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(40,36,34,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 1; i < 6; i++) { const t = i / 6; ctx.moveTo(xa + (L ? 18 * t : 0), ya + (CH + RL) * t); ctx.lineTo(xb + (L ? 0 : -18 * t), yb + (CH + RL) * t); } ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xa, ya + 1); ctx.lineTo(xb, yb + 1); ctx.stroke();
+        ctx.fillStyle = '#4e4a45'; ctx.beginPath(); ctx.moveTo(out, oy); ctx.lineTo(out + (L ? -14 : 14), oy + CH); ctx.lineTo(out + (L ? 18 : -18) + (L ? -4 : 4), oy + CH + RL); ctx.lineTo(out + (L ? 18 : -18), oy + CH + RL); ctx.closePath(); ctx.fill();   // 坡道外側的岩壁斷面
+        ctx.strokeStyle = '#1f1d1d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(out, oy); ctx.lineTo(out + (L ? 18 : -18), oy + CH + RL); ctx.stroke();
+        if (g.first || g.last) { ctx.beginPath(); ctx.moveTo(out, top); ctx.lineTo(out, oy); ctx.stroke(); }
+        continue;
+      }
       ctx.fillStyle = '#5a5650'; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xb, yb + CH); ctx.lineTo(xa, ya + CH); ctx.closePath(); ctx.fill();   // 岩壁
       ctx.fillStyle = '#4a4742'; for (let i = 0; i < 3; i++) { const f = hash(i, 15, sd), px = xa + f * (xb - xa), py = ya + (yb - ya) * f; ctx.beginPath(); ctx.moveTo(px - 10, py + 4); ctx.lineTo(px + 8, py + 6); ctx.lineTo(px + 2, py + CH); ctx.lineTo(px - 14, py + CH); ctx.closePath(); ctx.fill(); }   // 岩壁上的暗面
       ctx.strokeStyle = 'rgba(30,28,28,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xa, ya + CH * 0.45); ctx.lineTo(xb, yb + CH * 0.45); ctx.stroke();   // 岩層
