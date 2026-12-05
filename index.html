@@ -5653,8 +5653,8 @@ function genDrillMap() {
   // 網路控制區（營地上方）：櫃臺（小將沒事在櫃臺後面走來走去）＋櫃臺外左側的椅子、前面的桌子（筆電攝影機、雷達）；開始網路控制時小將走到椅子坐下
   const nc = { x: camp.x, gy: -420 };
   ground.push({ kind: 'rect', x0: nc.x - 330, y0: nc.gy - 120, x1: nc.x + 170, y1: nc.gy + 110, fill: '#4f5a5c' }, { kind: 'rect', x0: -nc.x - 170, y0: nc.gy - 120, x1: -nc.x + 330, y1: nc.gy + 110, fill: '#4f5a5c' });
-  both({ kind: 'dprop', key: 'net_counter', x: nc.x + 40, y: nc.gy - 18, dw: 150, w: 142, h: 30 });
-  both({ kind: 'dprop', key: 'net_chair', x: nc.x - 200, y: nc.gy - 12, dw: 54, w: 40, h: 20 });
+  both({ kind: 'dprop', key: 'net_counter', x: nc.x + 40, y: nc.gy - 18, dw: 120, w: 112, h: 26 });
+  both({ kind: 'dprop', key: 'net_chair', x: nc.x - 235, y: nc.gy - 12, dw: 44, w: 34, h: 18 });
   both({ kind: 'netdesk', x: nc.x - 190, y: nc.gy + 48, w: 150, h: 30 });
   both({ kind: 'crate', x: camp.x - 250, y: camp.y + 120, r: 36, n: 2, s: 0.3 }); both({ kind: 'drum', x: camp.x + 260, y: camp.y + 110, r: 22, n: 1, col: 1, s: 0.5 });
   // 車庫（上方，靠上路出口）
@@ -9123,8 +9123,8 @@ const NET_KIDS = [RPK16KID, AK12KID];
 const NETCTL = { idle: [22, 30], work: [16, 22] };   // 示範循環：沒事在櫃臺後面走 22～30 秒 → 去椅子坐 16～22 秒（之後接上真正的網路控制）
 function netKidSpawn(sg) {   // sg＝-1 藍方、1 紅方（位置鏡像）
   const C = NET_KIDS[Math.floor(Math.random() * NET_KIDS.length)], cx = sg * (DRILL.cx * 55 - 1180), gy = -420;
-  const k = { kid: true, net: true, sg, C, name: C.name, faction: FACTION.NONE, x: cx + 40 * -sg, y: gy - 76, r: C.r, hp: C.hp, maxHp: C.hp, faceLeft: false, moving: false, sitting: false,
-    home: { x: cx - 40 * sg, y: gy - 76 }, chair: { x: cx + 200 * sg, y: gy - 8 }, path: null, st: 'idle', stT: rand(NETCTL.idle[0], NETCTL.idle[1]), waitT: rand(1, 3), phase: Math.random() };
+  const k = { kid: true, net: true, sg, C, name: C.name, faction: FACTION.NONE, x: cx + 40 * -sg, y: gy - 66, r: C.r, hp: C.hp, maxHp: C.hp, faceLeft: false, moving: false, sitting: false,
+    home: { x: cx - 40 * sg, y: gy - 66 }, chair: { x: cx + 235 * sg, y: gy - 8 }, path: null, st: 'idle', stT: rand(NETCTL.idle[0], NETCTL.idle[1]), waitT: rand(1, 3), phase: Math.random() };
   trainKids.push(k); return k;
 }
 function netCtlStart(k) { if (k.st !== 'idle') return; const c = k.chair, side = k.home.x - 120 * -k.sg; k.st = 'go'; k.path = [{ x: c.x + 60 * -k.sg, y: k.home.y }, { x: c.x, y: k.home.y }, { x: c.x, y: c.y }]; }   // 從櫃臺後面繞出來 → 椅子
@@ -9143,7 +9143,7 @@ function netKidStep(k, dt) {   // 直接移動（不跟櫃臺、椅子碰撞）
   }
   if (k.st !== 'idle') return;
   if (k.waitT > 0) { k.waitT -= dt; return; }
-  const tx = k.home.x + rand(-55, 55); k.path = [{ x: tx, y: k.home.y }]; k.waitT = rand(2.5, 6);   // 櫃臺後面左右走
+  const tx = k.home.x + rand(-40, 40); k.path = [{ x: tx, y: k.home.y }]; k.waitT = rand(2.5, 6);   // 櫃臺後面左右走
 }
 let drillMode = false;
 function drillKidsReset() {
@@ -9179,7 +9179,7 @@ function drawTrainKid(k) {
   const A = ASSETS[k.C.pack], m = A && A.meta, box = imgs[k.C.pack]; if (!m || !box) return;
   const q = proj(k.x, k.y), sc = m.scale * (k.net ? 1.08 : 1), b = m.box;   // 網路控制區小將放大 8%
   if (k.sitting && box.s01 && m.sit) {   // 坐在椅子上（坐姿圖 s01，底部對齊椅面）
-    upright(q, k.x, k.y); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.translate(k.x, k.y - 26); ctx.scale(-1, 1);   // 坐姿圖左右翻：面向桌子
+    upright(q, k.x, k.y); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.translate(k.x, k.y - 22); ctx.scale(-1, 1);   // 坐姿圖左右翻：面向桌子
     ctx.drawImage(box.s01, (b[0] - m.sit[0]) * sc, (b[1] - m.sit[1]) * sc, b[2] * sc, b[3] * sc); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); return;
   }
   const key = k.moving ? 'm' + String(Math.floor(((gameTime + k.phase) % m.moveDur) / m.moveDur * m.n.m) % m.n.m + 1).padStart(2, '0') : 'i01', im = box[key]; if (!im) return;
