@@ -5534,23 +5534,31 @@ function genDrillMap() {
   }
   // ── 上路中段北側：礦石採集區（岩石地＋礦石山 ore0～ore2，work/ore/ore.py）；之後採集資源用
   const QRAMP = [-990, 0, 990], nearRamp = (x, y, m = 0) => QRAMP.some((r) => Math.abs(x - r) < 150 + m) && Math.abs(y + drillLaneY(x, HW) + D.laneHalf) < 260 + m;   // 坡道上下不放樹、石頭
-  const inQ = (x, y, m = 0) => Math.abs(x) < 1650 + m && y < -(drillLaneY(x, HW) + D.laneHalf + 30) + m;
+  // 台地南緣：沿著上路北緣、加不規則的起伏；兩端（|x| 1300～2000）往北彎上去接到地圖上緣，不會方方正正
+  const QX = 2000, qEdge = (x) => {
+    const a = Math.abs(x), base = -(drillLaneY(x, HW) + D.laneHalf + 30), t = clamp((a - 1300) / (QX - 1300), 0, 1);
+    const noise = 24 * Math.sin(a / 170 + 1) + 13 * Math.sin(a / 61 + 2) + 8 * Math.sin(a / 29);
+    return base + noise * (1 - t) - Math.pow(t, 1.5) * (base + HH + 40);
+  };
+  const inQ = (x, y, m = 0) => Math.abs(x) < QX + m && y < qEdge(x) + m;
   {   // 抬升的岩石台地：一條一條切開畫（每條自己的地面投影），南緣是一道岩壁
-    const QX = 1650, step = 110, edge = (x) => -(drillLaneY(x, HW) + D.laneHalf + 30);
-    // 坡道：三條（中間一條、左右各一條），每條佔兩個切片（220 寬）；其他地方的岩壁擋人（不擋子彈，kind 'cliff' 看不見）
-    const RAMP = QRAMP, rampOf = (x) => RAMP.find((r) => x >= r - 110 && x < r + 110);
+    const step = 55;
+    // 坡道：三條（中間一條、左右各一條），每條 220 寬；其他地方的岩壁擋人（不擋子彈，kind 'cliff' 看不見）
+    const rampOf = (x) => QRAMP.find((r) => x >= r - 110 && x < r + 110);
     for (let x = -QX; x < QX; x += step) {
-      const xb = Math.min(QX, x + step), ya = edge(x), yb = edge(xb), rc = rampOf(x);
-      ground.push({ kind: 'plateau', xa: x, xb, ya, yb, top: -HH - 40, first: x === -QX, last: x + step >= QX, ramp: rc != null ? (x < rc ? 'L' : 'R') : null, x0: x, x1: x + step, y0: -HH - 40, y1: Math.max(ya, yb) + 140 });
+      const xb = Math.min(QX, x + step), ya = qEdge(x), yb = qEdge(xb), rc = rampOf(x);
+      ground.push({ kind: 'plateau', xa: x, xb, ya, yb, top: -HH - 40, ramp: rc != null ? (x + step / 2 < rc ? 'L' : 'R') : null, rampEdge: rc != null && (x === rc - 110 || xb === rc + 110), x0: x, x1: xb, y0: -HH - 40, y1: Math.max(ya, yb) + 140 });
       if (rc == null) solids.push({ kind: 'cliff', x: (x + xb) / 2, y: (ya + yb) / 2 + 20, w: xb - x + 2, h: Math.abs(yb - ya) + 64 });
     }
-    for (const sx of [-QX, QX]) { const ey = edge(sx); solids.push({ kind: 'cliff', x: sx, y: (-HH + ey) / 2 + 26, w: 34, h: ey + HH + 52 }); }   // 左右兩端的岩壁
+    for (let x = -QX + 150; x < QX - 150; x += 120) { if (rampOf(x) != null) continue; const y = qEdge(x) + 52 + rr(5, 45), r = rr(40, 80); blobs.push({ x: x + rr(-30, 30), y, r, kind: 'rockg' }); }   // 岩壁腳下的碎石地，跟草地自然銜接
   }
-  {
+  for (const [key, x0, y0, dw] of [['ore0', -1350, -2420, 280], ['ore1', -920, -2460, 310], ['ore2', -520, -2400, 280], ['ore1', -1180, -2250, 220], ['ore0', -230, -2470, 250], ['ore2', -720, -2240, 200]]) {
+    // 礦石山離台地邊緣至少 150（不放在岩壁邊上）；擠不下就不放
+    const lim = Math.min(qEdge(x0 - dw / 2), qEdge(x0), qEdge(x0 + dw / 2)) - 150, y = Math.min(y0, lim);
+    if (y < -HH + 200) continue;
+    both({ kind: 'dprop', ore: true, key, x: x0, y: y - 30, dw, w: dw * 0.85, h: 60 });
   }
-  for (const [key, x, y, dw] of [['ore0', -1350, -2420, 280], ['ore1', -920, -2460, 310], ['ore2', -520, -2400, 280], ['ore1', -1180, -2250, 220], ['ore0', -230, -2470, 250], ['ore2', -720, -2240, 200]])
-    both({ kind: 'dprop', ore: true, key, x, y: y - 30, dw, w: dw * 0.85, h: 60 });
-  for (let i = 0, t = 0; i < 26 && t < 600; t++) { const x = rr(-1600, -120), y = rr(-HH + 120, -2150); if (!inQ(x, y) || nearRamp(x, y, 30) || hitS(x, y, 50)) continue; both({ kind: 'rubble', sk: 'srock' + Math.floor(rnd() * 4), x, y, r: rr(14, 26), s: rnd() }); i++; }   // 岩塊
+  for (let i = 0, t = 0; i < 26 && t < 600; t++) { const x = rr(-1800, -120), y = rr(-HH + 120, -2150); if (!inQ(x, y, -60) || nearRamp(x, y, 30) || hitS(x, y, 50)) continue; both({ kind: 'rubble', sk: 'srock' + Math.floor(rnd() * 4), x, y, r: rr(14, 26), s: rnd() }); i++; }   // 岩塊（離邊緣 60 以上）
   // ── 雙方基地（先做藍方，再鏡像）
   const bx0 = -HW, bx1 = -HW + BW, fx = -HW + 450;
   for (let x = bx0 + 120; x <= bx1 - 60; x += 180) for (let y = -1260; y <= 1260; y += 160) {   // 夯實的泥土地：一團一團疊起來，邊緣不規則
@@ -8956,7 +8964,7 @@ function drawCastle(o) {
 const castleGate = () => ({ x: CASTLE.x, y: CASTLE.y - 6 });   // 城門口（招募的人形從這裡跑出來）
 /* 演習：軍火補給櫃臺（跟訓練場酒吧同一種做法）：牆（後）→ 櫃臺後面的小將 → 櫃臺＋檯面物品（前）
    圖 bank_back／bank_front：work/bank/pack.py（4c83 裁 22～230 列，第 205 列＝櫃臺底＝地面）；紅方那一座位置鏡像、圖不翻（字才不會反） */
-const BANK = { w: 210, kid: 'kalinakid', walk: 60, sc: 0.36 };   // 櫃臺後面：格琳娜小將
+const BANK = { w: 210, kid: 'kalinakid', walk: 60, sc: 0.26 };   // 櫃臺後面：格琳娜小將
 function bankKidTick(o) {
   const dt = Math.min(0.1, Math.max(0, gameTime - (o.kT ?? gameTime))); o.kT = gameTime;
   const k = o.kid || (o.kid = { lx: 0, tx: null, waitT: rand(1, 3), moving: false, faceLeft: false, phase: Math.random() });
@@ -8976,8 +8984,8 @@ function drawBank(o) {
   if (!packLoading[BANK.kid]) ensurePack(BANK.kid).catch(() => {});
   const A = ASSETS[BANK.kid], m = A && A.meta, box = imgs[BANK.kid];
   if (m && box) {   // 櫃臺後面的小將：腳在檯面（第 164 列）下 10
-    const k = bankKidTick(o), key = k.moving ? 'm' + String(Math.floor(((gameTime + k.phase) % m.moveDur) / m.moveDur * m.n.m) % m.n.m + 1).padStart(2, '0') : 'i01', im = box[key], sc = BANK.sc, b = m.box;
-    const fy = gy - (205 - 164) * s + 2;   // 格琳娜比較矮：腳抬高一點
+    const k = bankKidTick(o), key = k.moving ? 'm' + String(Math.floor(((gameTime + k.phase) % m.moveDur) / m.moveDur * m.n.m) % m.n.m + 1).padStart(2, '0') : 'i01', im = box[key], sc = BANK.sc * m.scale / 0.3, b = m.box;
+    const fy = gy - (205 - 164) * s - 7;   // 格琳娜比較矮：腳抬高一點
     if (im) { ctx.save(); ctx.translate(o.x + k.lx, fy); if (k.faceLeft) ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }
   }
   ctx.drawImage(bf, x0, y0, BANK.w, H);   // 櫃臺＋檯面物品（前）
@@ -8988,7 +8996,7 @@ function drawBank(o) {
 const SHOP_KIDS = ['at4kid', 'agskid', 'rpgkid', 'm2kid', 'hk416kid', 'kid2b14'];
 function drawShop(o) {
   const bb = vehImg('shop_back'), bf = vehImg('shop_front'); if (!bb || !bf) return;
-  const W = 300, s = W / 228, H = 182 * s, gy = o.gy, X0 = o.x - W / 2, Y0 = gy - H, q = proj(o.x, gy);
+  const W = 215, s = W / 228, H = 182 * s, gy = o.gy, X0 = o.x - W / 2, Y0 = gy - H, q = proj(o.x, gy);
   const px = (u) => X0 + (u - 15) * s, py = (v) => Y0 + (v - 55) * s;
   ground(q, o.x, gy); ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(o.x, gy - 6, W * 0.5, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   upright(q, o.x, gy); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -8996,7 +9004,7 @@ function drawShop(o) {
   if (!o.kidId) o.kidId = SHOP_KIDS[Math.floor(Math.random() * SHOP_KIDS.length)];
   if (!packLoading[o.kidId]) ensurePack(o.kidId).catch(() => {});
   const A = ASSETS[o.kidId], m = A && A.meta, box = imgs[o.kidId], im = box && box.i01;
-  if (m && im) { const sc = 0.36, b = m.box; ctx.save(); ctx.translate(px(192), py(189)); ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }   // 面向左邊（客人那一側）
+  if (m && im) { const sc = m.scale * 0.85, b = m.box; ctx.save(); ctx.translate(px(192), py(189)); ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }   // 面向左邊（客人那一側）
   ctx.drawImage(bf, X0, Y0, W, H);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
@@ -12032,22 +12040,29 @@ function drawGroundItems(list, x0, x1, y0, y1) {
       if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; const cx = (g.xa + g.xb) / 2, CH = 52; ground(proj(cx, g.ya), cx, g.ya);
       const e = 3, k = (g.yb - g.ya) / (g.xb - g.xa), xa = g.xa - e, xb = g.xb + e, ya = g.ya - k * e, yb = g.yb + k * e, top = g.top, sd = Math.round(g.xa);   // 左右各多畫 3，接縫才不會露出一條線
       if (!g.ramp) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.moveTo(g.xa, g.ya + CH); ctx.lineTo(g.xb, g.yb + CH); ctx.lineTo(g.xb, g.yb + CH + 34); ctx.lineTo(g.xa, g.ya + CH + 34); ctx.closePath(); ctx.fill(); }   // 岩壁腳下的陰影
-      ctx.fillStyle = '#77736c'; ctx.beginPath(); ctx.moveTo(xa, top); ctx.lineTo(xb, top); ctx.lineTo(xb, yb); ctx.lineTo(xa, ya); ctx.closePath(); ctx.fill();   // 台面
-      ctx.save(); ctx.clip();
+      ctx.fillStyle = '#77736c';   // 台面：切成一段一段（每段 200 高，各自投影），遠的地方才不會歪掉露出縫
+      const ymn = Math.min(ya, yb);
+      for (let yy = top; ; yy += 200) {
+        const last = yy + 200 >= ymn, ym = last ? (yy + ymn) / 2 : yy + 100; ground(proj(cx, ym), cx, ym); ctx.beginPath();
+        if (last) { ctx.moveTo(xa, yy - 3); ctx.lineTo(xb, yy - 3); ctx.lineTo(xb, yb); ctx.lineTo(xa, ya); } else { ctx.moveTo(xa, yy - 3); ctx.lineTo(xb, yy - 3); ctx.lineTo(xb, yy + 203); ctx.lineTo(xa, yy + 203); }
+        ctx.closePath(); ctx.fill(); if (last) break;
+      }
+      ctx.save(); ctx.beginPath(); ctx.moveTo(xa, top); ctx.lineTo(xb, top); ctx.lineTo(xb, yb); ctx.lineTo(xa, ya); ctx.closePath(); ctx.clip();
       for (let i = 0; i < 10; i++) { const px = g.xa + 28 + hash(i, 1, sd) * (g.xb - g.xa - 56), py = top + 40 + hash(i, 2, sd) * (ya - top - 70); ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)'; ctx.beginPath(); ctx.ellipse(px, py, 16 + hash(i, 3, sd) * 10, 8 + hash(i, 4, sd) * 8, 0, 0, Math.PI * 2); ctx.fill(); }   // 深淺斑塊
       ctx.strokeStyle = 'rgba(40,36,36,0.45)'; ctx.lineWidth = 2; ctx.beginPath();
       for (let i = 0; i < 4; i++) { let px = g.xa + 30 + hash(i, 5, sd) * (g.xb - g.xa - 60), py = top + 60 + hash(i, 6, sd) * (ya - top - 80); ctx.moveTo(px, py); for (let k = 0; k < 3; k++) { px += (hash(i, 7 + k, sd) - 0.5) * 24; py += 10 + hash(i, 10 + k, sd) * 18; ctx.lineTo(px, py); } }   // 裂紋
       ctx.stroke();
       for (let i = 0; i < 6; i++) { const px = xa + hash(i, 13, sd) * (xb - xa), py = top + hash(i, 14, sd) * (ya - top); ctx.fillStyle = ['#7fd8ec', '#f1c45a', '#c39af5'][i % 3]; ctx.fillRect(px, py, 2.5, 2.5); }   // 礦砂亮點
-      ctx.restore();
+      ctx.restore(); ground(proj(cx, g.ya), cx, g.ya);
       if (g.ramp) {   // 坡道：從台地邊緣斜斜往下，外側收窄；橫紋＝階梯感，外側一道矮邊
-        const L = g.ramp === 'L', out = L ? g.xa : g.xb, oy = L ? g.ya : g.yb, RL = 70;
-        ctx.fillStyle = '#6e6a63'; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xb + (L ? 0 : -18), yb + CH + RL); ctx.lineTo(xa + (L ? 18 : 0), ya + CH + RL); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(40,36,34,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 1; i < 6; i++) { const t = i / 6; ctx.moveTo(xa + (L ? 18 * t : 0), ya + (CH + RL) * t); ctx.lineTo(xb + (L ? 0 : -18 * t), yb + (CH + RL) * t); } ctx.stroke();
+        const L = g.ramp === 'L', out = L ? g.xa : g.xb, oy = L ? g.ya : g.yb, RL = 70, nw = g.rampEdge ? 18 : 0;
+        ctx.fillStyle = '#6e6a63'; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xb + (L ? 0 : -nw), yb + CH + RL); ctx.lineTo(xa + (L ? nw : 0), ya + CH + RL); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(40,36,34,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 1; i < 6; i++) { const t = i / 6; ctx.moveTo(xa + (L ? nw * t : 0), ya + (CH + RL) * t); ctx.lineTo(xb + (L ? 0 : -nw * t), yb + (CH + RL) * t); } ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xa, ya + 1); ctx.lineTo(xb, yb + 1); ctx.stroke();
+        if (g.rampEdge) {
         ctx.fillStyle = '#4e4a45'; ctx.beginPath(); ctx.moveTo(out, oy); ctx.lineTo(out + (L ? -14 : 14), oy + CH); ctx.lineTo(out + (L ? 18 : -18) + (L ? -4 : 4), oy + CH + RL); ctx.lineTo(out + (L ? 18 : -18), oy + CH + RL); ctx.closePath(); ctx.fill();   // 坡道外側的岩壁斷面
         ctx.strokeStyle = '#1f1d1d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(out, oy); ctx.lineTo(out + (L ? 18 : -18), oy + CH + RL); ctx.stroke();
-        if (g.first || g.last) { ctx.beginPath(); ctx.moveTo(out, top); ctx.lineTo(out, oy); ctx.stroke(); }
+        }
         continue;
       }
       ctx.fillStyle = '#5a5650'; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xb, yb + CH); ctx.lineTo(xa, ya + CH); ctx.closePath(); ctx.fill();   // 岩壁
@@ -12055,7 +12070,6 @@ function drawGroundItems(list, x0, x1, y0, y1) {
       ctx.strokeStyle = 'rgba(30,28,28,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xa, ya + CH * 0.45); ctx.lineTo(xb, yb + CH * 0.45); ctx.stroke();   // 岩層
       ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xa, ya + 1); ctx.lineTo(xb, yb + 1); ctx.stroke();   // 台地邊緣受光
       ctx.strokeStyle = '#1f1d1d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.moveTo(xa, ya + CH); ctx.lineTo(xb, yb + CH); ctx.stroke();
-      if (g.first || g.last) { const ex = g.first ? g.xa : g.xb, ey = g.first ? g.ya : g.yb; ctx.beginPath(); ctx.moveTo(ex, top); ctx.lineTo(ex, ey + CH); ctx.stroke(); }
       continue;
     }
     if (g.kind === 'rect') { if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; const cx = (g.x0 + g.x1) / 2, cy = (g.y0 + g.y1) / 2; ground(proj(cx, cy), cx, cy); ctx.fillStyle = g.fill; ctx.fillRect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0); continue; }
