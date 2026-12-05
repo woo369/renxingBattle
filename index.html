@@ -8954,7 +8954,7 @@ function drawBank(o) {
   ground(q, o.x, gy); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(o.x, gy, BANK.w * 0.55, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   upright(q, o.x, gy); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bb, x0, y0, BANK.w, H);   // 牆（後）
-  if (!imgs[BANK.kid] && !o.kidLoad) { o.kidLoad = 1; ensurePack(BANK.kid).catch(() => {}); }
+  if (!packLoading[BANK.kid]) ensurePack(BANK.kid).catch(() => {});
   const A = ASSETS[BANK.kid], m = A && A.meta, box = imgs[BANK.kid];
   if (m && box) {   // 櫃臺後面的小將：腳在檯面（第 164 列）下 10
     const k = bankKidTick(o), key = k.moving ? 'm' + String(Math.floor(((gameTime + k.phase) % m.moveDur) / m.moveDur * m.n.m) % m.n.m + 1).padStart(2, '0') : 'i01', im = box[key], sc = BANK.sc, b = m.box;
@@ -8975,7 +8975,7 @@ function drawShop(o) {
   upright(q, o.x, gy); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bb, X0, Y0, W, H);
   if (!o.kidId) o.kidId = SHOP_KIDS[Math.floor(Math.random() * SHOP_KIDS.length)];
-  if (!imgs[o.kidId] && !o.kidLoad) { o.kidLoad = 1; ensurePack(o.kidId).catch(() => {}); }
+  if (!packLoading[o.kidId]) ensurePack(o.kidId).catch(() => {});
   const A = ASSETS[o.kidId], m = A && A.meta, box = imgs[o.kidId], im = box && box.i01;
   if (m && im) { const sc = 0.36, b = m.box; ctx.save(); ctx.translate(px(192), py(189)); ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }   // 面向左邊（客人那一側）
   ctx.drawImage(bf, X0, Y0, W, H);
@@ -9006,7 +9006,16 @@ const AGSKID = { name: 'AGS-30小將', pack: 'agskid', hp: 100, speed: 100, home
 const RPGKID = { name: 'RPG-29小將', pack: 'rpgkid', hp: 100, speed: 100, home: { x: 1310, y: -700 }, roam: 110, r: 16 };   // RPG-29 小將：城堡城門前閒晃
 const M2KID = { name: 'M2小將', pack: 'm2kid', hp: 100, speed: 100, home: { x: 600, y: -800 }, roam: 90, r: 16 };   // M2 小將：酒吧裡閒晃（吧檯前面）
 const HK416KID = { name: 'HK-416小將', pack: 'hk416kid', hp: 100, speed: 100, home: { x: -1235, y: -470 }, roam: 110, r: 16 };   // HK-416 小將：重裝小隊營地前面閒晃
-let trainKid = null, trainKids = [];   // trainKid＝AT4 小將（舊名稱保留）；trainKids＝所有閒晃的小將
+let trainKid = null, trainKids = [];
+// 演習：車庫旁邊閒晃的小將（每場隨機一個）；櫃臺小將的載入狀態每場重設（素材在結算時可能被釋放）
+const DRILL_KIDS = [AT4KID, AGSKID, RPGKID, M2KID, HK416KID];
+let drillMode = false;
+function drillKidsReset() {
+  drillMode = true; trainKids = []; trainKid = null;
+  for (const o of MAPGEN.solids) if (o.kind === 'bank' || o.kind === 'shop') { delete o.kidLoad; delete o.kidId; }
+  const C0 = DRILL_KIDS[Math.floor(Math.random() * DRILL_KIDS.length)], C = { ...C0, home: { x: -DRILL.cx * 55 + 1500, y: -900 }, roam: 130 };
+  ensurePack(C.pack).then(() => { if (drillMode && !trainKids.length) trainKidSpawn(C); }).catch(() => {});
+}   // trainKid＝AT4 小將（舊名稱保留）；trainKids＝所有閒晃的小將
 function trainKidSpawn(C = AT4KID) {
   const H = C.home, p = nightSpot(H.x, H.y, C.r);
   const k = { kid: true, C, name: C.name, faction: FACTION.NONE, x: p.x, y: p.y, r: C.r, hp: C.hp, maxHp: C.hp, faceLeft: Math.random() < 0.5, moving: false, wp: null, waitT: rand(1, 3), phase: Math.random() };
@@ -12331,8 +12340,10 @@ function beginGame() {
   // 依關卡決定敵人數值
   phase = levelPhases() ? levelPhases()[0] : null; phaseIdx = 0; phaseStart = 0; spawnIdx = 0;
   $('phaseBlock').hidden = !phase || !!phase.bigmap;   // 戰局：時間照算但不顯示
+  drillMode = false;
   MAPGEN = phase && phase.collapse ? genCollapseMap1() /* 每場重新產生：深坑、彈坑會動態加進地圖 */ : phase && phase.drill ? (DRILL_MAP || (DRILL_MAP = genDrillMap())) : phase && phase.versus ? (VS_MAPS[vsMapId()] || (VS_MAPS[vsMapId()] = genVersusMap(vsMapId()))) : phase && phase.train ? TRAIN_MAP : phase && phase.night ? NIGHT_MAP : BATTLE_MAP; miniCanvas = null;
   if (phase && phase.night) capPoints = [];
+  if (phase && phase.drill) drillKidsReset();   // 演習地圖會重複使用：小將每場重新載入、重新抽
   nightReset();   // 依模式換地圖
   vs = null; aiAllies = []; vsNades = []; vsShells = [];
   const testing = !!(phase && phase.test && !phase.train);   // 訓練場借用測試模式的精英處理，但不顯示測試面板
@@ -20918,7 +20929,7 @@ function update(dt) {
       } else if (d > 1600 && !m.base) medkits.splice(i, 1);
     }
   }
-  updateClones(dt); if (isNight()) { nightTick(dt); nightLegionTick(dt); } if (isTrain()) { trainTick(dt); crewTick(dt); trainFriendsTick(dt); trainKidTick(dt); barKidTick(dt); }   // 訓練場：操作台生成敵人
+  updateClones(dt); if (isNight()) { nightTick(dt); nightLegionTick(dt); } if (isTrain()) { trainTick(dt); crewTick(dt); trainFriendsTick(dt); trainKidTick(dt); barKidTick(dt); } else if (drillMode) trainKidTick(dt);   // 訓練場：操作台生成敵人
   protoWorld(dt);
   kccoShelterTick(dt);   // 正規軍敵人躲到正規軍護盾後方／裡面
   updateMissiles(dt); updateHomers(dt); updateShockWaves(dt); updateSlashWaves(dt); updateMagicOrbs(dt); updateSmokes(dt);
@@ -21271,7 +21282,7 @@ function draw(t) {
   for (const m of medkits) drawMedkit(m);
   for (const e of enemies) if (e.boss && !e.B.ai) drawBossTargets(e);
   drawNpcCorpses();   // 倒下的敵對 NPC（訓練場）：畫在地上，其他角色會蓋過去
-  const actors = [...mapActors(), ...(isTrain() ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(player && state !== 'menu' ? [...(!vsDead() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
+  const actors = [...mapActors(), ...(isTrain() ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() || drillMode ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(player && state !== 'menu' ? [...(!vsDead() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
   drawLater = []; drawMiniBossLater = [];
   const occP = occPlayerRect();
   for (const { it, k } of actors) {
