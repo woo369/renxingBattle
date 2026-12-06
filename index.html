@@ -13173,7 +13173,7 @@ function nightAfterEnemies(dt) {
     if (e.ckT >= 1.5) {
       const moved = Math.hypot(e.x - (e.ckX ?? e.x), e.y - (e.ckY ?? e.y)); e.ckT = 0; e.ckX = e.x; e.ckY = e.y;
       const tg = e.ntg || player, dT = Math.hypot(tg.x - e.x, tg.y - e.y), want = e.boss ? (e.B.lockRange || 200) : (e.T.lockRange || 200);
-      if (moved < 10 && dT > want * 1.15 && !(e.boss && (e.mode === 'dash' || e.mode === 'aim' || e.dashing))) {   // 該往前走卻一直沒動：往側邊挪一段（Boss 衝刺／瞄準時除外）
+      if (moved < 10 && dT > want * 1.15 && !isConfused(e) && !(e.boss && (e.mode === 'dash' || e.mode === 'aim' || e.dashing))) {   // 混亂中（方向被竄改）不算卡住，不要瞬移脫困   // 該往前走卻一直沒動：往側邊挪一段（Boss 衝刺／瞄準時除外）
         const a = Math.atan2(tg.y - e.y, tg.x - e.x) + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2;
         for (const step of [70, 110, 160]) { const nx = e.x + Math.cos(a) * step, ny = e.y + Math.sin(a) * step; if (!mapSolidAt(nx, ny, (e.r || 16) * 0.8)) { e.x = nx; e.y = ny; e.ckX = nx; e.ckY = ny; break; } }
       }
@@ -14525,6 +14525,7 @@ function painPassive(u) {
   if (ex.dmg !== v) { ex.dmg = v; ex.name = '裂痛：傷害 +' + Math.round(v * 100) + '%'; if (u === player) renderEffects(true); }
 }
 function addEffect(u, eff, src) {
+  if (u && u.ffT > 0 && src !== u && !isBuffEff(eff, src)) { ffBlock(u); return; }   // 立場盾：不吃負面效果
   if ((eff.dmg || 0) < 0 && src !== u && squadImmune(u)) { floatText(u.x, u.y - 60, '免疫攻擊降低', '#cfe8ff'); return; }   // MK-47「耐受反制」
   m327Gain(u, eff, src);   // M327 的被動：自身或附近友軍獲得增益 → 特種彈
   u.effects = u.effects || [];
@@ -14587,6 +14588,7 @@ function m327Extra(o) {
 }
 // 減速（夢想家的雷電球）：每層讓移動速度 ×0.7；再次命中疊一層並把時間重設為 5 秒
 function addSlow(u, pct, time) {
+  if (u && u.ffT > 0) { ffBlock(u); return; }   // 立場盾：不吃負面效果
   u.effects = u.effects || [];
   let ex = u.effects.find((x) => x.id === 'slow');
   if (!ex) { ex = { id: 'slow', name: '減速', color: '#6fa8ff', stacks: 0, pct }; u.effects.push(ex); }
@@ -14621,6 +14623,7 @@ function addLockStack() {
 }
 // 燃燒（肯陶羅斯的箭）：持續 3 秒，每秒扣「最大生命」的 3%（最少 1）；無視護甲與護盾；再次命中只重設時間
 function addBurn(u, b) {
+  if (u && u.ffT > 0) { ffBlock(u); return; }   // 立場盾：不吃負面效果
   u.effects = u.effects || [];
   let ex = u.effects.find((x) => x.id === 'burn');
   if (!ex) { ex = { id: 'burn', name: '燃燒', mark: '燃', color: '#ff7a2e', burnPct: b.pct }; u.effects.push(ex); }
@@ -14628,6 +14631,7 @@ function addBurn(u, b) {
   if (u === player) renderEffects(true);
 }
 function burnTick(u, x) {
+  if (u.ffT > 0) { ffBlock(u); return; }   // 立場盾：燃燒也不扣血
   const loss = Math.max(1, Math.round(u.maxHp * x.burnPct));
   floatText(u.x, u.y - 40, '-' + loss, '#ff9a4a'); burst(u.x, u.y - 10, '#ff7a2e', 3);
   if (u === player) { player.hp = Math.max(0, player.hp - loss); updateHp(); return; }
@@ -14639,6 +14643,7 @@ function burnTick(u, x) {
 }
 // 命中率下降（靈蛇權杖的光束）：每中一發 −1%，可以疊加；再中只把時間重設為 4 秒
 function addAccDown(u, a) {
+  if (u && u.ffT > 0) { ffBlock(u); return; }   // 立場盾：不吃負面效果
   u.effects = u.effects || [];
   let ex = u.effects.find((x) => x.id === 'accdown');
   if (!ex) { ex = { id: 'accdown', name: '命中率下降', color: '#ff4d4d', stacks: 0, from: 'other' }; u.effects.push(ex); }
@@ -15755,6 +15760,7 @@ function popAllies(u) {
 }
 function stunUnit(t, time) {
   if (!t || t.dead || t.hp <= 0) return;
+  if (t.ffT > 0) { ffBlock(t); return; }   // 立場盾：不會暈眩
   t.stunT = Math.max(t.stunT || 0, time);
   if (t === player) { player.wantsFire = false; }
 }
@@ -20181,6 +20187,7 @@ function drawScarecrow(e) {
 const CONFUSE = { acc: 0.5, back: 15, every: 0.6 };
 const isConfused = (u) => !!(u && u.effects && u.effects.some((x) => x.id === 'confuse' && x.t > 0));
 function addConfuse(u, time) {
+  if (u && u.ffT > 0) { ffBlock(u); return; }   // 立場盾：不會混亂
   addEffect(u, { id: 'confuse', name: '混亂', mark: '亂', color: '#a67cff', acc: -CONFUSE.acc, time }, null);
   u.confNext = 0; floatText(u.x, u.y - 56, '混亂', '#c9a8ff');
 }
@@ -21575,7 +21582,8 @@ function update(dt) {
   const vb0 = viewBounds(), far = vs || isDef() || (phase && phase.collapse) ? 1e9 : Math.max(vb0.hw, -vb0.t, vb0.b) * 1.8;   // 對戰：遠處 AI 之間的子彈也要算
   const P0 = player; feralOn = enemies.some((x) => x.T?.feral && x.hp > 0);
   for (let i = enemies.length - 1; i >= 0; i--) {
-    { const s = enemies[i]; if (s.tpsDownT > 0) s.tpsDownT -= dt; if (s.stunT > 0 && !s.fighter) { s.stunT -= dt; s.moving = false; s.aiming = false; s.firing = false; continue; } }   // 眩暈：不能移動、不能攻擊（計時也停住）
+    { const s = enemies[i]; if (s.effects && s.effects.length && !s.fighter) tickEffects(s, dt);   // 敵人身上的效果（例如混亂）也要倒數，不然會永遠掛著
+      if (s.tpsDownT > 0) s.tpsDownT -= dt; if (s.stunT > 0 && !s.fighter) { s.stunT -= dt; s.moving = false; s.aiming = false; s.firing = false; continue; } }   // 眩暈：不能移動、不能攻擊（計時也停住）
     if (enemies[i].npcFoe) { npcStep(enemies[i], dt, true); continue; }   // 訓練場召喚的敵對 NPC
     if (enemies[i].dummy) continue;   // 訓練場標靶：不動、不攻擊（傷害在 trainDummyTick 結算）
     const eO = enemies[i], nbF = bullets.length, C0 = clones; let nT = isNight() || isTrain() || (phase && phase.collapse) ? nightEnemyTarget(enemies[i]) : null;   // 夜戰：敵人會鎖定離自己最近的人形（含 AI 隊友）
