@@ -442,7 +442,7 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
   <div class="hud-block" id="phaseBlock" hidden><span class="hud-label" id="phaseName">第一階段</span><span class="hud-num" id="phaseTime">3:00</span>
 </div>
   <div class="hud-block" id="partsBlock" hidden><span class="hud-label">零件</span><span class="hud-num" id="partsNum">0</span></div>
-  <div class="hud-block" id="defBlock" hidden><div><span class="hud-label">零件</span><span class="hud-num" id="defParts">0</span></div><div><span class="hud-label">電池</span><span class="hud-num" id="battNum">0</span></div><div><span class="hud-label">核心</span><span class="hud-num" id="coreNum">0</span></div></div>
+  <div class="hud-block" id="defBlock" hidden><div><span class="hud-label">零件</span><span class="hud-num" id="defParts">0</span></div><div><span class="hud-label" id="battLbl">電池</span><span class="hud-num" id="battNum">0</span></div><div><span class="hud-label">核心</span><span class="hud-num" id="coreNum">0</span></div></div>
   <div class="hud-block" id="hudHp">
     <div id="hpText"><span>生命</span><span><span id="hpNum">150 / 150</span><span id="shieldNum"></span><span id="goldNum"></span></span></div>
     <div id="hpTrack"><div id="hpFill"></div><div class="shield-fill" id="shieldFill"></div><div class="shield-fill" id="shieldFill2"></div><div class="shield-fill" id="goldFill"></div><div class="shield-fill" id="hazFill"></div></div>
@@ -5762,7 +5762,7 @@ function genDrillMap() {
   for (let i = 0, t = 0; i < 60 && t < 4000; t++) { const x = rr(-HW + BW + 100, -100), y = rr(-HH + 150, HH - 150); if (!okR(x, y, 20)) continue; both({ kind: 'rubble', sk: 'srock' + Math.floor(rnd() * 2), x, y, r: rr(14, 24), s: rnd() }); i++; }
   for (const f of forests) solids.push(f);
   const M = finishVsMap({ hw: HW, hh: HH, cellsX: CX, cellsY: CY, label: '模擬演習地圖・森林岩地　100 × 50 格', theme: 'woods', bases, blobs, solids, trees, ground, forests });
-  M.drill = true; return M;
+  M.drill = true; M.inQ = inQ; return M;   // inQ：上方的岩石台地（零件、核心不生成在上面）
 }
 function drawFortress(o) {   // 要塞：二戰德國防空塔（漢堡、柏林那種巨型混凝土碉堡）——方正塊體、四角突出的圓形砲台、一排排小窗與鋼板窗、厚重的入口、雨水沖刷的污痕
   const by = o.y + o.h / 2, q = proj(o.x, by), tc = o.team === 'red' ? ['#c9483e', '#8e2e28'] : ['#3f7fd0', '#2a5694'], sd = o.team === 'red' ? 7 : 3;
@@ -9135,7 +9135,7 @@ function drawShop(o) {
   if (!o.kidId) o.kidId = SHOP_KIDS[Math.floor(Math.random() * SHOP_KIDS.length)];
   if (!packLoading[o.kidId]) ensurePack(o.kidId).catch(() => {});
   const A = ASSETS[o.kidId], m = A && A.meta, box = imgs[o.kidId], im = box && box.i01;
-  if (m && im) { const sc = m.scale * 0.85, b = m.box; ctx.save(); ctx.translate(px(192), py(189)); ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }   // 面向左邊（客人那一側）
+  if (m && im) { const sc = m.scale, b = m.box; ctx.save(); ctx.translate(px(192), py(189)); ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }   // 面向左邊（客人那一側）
   ctx.drawImage(bf, X0, Y0, W, H);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
@@ -9175,14 +9175,16 @@ const NETCTL = { idle: [22, 30], work: [16, 22] };   // 示範循環：沒事在
 /* ───── 演習：資源（電池、核心、零件）與晶體花罐 ─────
    ・晶體花罐（礦區 dprop res:'crystal'，位置固定、左右鏡像）：靠近按 B 採集 8 秒（不能移動、不能攻擊），罐子和岩石一起消失、30 秒後原地出現
    ・採到的晶體帶在身上（最多 1 個，頭上顯示「攜帶晶體」），交給帳篷營區的小將 → 電池 +50
-   ・核心：零件＝1：2，在兩邊基地之間隨機生成，越靠近地圖中線越多 */
+   ・核心：零件＝1：2，在兩邊基地之間隨機生成，越靠近地圖中線越多；上方的岩石台地不生成
+   ・計數：零件、核心各自算（每個單位自己的：玩家的零件＝partCount、核心＝player.dCores）；電池是全隊共用（drillBatt[陣營]，藍方 -1、紅方 1） */
 const DRILLR = { harvT: 8, respawn: 30, useR: 95, giveR: 110, batt: 50, every: 2.5, maxParts: 40, maxCores: 20 };
-let drillRes = { batt: 0, cores: 0 }, drillItemT = 0, drillPend = false;
+let drillBatt = { '-1': 0, '1': 0 }, drillItemT = 0, drillPend = false;
+const DRILL_SIDE = -1;   // 玩家是藍方
 const drillJars = () => MAPGEN.solids.filter((o) => o.res === 'crystal');
 function drillReset() {
-  drillRes = { batt: 0, cores: 0 }; drillItemT = 0; parts = []; defCores = [];
+  drillBatt = { '-1': 0, '1': 0 }; drillItemT = 0; parts = []; defCores = [];
   for (const o of drillJars()) { o.gone = false; o.noHit = false; o.backT = 0; }
-  if (player) { player.harvT = 0; player.harvJar = null; player.crystal = false; }
+  if (player) { player.harvT = 0; player.harvJar = null; player.crystal = false; player.dCores = 0; }
   for (let i = 0; i < 30; i++) drillSpawnItem();
 }
 function drillSpawnItem() {
@@ -9191,23 +9193,23 @@ function drillSpawnItem() {
   const W = MAPGEN.hw - DRILL.baseW - 150;
   for (let n = 0; n < 20; n++) {
     const x = (Math.random() < 0.5 ? -1 : 1) * W * (1 - Math.sqrt(Math.random())), y = rand(-MAPGEN.hh + 250, MAPGEN.hh - 250);   // |x| 的機率密度往中線線性增加
-    if (mapSolidAt(x, y, 30) || [...parts, ...defCores].some((p) => Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 90)) continue;
+    if (mapSolidAt(x, y, 30) || (MAPGEN.inQ && MAPGEN.inQ(x, y, 70)) || [...parts, ...defCores].some((p) => Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 90)) continue;
     (core ? defCores : parts).push({ x, y, ph: rand(0, 6) }); return;
   }
 }
 const drillNearJar = () => { let best = null, bd = DRILLR.useR; for (const o of drillJars()) { if (o.gone) continue; const d = Math.hypot(player.x - o.x, player.y - (o.y + o.h / 2)); if (d < bd) { bd = d; best = o; } } return best; };
-const drillCampKid = () => trainKids.find((k) => k.camp === -1);
+const drillCampKid = (sg = DRILL_SIDE) => trainKids.find((k) => k.camp === sg);   // 自己陣營的晶體接收員
 function drillUse() {
   if (!player || player.harvT > 0) return;
   const k = drillCampKid();
   if (player.crystal && k && Math.hypot(player.x - k.x, player.y - k.y) < DRILLR.giveR) {
-    player.crystal = false; drillRes.batt += DRILLR.batt; updDrillHud(); floatText(k.x, k.y - 70, '電池 +' + DRILLR.batt, '#8ff0dc'); sfx.reload(); return;
+    player.crystal = false; drillBatt[DRILL_SIDE] += DRILLR.batt; updDrillHud(); floatText(k.x, k.y - 70, '電池 +' + DRILLR.batt, '#8ff0dc'); sfx.reload(); return;
   }
   if (player.crystal) { floatText(player.x, player.y - 80, '已經帶著晶體了', '#ff8f83'); return; }
   const o = drillNearJar(); if (!o) return;
   player.harvT = DRILLR.harvT; player.harvJar = o;
 }
-function updDrillHud() { $('battNum').textContent = drillRes.batt; $('coreNum').textContent = drillRes.cores; $('defParts').textContent = partCount; }
+function updDrillHud() { $('battLbl').textContent = '全隊電池'; $('battNum').textContent = drillBatt[DRILL_SIDE]; $('coreNum').textContent = player ? player.dCores || 0 : 0; $('defParts').textContent = partCount; }
 function drillTick(dt) {
   if (drillPend) { drillPend = false; drillReset(); }
   if ($('defBlock').hidden) { $('defBlock').hidden = false; updDrillHud(); }
@@ -9222,7 +9224,7 @@ function drillTick(dt) {
   }
   if ((drillItemT += dt) >= DRILLR.every) { drillItemT = 0; drillSpawnItem(); }
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (Math.hypot(p.x - player.x, p.y - player.y) < player.r + 20) { parts.splice(i, 1); partCount++; updateParts(); updDrillHud(); floatText(p.x, p.y - 20, '零件 +1', '#f9cf70'); burst(p.x, p.y, '#f9cf70', 8); sfx.reload(); } }
-  for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - player.x, c.y - player.y) < player.r + 20) { defCores.splice(i, 1); drillRes.cores++; updDrillHud(); floatText(c.x, c.y - 24, '核心 +1', '#7fd4ff'); burst(c.x, c.y, '#7fd4ff', 10); sfx.reload(); } }
+  for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - player.x, c.y - player.y) < player.r + 20) { defCores.splice(i, 1); player.dCores = (player.dCores || 0) + 1; updDrillHud(); floatText(c.x, c.y - 24, '核心 +1', '#7fd4ff'); burst(c.x, c.y, '#7fd4ff', 10); sfx.reload(); } }
   // 互動按鈕
   const k = drillCampKid(), give = player.crystal && k && Math.hypot(player.x - k.x, player.y - k.y) < DRILLR.giveR, jar = !player.crystal && player.harvT <= 0 && drillNearJar();
   $('boardBtn').hidden = !(give || jar); if (give || jar) { $('boardBtn').firstChild.textContent = give ? '交付晶體' : '採集晶體'; boardKey('B'); }
@@ -9317,6 +9319,11 @@ function drawTrainKid(k) {
   upright(q, k.x, k.y); ctx.translate(k.x, k.y); if (k.faceLeft) ctx.scale(-1, 1);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (k.camp) {   // 演習帳篷營區的小將：頭上顯示「晶體接收員」
+    upright(q, k.x, k.y); ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const t = '晶體接收員', w = ctx.measureText(t).width + 12, y = k.y - (m.cy - b[1]) * sc - 14;
+    ctx.fillStyle = 'rgba(10,30,44,0.78)'; ctx.fillRect(k.x - w / 2, y - 9, w, 18); ctx.fillStyle = '#9fe6ff'; ctx.fillText(t, k.x, y + 1); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
 }
 // 重裝小隊搭乘坦克（多人成員組的加成）：最大移動速度 +25%、主砲填裝 −20%；砲塔上不畫人形
 const SQUAD_CREW = { speed: 1.25, reload: 0.8 };
@@ -13106,7 +13113,7 @@ function defBegin() {
   $('defBoard').hidden = true; $('defRev').hidden = true; $('defNet').hidden = true; $('defClone').hidden = true; delete $('defCloneBtns').dataset.built; $('specBanner').hidden = true; updDefHud(); updateSwap();
   if (netGuest()) { clones = []; nightTeam = [player]; enemies = []; parts = []; defCores = []; medkits = []; net.units = new Map(); net.en = new Map(); net.tt = {}; net.bt = {}; net.meUid = null; }   // 加入的玩家：場上的東西全部照房主的快照
 }
-function updDefHud() { $('battNum').textContent = defState.batt; $('coreNum').textContent = defState.cores; $('ctrlNum').textContent = Math.ceil(defState.ctrl); }
+function updDefHud() { $('battLbl').textContent = '電池'; $('battNum').textContent = defState.batt; $('coreNum').textContent = defState.cores; $('ctrlNum').textContent = Math.ceil(defState.ctrl); }
 function defSpawnItem() {
   const core = Math.random() < DEF.coreChance && defCores.length < DEF.fieldCores;
   if (!core && parts.length >= DEF.fieldParts) return;
