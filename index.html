@@ -3722,7 +3722,8 @@ const NESSUS = { ...CENTAUR,
   fleeRange: 100, fleeTo: 250, fleeCd: 5,   // 被貼近到 100 → 後撤（冷卻 5 秒）
   bulletDmg: 25,             // 爆炸傷害
   arrowRadius: 50,           // 爆炸範圍（直接命中：附加燃燒）
-  splashR: 90,               // 濺射範圍 51～90：只有爆炸傷害
+  splashR: 90,               // 濺射範圍 51～90
+  splashDmg: 15,             // 濺射傷害 15（沒有燃燒）
   burn: { time: 5, pct: 0.03 },   // 直接命中：燃燒 5 秒，每秒扣最大生命 3%
   arrowFlight: 0.9,          // 拋射 0.9 秒後落地
   magazine: 1, reload: 4.8,  // 彈匣 1 發，填裝 4.8 秒
@@ -4040,9 +4041,9 @@ const NIGHT_ROSTERS = {
       initial: 2, spawn: { every: 5, min: 3, max: 10 }, legion: { max: 1, first: 30, every: 35 }, legionTier: 2, legionSc: KCCO_SC2, elites: ['lycaon'],
       packs: ['spk', 'cyc', 'meye', 'ceye', 'cent', 'orth', 'hindb'] },
     // 第三階段（三階強度）：牝鹿不出現（由牝鹿S取代），低階單位套三階倍率；尖兵、多眼巨人的機率調低
-    { spawnTable: [kT3(SPIKE, 5), kT3(CYCLOPS, 12), kT3(MULTI_EYE, 6), kT3(COMPOUND_EYE, 10), kT3(CENTAUR, 9), kT3(ORTHRUS, 8), kT3(HIND, 12), kT3(AEGIS, 10), kT3(AEQUES, 9), kT3(CYC_CMD, 8), kT3(MULTI_EYE_D, 8), kT3(HYDRA, 3)],
+    { spawnTable: [kT3(SPIKE, 5), kT3(CYCLOPS, 12), kT3(MULTI_EYE, 6), kT3(COMPOUND_EYE, 10), kT3(CENTAUR, 9), kT3(ORTHRUS, 8), kT3(HIND, 12), kT3(AEGIS, 10), kT3(AEQUES, 9), kT3(CYC_CMD, 8), kT3(MULTI_EYE_D, 8), kT3(HYDRA, 3), kT3(CHIRON, 6), kT3(NESSUS, 6)],
       initial: 0, spawn: { every: 5, min: 3, max: 12 }, legion: { max: 2, first: 0, every: 30 }, legionTier: 3, legionSc: KCCO_SC3, legionSwap: { hindb: HIND }, elites: ['minotaur', 'quail', 'paladin'],
-      packs: ['spk', 'cyc', 'meye', 'ceye', 'cent', 'orth', 'aegis', 'hind', 'aeq', 'cycc', 'meyed', 'defd', 'hydra'] },
+      packs: ['spk', 'cyc', 'meye', 'ceye', 'cent', 'orth', 'aegis', 'hind', 'aeq', 'cycc', 'meyed', 'defd', 'hydra', 'chiron', 'nessus'] },
   ], legions: 'KCCO' },   // 階段末尾的精英：第二階段萊卡翁，第三階段從彌諾陶洛斯、奎鳥、帕拉丁裡抽
 };
 // 正規軍的兵團（等級＝成員最高階級，由程式自動算出）
@@ -4053,11 +4054,12 @@ const KCCO_LEGIONS = [
   { name: '綠色獵犬團', w: 10, w3: 11.3, list: [[ORTHRUS, 5]] },
   { name: '邊境防衛團', w: 10, w3: 4, list: [[HINDB, 3], [CYCLOPS, 2]] },
   { name: '重盾堅守團', w: 10, w3: 11.3, list: [[AEGIS, 3], [ORTHRUS, 2], [HINDB, 1]] },
-  { name: '六角突進團', w: 10, w3: 11.3, list: [[HIND, 3], [MULTI_EYE_D, 2], [CENTAUR, 1]] },
+  { name: '六角突進團', w: 10, w3: 11.3, list: [[HIND, 3], [MULTI_EYE_D, 2], [CHIRON, 1]] },
   { name: '機動指揮團', w: 10, w3: 11.3, list: [[CYCLOPS, 4], [CYC_CMD, 2]] },
   { name: '空陸兩用團', w: 10, w3: 11.3, list: [[HIND, 3], [AEQUES, 2]] },
   { name: '打擊陣地團', w: 10, w3: 11.3, list: [[AEQUES, 4], [MULTI_EYE_D, 1]] },
   { name: '正面推進團', w: 10, w3: 11.3, list: [[HYDRA, 5]] },
+  { name: '精銳弓箭手團', w: 10, w3: 11.3, list: [[CHIRON, 3], [NESSUS, 2]] },
 ];
 const legionTier = (L) => Math.max(...L.list.map(([T]) => T.tier || 1));
 let nightRoster = 'sf';
@@ -10845,11 +10847,11 @@ const ENEMY_CODEX = () => [
     desc: '手持複合弓的弓箭手，會在 400 的距離停下，朝目標當下的位置往高處拋射箭矢；地上會先出現落點預警。被貼近到 100 以內就會轉身後撤（冷卻 5 秒），拉開距離再繼續攻擊。',
     where: '出現：亂序戰事（第二、三階段）、夜戰（正規軍，第二～三階段）' },
   { id: 'nessus', rank: 'normal', T: NESSUS, name: '涅索斯', weapon: '爆破複合弓', img: ASSETS.ui.codex_nessus,
-    desc: '肯陶羅斯的改進型，頭部後方加裝了打擊火控計算機的天線，換上更好的爆破箭矢。在 500 的距離停下拉弓，朝目標拋射，0.9 秒後落地爆炸：範圍 50 內以及 51～90 的濺射範圍都會受到 25 點爆炸傷害，被直接命中（範圍 50 內）還會燃燒 5 秒。地上會先出現落點預警。被貼近到 100 以內會轉身後撤（冷卻 5 秒）。',
-    where: '出現：測試場' },
+    desc: '肯陶羅斯的改進型，頭部後方加裝了打擊火控計算機的天線，換上更好的爆破箭矢。在 500 的距離停下拉弓，朝目標拋射，0.9 秒後落地爆炸：範圍 50 內受到 25 點爆炸傷害，51～90 的濺射範圍受到 15 點傷害；被直接命中（範圍 50 內）還會燃燒 5 秒。地上會先出現落點預警。被貼近到 100 以內會轉身後撤（冷卻 5 秒）。',
+    where: '出現：夜戰（正規軍，第三階段）' },
   { id: 'chiron', rank: 'normal', T: CHIRON, name: '喀戎', weapon: '破甲複合弓', img: ASSETS.ui.codex_chiron,
     desc: '肯陶羅斯的升級版，改裝了更強大的火控元件與動力系統，配備破甲箭頭。在 475 的距離停下拉弓，直接平射箭矢，箭速是一般子彈的 2 倍，破甲值 50；每次射擊有 70% 機率預判目標的走位。被貼近到 150 以內會轉身後撤（冷卻 3 秒）。',
-    where: '出現：測試場' },
+    where: '出現：夜戰（正規軍，第三階段）' },
   { id: 'ceye', rank: 'normal', T: COMPOUND_EYE, name: '複眼巨人', weapon: '機槍', img: ASSETS.ui.codex_ceye,
     desc: '獨眼巨人的火力特化型，有一門手持加特林以及更好的火控系統。停在中距離高速連射，5 發一個彈匣；打完要換彈 4 秒，是靠近輸出的空檔。',
     where: '出現：亂序戰事（第二階段）、夜戰（正規軍，第二～三階段）' },
@@ -11040,7 +11042,7 @@ function enemyRows(it) {
   }
   if (T.ai === 'archer') {
     return [['生命', T.hp], ['護甲', T.armor || '無'], ['迴避率', pct(T.evade || 0)], ['移動速度', T.speed], ['鎖敵距離', T.lockRange],
-      ['箭矢傷害', T.splashR ? T.bulletDmg + '（範圍 ' + T.arrowRadius + '＋濺射 ' + (T.arrowRadius + 1) + '～' + T.splashR + '）' : T.bulletDmg + '（半徑 ' + T.arrowRadius + '）'], [T.splashR ? '燃燒（直接命中）' : '燃燒', T.burn.time + ' 秒，每秒 −' + pct(T.burn.pct) + ' 最大生命'], ['箭矢落地', fmt(T.arrowFlight) + ' 秒'],
+      ...(T.splashR ? [['箭矢傷害', T.bulletDmg + '（範圍 ' + T.arrowRadius + '）'], ['濺射傷害', T.splashDmg + '（' + (T.arrowRadius + 1) + '～' + T.splashR + '）']] : [['箭矢傷害', T.bulletDmg + '（半徑 ' + T.arrowRadius + '）']]), [T.splashR ? '燃燒（直接命中）' : '燃燒', T.burn.time + ' 秒，每秒 −' + pct(T.burn.pct) + ' 最大生命'], ['箭矢落地', fmt(T.arrowFlight) + ' 秒'],
       ['彈匣', T.magazine + ' 發'], ['填裝', fmt(T.reload) + ' 秒'], ['後撤距離', T.fleeRange + '（冷卻 ' + T.fleeCd + ' 秒）'], ['碰撞傷害', T.contactDmg]];
   }
   if (T.ai === 'defd') {
@@ -19651,7 +19653,7 @@ function updateArcher(e, dt, toward, dist) {
         if (Math.random() < (T.leadChance || 0)) for (let it = 0; it < 2; it++) { const t = Math.hypot(ax - mz.x, ay - mz.y) / T.arrowSpeed; ax = player.x + e.pvx * t; ay = player.y + e.pvy * t; }
         const a = Math.atan2(ay - mz.y, ax - mz.x);
         bullets.push({ x: mz.x, y: mz.y, vx: Math.cos(a) * T.arrowSpeed, vy: Math.sin(a) * T.arrowSpeed, age: 0, life: T.lockRange * 1.15 / T.arrowSpeed, r: 5, team: 'e', dmg: T.bulletDmg, apv: T.armorPen, arrowB: true });
-      } else missiles.push({ sx: e.x, sy: e.y, h0: e.y - mz.y, hx: mz.x - e.x, tx: player.x, ty: player.y, t: 0, T: T.arrowFlight, r: T.arrowRadius, splashR: T.splashR, dmg: T.bulletDmg, burn: T.burn, arrow: true, peak: 150 });
+      } else missiles.push({ sx: e.x, sy: e.y, h0: e.y - mz.y, hx: mz.x - e.x, tx: player.x, ty: player.y, t: 0, T: T.arrowFlight, r: T.arrowRadius, splashR: T.splashR, splashDmg: T.splashDmg, dmg: T.bulletDmg, burn: T.burn, arrow: true, peak: 150 });
     }
     if (e.drawT >= m.attack.dur) e.drawT = null;
   } else if (e.fleeing) {
@@ -20610,10 +20612,10 @@ function updateMissiles(dt) {
     if (isDef() && inSafe({ x: ms.tx, y: ms.ty })) { blasts.push({ x: ms.tx, y: ms.ty, r: ms.r, life: 0.4, max: 0.4, level: 0 }); burst(ms.tx, ms.ty, '#ff6b3d', 10); continue; }   // 滅星行動：網路操作站裡不受傷
     if (Math.hypot(player.x - ms.tx, player.y - ms.ty) <= ms.r + player.r && player.invT <= 0) { damage(ms.dmg); if (ms.burn) addBurn(player, ms.burn); if (ms.eff) addEffect(player, ms.eff, null); if (ms.debuff) { addEffect(player, ms.debuff, null); floatText(player.x, player.y - 54, '射速 −15%', '#ff8f83'); } }
     for (const c of [...clones]) if (Math.hypot(c.x - ms.tx, c.y - ms.ty) <= ms.r + c.r && !(c.invT > 0)) { damageClone(c, ms.dmg); if (ms.burn && clones.includes(c)) addBurn(c, ms.burn); if (ms.eff && clones.includes(c)) addEffect(c, ms.eff, null); if (ms.debuff && clones.includes(c)) addEffect(c, ms.debuff, null); }
-    if (ms.splashR) {   // 濺射（涅索斯的爆破箭）：爆炸範圍外、濺射範圍內 → 一樣的爆炸傷害，但沒有燃燒
+    if (ms.splashR) {   // 濺射（涅索斯的爆破箭）：爆炸範圍外、濺射範圍內 → 濺射傷害 15，沒有燃燒
       const dp = Math.hypot(player.x - ms.tx, player.y - ms.ty);
-      if (dp > ms.r + player.r && dp <= ms.splashR + player.r && player.invT <= 0) damage(ms.dmg);
-      for (const c of [...clones]) { const dc = Math.hypot(c.x - ms.tx, c.y - ms.ty); if (dc > ms.r + c.r && dc <= ms.splashR + c.r && !(c.invT > 0)) damageClone(c, ms.dmg); }
+      if (dp > ms.r + player.r && dp <= ms.splashR + player.r && player.invT <= 0) damage(ms.splashDmg ?? ms.dmg);
+      for (const c of [...clones]) { const dc = Math.hypot(c.x - ms.tx, c.y - ms.ty); if (dc > ms.r + c.r && dc <= ms.splashR + c.r && !(c.invT > 0)) damageClone(c, ms.splashDmg ?? ms.dmg); }
       blasts.push({ x: ms.tx, y: ms.ty, r: ms.splashR, life: 0.35, max: 0.35, level: 0 }); rings.push({ x: ms.tx, y: ms.ty, r: ms.splashR, life: 0.35, max: 0.35, color: '#ff8a3d' });
     }
     blasts.push({ x: ms.tx, y: ms.ty, r: ms.r, life: 0.4, max: 0.4, level: 0 });
