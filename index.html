@@ -8235,10 +8235,10 @@ const BOSSES = {
     tier: 2,                     // 精英等級：二階
     ai: 'nemo',                  // 使用妮莫金專用的行為
     weapon: '爪臂',
-    desc: '涅托的成員之一，自認是墨丘蘿絲的姐姐，有不俗的火力以及心智干擾的能力。漂浮著主動逼近目標，也會側身飄開躲避子彈（比墨丘蘿絲遲鈍一些）；身上有 800 點護盾，打光後 15 秒恢復。',
-    specialDesc: '血色潮汐：每打完 2 輪彈匣，把手臂伸長蓄力 1 秒，從爪子射出閃爍黑光的藍色能量球，同時朝瞄準方向左右 40 度射出扇形減速波。減速波每秒飛 250、飛 2 秒，被掃到移速 −50%（3 秒）；能量球每秒 230 追蹤目標 8 秒，被擊中陷入混亂 5 秒：命中率 −50%，而且移動方向被竄改成往反方向（±15 度內隨機）。',
-    hp: 750, armor: 10,
-    shield: 800, shieldRegen: 15,    // 護盾 800，打光後 15 秒恢復
+    desc: '涅托的成員之一，自認是墨丘蘿絲的姐姐，有不俗的火力以及心智干擾的能力。漂浮著主動逼近目標，也會側身飄開躲避子彈（比墨丘蘿絲遲鈍一些）；身上有 750 點護盾，打光後 15 秒恢復。',
+    specialDesc: '血色潮汐：每打完 2 輪彈匣，把手臂伸長蓄力 1 秒，從爪子射出閃爍黑光的藍色能量球，同時朝瞄準方向左右 40 度射出扇形減速波。減速波每秒飛 250、飛 2 秒，被掃到移速 −50%（3 秒）；能量球每秒 225 追蹤目標 5 秒，命中造成 20 點電磁傷害（無視護甲、不可迴避）並陷入混亂 5 秒：命中率 −50%，而且移動方向被竄改成往反方向（±15 度內隨機）。',
+    hp: 750, armor: 5,
+    shield: 750, shieldRegen: 15,    // 護盾 750，打光後 15 秒恢復
     evade: 0.10,                 // 迴避率 10%
     speed: 200,
     lockRange: 350,
@@ -8253,7 +8253,7 @@ const BOSSES = {
     special: {
       afterMags: 2,              // 每打完 2 輪彈匣
       wave: { arc: 40, speed: 250, time: 2, band: 36, slow: 0.5, slowTime: 3 },   // 扇形減速波：±40 度、每秒 250、飛 2 秒、移速 −50%（3 秒）
-      orb: { speed: 230, time: 8, turn: 2.2, r: 13, confuse: 5 },                 // 能量球：每秒 230 追蹤 8 秒；擊中＝混亂 5 秒
+      orb: { speed: 225, time: 5, turn: 2.2, r: 13, dmg: 20, confuse: 5 },        // 能量球：每秒 225 追蹤 5 秒；擊中＝20 電磁傷害＋混亂 5 秒
     },
     radius: 20,
     assets: ASSETS.nemo,
@@ -19966,6 +19966,11 @@ function confMove(u, dx, dy) {   // 改寫最後的移動輸出
   if (!(u.confNext > gameTime) || u.confNext - gameTime > CONFUSE.every) { u.confA = Math.PI + rand(-1, 1) * CONFUSE.back * Math.PI / 180; u.confNext = gameTime + CONFUSE.every; }
   const c = Math.cos(u.confA), s = Math.sin(u.confA); return [dx * c - dy * s, dx * s + dy * c];
 }
+function nemoOrbDmg(u, o, dmg) {   // 能量球：電磁傷害（無視護甲、不可迴避）
+  if (u === player) { hitDirA = o.a + Math.PI; fixAdd = 0; damage(dmg, true); }
+  else if (clones.includes(u)) damageClone(u, dmg, true);
+  else { u.hp -= dmg; floatText(u.x, u.y - 40, '-' + dmg, '#7fd4ff'); }
+}
 let nemoFx = { orbs: [], waves: [], gt: 0 };   // 能量球、減速波（妮莫金死了也會繼續飛完）
 function nemoTick(dt) {
   if (gameTime < nemoFx.gt) nemoFx = { orbs: [], waves: [], gt: 0 };   // 新的一場：清掉
@@ -19992,7 +19997,7 @@ function nemoTick(dt) {
     o.x += Math.cos(o.a) * O.speed * dt; o.y += Math.sin(o.a) * O.speed * dt;
     for (const u of us) {
       if (u.invT > 0 || Math.hypot(u.x - o.x, u.y - o.y) > O.r + (u.r || 16)) continue;
-      addConfuse(u, O.confuse); burst(o.x, o.y, '#5b8cff', 16); burst(o.x, o.y, '#1a1030', 10); o.dead = true; break;
+      nemoOrbDmg(u, o, O.dmg); addConfuse(u, O.confuse); burst(o.x, o.y, '#5b8cff', 16); burst(o.x, o.y, '#1a1030', 10); o.dead = true; break;
     }
     if (o.t >= O.time && !o.dead) { o.dead = true; burst(o.x, o.y, '#5b8cff', 8); }
   }
