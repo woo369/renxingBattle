@@ -5880,6 +5880,45 @@ function drawFortress(o) {   // 要塞：二戰德國防空塔（漢堡、柏林
   const W0 = 460, K = o.w / W0; ctx.translate(o.x, by); ctx.scale(K, K); ctx.translate(-o.x, -by);   // 以 460 寬的設計圖畫，再整體放大到 W0
   const L = o.x - W0 / 2, R = o.x + W0 / 2, Hm = 240, sx = 34, sy = -32, top = by - Hm, OL = '#262826';
   const quad = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.stroke(); };
+  const rows = [top + 44, top + 92, top + 140], cols = 7;
+  // 四角的圓形砲塔：跟大樓同一塊混凝土，從地面直接長上來、比屋頂高一截（後面兩座在畫大樓之前畫）
+  const TR = 40, TRY = 13, fx = o.team === 'red' ? -1 : 1;
+  const tower = (cx, cb, tp, front, idx) => {
+    ctx.fillStyle = '#7b7e77'; ctx.fillRect(cx - TR, tp, TR * 2, cb - tp); ctx.beginPath(); ctx.ellipse(cx, cb, TR, TRY, 0, 0, Math.PI); ctx.fill();
+    const tg = ctx.createLinearGradient(cx - TR, 0, cx + TR, 0); tg.addColorStop(0, 'rgba(255,255,255,0.10)'); tg.addColorStop(0.45, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(0,0,0,0.32)');
+    ctx.fillStyle = tg; ctx.fillRect(cx - TR, tp, TR * 2, cb - tp); ctx.beginPath(); ctx.ellipse(cx, cb, TR, TRY, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 2; for (let y = tp + 30; y < cb - 24; y += 30) { ctx.beginPath(); ctx.ellipse(cx, y, TR, TRY, 0, 0.12, Math.PI - 0.12); ctx.stroke(); }   // 灌漿分層（跟大樓一樣，沿圓柱彎）
+    for (let k = 0; k < 4; k++) { const xx = cx - TR + 8 + hash(idx, k, sd) * (TR * 2 - 16), w = 3 + hash(k, idx, sd) * 4, h = 30 + hash(idx + 5, k, sd) * 80, y = tp + 14;   // 雨水污痕
+      const sg = ctx.createLinearGradient(0, y, 0, y + h); sg.addColorStop(0, 'rgba(40,42,38,0.35)'); sg.addColorStop(1, 'rgba(40,42,38,0)'); ctx.fillStyle = sg; ctx.fillRect(xx, y, w, h); }
+    if (front) for (const yy of rows) for (const [dx, ww] of [[-TR * 0.55, 6], [0, 10], [TR * 0.55, 6]]) {   // 射口：正面寬、兩側因為圓柱彎曲變窄
+      ctx.fillStyle = '#5e615b'; ctx.fillRect(cx + dx - ww / 2 - 3, yy - 2, ww + 6, 20); ctx.fillStyle = '#1a1c1b'; ctx.fillRect(cx + dx - ww / 2, yy + 1, ww, 15); }
+    // 基座（跟大樓基座同高、同色）
+    ctx.fillStyle = '#6c6f68'; ctx.fillRect(cx - TR - 6, cb - 26, TR * 2 + 12, 26); ctx.beginPath(); ctx.ellipse(cx, cb, TR + 6, TRY + 2, 0, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - TR - 6, cb - 26); ctx.lineTo(cx - TR - 6, cb); ctx.ellipse(cx, cb, TR + 6, TRY + 2, 0, Math.PI, 0, true); ctx.lineTo(cx + TR + 6, cb - 26); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, cb - 26, TR + 6, TRY + 2, 0, 0.1, Math.PI - 0.1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - TR, tp); ctx.lineTo(cx - TR, cb - 26); ctx.moveTo(cx + TR, tp); ctx.lineTo(cx + TR, cb - 26); ctx.stroke();
+    // 頂上的簷口（跟大樓女兒牆同色）＋砲台平台
+    ctx.fillStyle = '#868982'; ctx.fillRect(cx - TR - 4, tp, TR * 2 + 8, 12); ctx.beginPath(); ctx.ellipse(cx, tp + 12, TR + 4, TRY + 1, 0, 0, Math.PI); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - TR - 4, tp); ctx.lineTo(cx - TR - 4, tp + 12); ctx.ellipse(cx, tp + 12, TR + 4, TRY + 1, 0, Math.PI, 0, true); ctx.lineTo(cx + TR + 4, tp); ctx.stroke();
+    ctx.fillStyle = '#969991'; ctx.beginPath(); ctx.ellipse(cx, tp, TR + 4, TRY + 1, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5c5f59'; ctx.beginPath(); ctx.ellipse(cx, tp + 1, TR - 5, TRY - 4, 0, 0, Math.PI * 2); ctx.fill();   // 平台地板（矮牆圍起來）
+    // 雙聯 12.8 公分高射砲：轉盤＋裝甲砲室＋兩根長砲管（砲口制退器），慢慢地左右搜索
+    const gy = tp + 1, sw = Math.sin(gameTime * 0.35 + idx * 1.7), f = fx * (sw > -0.7 ? 1 : -1), el = 0.5 + 0.12 * Math.sin(gameTime * 0.5 + idx);
+    ctx.fillStyle = '#3c3f3a'; ctx.beginPath(); ctx.ellipse(cx, gy, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+    const H = [[-17, 0], [15, 0], [20, -7], [13, -19], [-13, -19], [-17, -11]].map(([a, b]) => [cx + a * f, gy - 2 + b]);
+    ctx.fillStyle = '#4b4f48'; ctx.beginPath(); H.forEach(([a, b], k) => k ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OL; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#62665e'; ctx.fillRect(Math.min(cx - 13 * f, cx + 13 * f), gy - 21, 26, 4);   // 砲室頂
+    ctx.fillStyle = '#2a2c29'; ctx.fillRect(cx - 4 * f - 2, gy - 13, 4, 4);   // 觀測窗
+    const ox = cx + 15 * f, oy = gy - 12, dx = Math.cos(el) * f, dy = -Math.sin(el), nx = -dy * f, ny = dx * f;
+    for (const k of [-3.5, 3.5]) {
+      const bx = ox + nx * k, by2 = oy + ny * k;
+      ctx.strokeStyle = '#33362f'; ctx.lineCap = 'butt'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(bx, by2); ctx.lineTo(bx + dx * 13, by2 + dy * 13); ctx.stroke();   // 駐退套筒
+      ctx.strokeStyle = '#25282a'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(bx, by2); ctx.lineTo(bx + dx * 50, by2 + dy * 50); ctx.stroke();   // 砲管
+      ctx.lineWidth = 5.5; ctx.beginPath(); ctx.moveTo(bx + dx * 47, by2 + dy * 47); ctx.lineTo(bx + dx * 53, by2 + dy * 53); ctx.stroke();   // 砲口制退器
+    }
+  };
+  const TB = Hm + 26, bk = (cx, i) => tower(cx, by + sy, by + sy - TB, false, i);
+  bk(L + sx, 0); bk(R + sx, 1);   // 後面兩座（大樓會蓋住下半）
   // 側面、屋頂、正面
   quad([[R, by], [R + sx, by + sy], [R + sx, top + sy], [R, top]], '#5f625c');
   quad([[L, top], [R, top], [R + sx, top + sy], [L + sx, top + sy]], '#8d9089');
@@ -5891,9 +5930,8 @@ function drawFortress(o) {   // 要塞：二戰德國防空塔（漢堡、柏林
   // 厚重的基座
   ctx.fillStyle = '#6c6f68'; ctx.fillRect(L - 8, by - 26, W0 + 16, 26); ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.strokeRect(L - 8, by - 26, W0 + 16, 26);
   // 窗：一排排小窗口＋鋼板窗（有些半開）
-  const rows = [top + 44, top + 92, top + 140], cols = 7;
   for (let r = 0; r < rows.length; r++) for (let c = 0; c < cols; c++) {
-    const x = L + 46 + c * (W0 - 92) / (cols - 1), y = rows[r], open = hash(r, c, sd) < 0.3;
+    const x = L + 62 + c * (W0 - 124) / (cols - 1), y = rows[r], open = hash(r, c, sd) < 0.3;   // 兩邊讓給角落的砲塔
     ctx.fillStyle = '#5e615b'; ctx.fillRect(x - 13, y - 3, 26, 22);   // 窗框凹槽
     ctx.fillStyle = open ? '#121413' : '#4a4d48'; ctx.fillRect(x - 10, y, 20, 16);
     if (open) { ctx.fillStyle = '#3e413c'; ctx.fillRect(x - 10, y - 4, 20, 6); }   // 半開的鋼板
@@ -5907,22 +5945,7 @@ function drawFortress(o) {   // 要塞：二戰德國防空塔（漢堡、柏林
   ctx.fillStyle = tc[0]; ctx.fillRect(o.x - 60, gy - 30, 120, 12); ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.strokeRect(o.x - 60, gy - 30, 120, 12);
   // 頂上的女兒牆
   ctx.fillStyle = '#868982'; ctx.fillRect(L - 4, top - 14, W0 + 8, 14); ctx.strokeStyle = OL; ctx.strokeRect(L - 4, top - 14, W0 + 8, 14);
-  // 四角的圓形砲台（突出在塊體外）：後面兩座先畫，前面兩座後畫；上面架著雙聯高射砲
-  const tower = (cx, cy, back) => {
-    const r = 46, h = 70, ry = 14, bot = cy, tp = cy - h;
-    ctx.fillStyle = back ? '#6f726b' : '#7f827b'; ctx.fillRect(cx - r, tp, r * 2, h);
-    const tg = ctx.createLinearGradient(cx - r, 0, cx + r, 0); tg.addColorStop(0, 'rgba(255,255,255,0.08)'); tg.addColorStop(0.6, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(0,0,0,0.28)'); ctx.fillStyle = tg; ctx.fillRect(cx - r, tp, r * 2, h);
-    ctx.fillStyle = back ? '#6f726b' : '#7f827b'; ctx.beginPath(); ctx.ellipse(cx, bot, r, ry, 0, 0, Math.PI); ctx.fill();
-    ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - r, tp); ctx.lineTo(cx - r, bot); ctx.ellipse(cx, bot, r, ry, 0, Math.PI, 0, true); ctx.lineTo(cx + r, tp); ctx.stroke();
-    ctx.fillStyle = '#5a5d57'; ctx.beginPath(); ctx.ellipse(cx, tp + 8, r * 0.7, ry * 0.5, 0, 0, Math.PI); ctx.fill();   // 下緣的托架陰影
-    ctx.fillStyle = '#979a93'; ctx.beginPath(); ctx.ellipse(cx, tp, r, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();   // 砲台頂面
-    ctx.fillStyle = '#6a6d66'; ctx.beginPath(); ctx.ellipse(cx, tp, r - 8, ry - 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#3f423d'; ctx.fillRect(cx - 12, tp - 18, 24, 16); ctx.strokeRect(cx - 12, tp - 18, 24, 16);   // 砲塔
-    const ba = back ? 0.35 : -0.35, fx = o.team === 'red' ? -1 : 1; ctx.save(); ctx.translate(cx, tp - 12); ctx.rotate(fx * ba - Math.PI / 2 * 0.35 * fx); ctx.fillStyle = '#2f322e';
-    ctx.fillRect(0, -5, fx * 46, 3); ctx.fillRect(0, 1, fx * 46, 3); ctx.restore();   // 雙聯砲管
-  };
-  tower(L + 26 + sx, top + sy + 6, true); tower(R + sx - 6, top + sy + 6, true);
-  tower(L + 6, top + 20, false); tower(R - 6, top + 20, false);
+  tower(L, by, by - TB, true, 2); tower(R, by, by - TB, true, 3);   // 前面兩座
   // 屋頂中央的指揮塔＋隊伍旗
   const px = o.x + sx * 0.5, py = top + sy * 0.5;
   quad([[px - 40, py], [px + 40, py], [px + 40, py - 34], [px - 40, py - 34]], '#7f827b'); ctx.fillStyle = '#1a1c1b'; ctx.fillRect(px - 30, py - 26, 60, 6);
