@@ -5457,8 +5457,9 @@ function drawMapView(x, y, size, full) {
     for (const c of clones) dot(c, VS_TEAMCOL[vs.myTeam], full ? 2.2 : 1.4);
     if (!vsDead()) { dot(player, '#ffffff', full ? 4.5 : 3); dot(player, VS_TEAMCOL[vs.myTeam], full ? 3 : 2); }
   } else {
-  { const seers = drillMode ? friendlyUnits().filter((u) => u && u.hp > 0 && !u.dead) : null;
-    for (const e of enemies) if (!drillMode || e.heliSeen || seers.some((u) => Math.hypot(e.x - u.x, e.y - u.y) < DRILL_SEE)) dot(e, '#ff6e64', full ? 3 : 2); }   // 演習：只顯示自己看到、隊友看到、被直升機偵察到的敵人
+  { const seers = drillMode ? drillSeers() : null;
+    for (const e of enemies) if (!drillMode || drillSeen(e, seers)) dot(e, '#ff6e64', full ? 3 : 2); }
+  if (drillMode) for (const n of drillAllyNpcs()) dot(n, '#7fb2ff', full ? 2.6 : 1.8);   // 藍方 NPC 小兵   // 演習：只顯示自己看到、隊友看到、被直升機偵察到的敵人
   if (drillMode && heli) { const [hx, hy] = P(heli.x, heli.y); ctx.fillStyle = '#9fe6ff'; ctx.beginPath(); ctx.moveTo(hx, hy - (full ? 6 : 4)); ctx.lineTo(hx + (full ? 5 : 3.5), hy + (full ? 4 : 3)); ctx.lineTo(hx - (full ? 5 : 3.5), hy + (full ? 4 : 3)); ctx.closePath(); ctx.fill(); }   // 偵察直升機
   for (const c of clones) dot(c, '#9fd8ff', full ? 3 : 2);
   dot(player, '#ffffff', full ? 4.5 : 3); dot(player, '#36c2ff', full ? 3 : 2);
@@ -5482,6 +5483,12 @@ function drawBigMapHud() {
   if (mapOpen) { ctx.fillStyle = 'rgba(2,10,14,0.72)'; ctx.fillRect(0, 0, W, H); const f = fullRect(); drawMapView(f.x, f.y, f.size, true); }
   else { const m = miniRect(); drawMapView(m.x, m.y, m.size, false); }
   if (vs) drawVsHud();
+  if (drillMode && vsDead()) {   // 演習：倒下等待復活
+    ctx.fillStyle = 'rgba(4,10,14,0.35)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.font = '800 26px system-ui, sans-serif'; ctx.fillStyle = '#ff8f83'; ctx.fillText('你被擊倒了', W / 2, H / 2 - 16);
+    ctx.font = '700 15px system-ui, sans-serif'; ctx.fillStyle = '#e8eef0'; ctx.fillText(Math.ceil(player.deadT) + ' 秒後在機械臺復活', W / 2, H / 2 + 16);
+    ctx.textAlign = 'left';
+  }
 }
 
 /* ───────── 雲圖對戰（5 打 5）─────────
@@ -5569,7 +5576,7 @@ const vsRoleOf = (u) => (u.level === 'elite' && (VS_ELITE[vsUnitDef(u).id] || {}
 const VS_TEAMCOL = { blue: '#4aa8ff', red: '#ff5a50' };
 const VS_TEAMNAME = { blue: '藍隊', red: '紅隊' };
 let vs = null, vsHitBy = null, vsLobby = null;
-const vsDead = () => !!(player && ((vs && player.deadT > 0) || player.defDown));   // 對戰倒下等待重生／滅星行動倒下觀戰
+const vsDead = () => !!(player && (((vs || drillMode) && player.deadT > 0) || player.defDown));   // 演習：倒下 10 秒後復活   // 對戰倒下等待重生／滅星行動倒下觀戰
 const vsRange = (D) => bulletRange(D, false);
 const ELITE_SKIP = ['deagle', 'ots14'];   // 精銳 AI 不會選的人形（上限太低）
 const vsRandId = (lv) => { const ids = Object.keys(CHARACTERS).filter((id) => lv !== 'elite' || !ELITE_SKIP.includes(id)); return ids[Math.floor(Math.random() * ids.length)]; };
@@ -9527,6 +9534,7 @@ function drillTick(dt) {
   if (drillPend) { drillPend = false; drillReset(); heliReset(); }
   heliTick(dt);   // 偵察直升機
   drillNpcTick(dt);   // NPC 小兵
+  drillReviveTick(dt);   // 倒下的人形、擴編：10 秒後復活
   if ($('defBlock').hidden) { $('defBlock').hidden = false; updDrillHud(); }
   for (const o of drillJars()) if (o.gone && gameTime >= o.backT) { o.gone = false; o.noHit = false; }   // 30 秒後原地出現
   if (player.harvT > 0) {   // 採集中
@@ -9570,7 +9578,35 @@ function drillLanePts(s, lane) {   // 基地出口 → 中線：沿著路的路�
 }
 const drillAllyNpcs = () => drillNpcs.filter((n) => n.side === DRILL_SIDE && !n.dead && n.hp > 0);
 const drillAliveOf = (s) => drillNpcs.filter((n) => n.side === s && !n.dead && n.hp > 0);
-function drillNpcReset() { drillNpcs = []; drillSquads = []; drillNpcT = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillNpcSpawn(s, DNPC.max); }
+// 倒下的人形（玩家、擴編）：10 秒後在自己基地的機械臺復活
+const DRILL_REVIVE = 10;
+let drillDownClones = [];
+const drillRevivePt = (s = DRILL_SIDE) => ({ x: s * (drillHW() - 465), y: -810 });   // 機械臺（要塞和醫療帳篷中間的鋼板地台）
+function drillPlayerDown() {
+  player.hp = 0; player.deadT = DRILL_REVIVE; player.invT = 999; player.dodgeT = 0; player.buffT = 0; player.harvT = 0; player.harvJar = null; player.crystal = false;
+  burst(player.x, player.y, '#ff8f83', 24); floatText(player.x, player.y - 70, cfg.name + ' 倒下', '#ff8f83'); updateHp();
+}
+function drillCloneDown(c) { if (!drillDownClones.some((d) => d.c === c)) drillDownClones.push({ c, t: gameTime + DRILL_REVIVE }); }
+function drillReviveTick(dt) {
+  const R = drillRevivePt();
+  if (player.deadT > 0) {
+    player.invT = 999; player.deadT -= dt;
+    if (player.deadT <= 0) {
+      const p = nightSpot(R.x + rand(-60, 60), R.y + rand(-40, 40), player.r);
+      Object.assign(player, { x: p.x, y: p.y, hp: player.maxHp, ammo: cfg.weapon.magazine, reload: 0, shield: 0, gold: [], effects: [], invT: 2, deadT: 0, dodgeT: 0, buffT: 0, prone: 0, skillArmed: false });
+      cam = { x: p.x, y: p.y }; renderEffects(true); updateHp(); updateAmmo(); updateSkill(); burst(p.x, p.y, '#8fc4ff', 16); floatText(p.x, p.y - 56, '復活', '#8fc4ff');
+    }
+  }
+  for (let i = drillDownClones.length - 1; i >= 0; i--) {
+    const d = drillDownClones[i]; if (gameTime < d.t) continue;
+    drillDownClones.splice(i, 1); const c = d.c; if (clones.length >= CLONE.maxCount) continue;
+    const p = nightSpot(R.x + rand(-80, 80), R.y + rand(-50, 50), c.r);
+    Object.assign(c, { x: p.x, y: p.y, hp: c.maxHp, invT: 2, dodgeT: 0, shot: 0, effects: [], trail: [], moving: false, aiming: false, shield: 0 });
+    const used = new Set(clones.map((k) => k.slot)); c.slot = CLONE_SLOTS.find((sl) => !used.has(sl)) || c.slot;
+    clones.push(c); burst(p.x, p.y, '#53dfcb', 14); floatText(p.x, p.y - 50, '擴編復活', '#53dfcb'); updateParts();
+  }
+}
+function drillNpcReset() { drillDownClones = []; drillNpcs = []; drillSquads = []; drillNpcT = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillNpcSpawn(s, DNPC.max); }
 function drillNpcSpawn(s, k) {
   const used = new Set(drillNpcs.filter((n) => !n.dead && n.hp > 0).map((n) => n.def.id));
   const pool = NPC_POOL.concat(NPC_EXTRA).filter((id) => NPC_DEFS[id] && NPC_DEFS[id].tier !== 'high' && !used.has(id)).sort(() => Math.random() - 0.5);
@@ -9664,12 +9700,24 @@ function drillNpcTick(dt) {
     }
     let far = M.some((m) => m !== L && Math.hypot(m.x - L.x, m.y - L.y) > 320);   // 隊員落後：帶頭者等一下（最多等 3 秒，卡住的隊員自己找路跟上）
     S.farT = far ? (S.farT || 0) + dt : 0; if (S.farT > 3) far = S.farT % 6 < 3;
+    if (fight) {   // 戰鬥中：解除隊形，各自去打附近的敵人（已經在射程內的由 npcStep 開火）
+      const foes = S.side === DRILL_SIDE ? enemies.filter((e) => e.hp > 0 && !e.dummy) : drillSeers();
+      for (const m of M) {
+        m.walkMul = 1; if (m.engaged) continue;
+        let t = null, bd = 900; for (const e of foes) { const d = Math.hypot(e.x - m.x, e.y - m.y); if (d < bd) { bd = d; t = e; } }
+        if (t && bd > m.def.lockRange * 0.8) drillNav(m, t); else { m.hx = m.x; m.hy = m.y; }
+      }
+      continue;
+    }
+    const vmin = Math.min(...M.map((m) => m.def.speed));   // 帶頭者照最慢的隊員走，跑得快的人跟著放慢，不會一直加速減速
     for (const m of M) {
-      if (m === L) { if (fight || far || !S.goal) { m.hx = m.x; m.hy = m.y; m.nav = null; } else drillNav(m, S.goal); continue; }
+      if (m === L) { m.walkMul = vmin / m.def.speed; if (far || !S.goal) { m.hx = m.x; m.hy = m.y; m.nav = null; } else drillNav(m, S.goal); continue; }
       const h = S.goal ? Math.atan2(S.goal.y - L.y, S.goal.x - L.x) : (S.side > 0 ? Math.PI : 0), k = m.slot % 2 ? 1 : -1;
       const o = { x: L.x - Math.cos(h) * 70 - Math.sin(h) * 55 * k, y: L.y - Math.sin(h) * 70 + Math.cos(h) * 55 * k };
       if (mapSolidAt(o.x, o.y, 16)) { o.x = L.x; o.y = L.y; }   // 隊形位置在障礙物裡：直接跟著帶頭者
-      if (Math.hypot(m.x - o.x, m.y - o.y) < 30) { m.hx = m.x; m.hy = m.y; } else drillNav(m, o);
+      const dd = Math.hypot(m.x - o.x, m.y - o.y), lv = L.moving ? vmin : 0;   // 跟上帶頭者的速度：落後才稍微加快，接近隊形位置就慢慢對齊
+      m.walkMul = clamp((lv * (dd > 120 ? 1.3 : 1) + Math.max(0, dd - 20) * 1.2) / m.def.speed, 0.15, 1);
+      if (dd < 18) { m.hx = m.x; m.hy = m.y; } else drillNav(m, o);
     }
   }
   // 沒有小隊的人：集合、閒晃等待、撤退、補血
@@ -9696,7 +9744,6 @@ function drillNpcTick(dt) {
     }
     if (n.st !== 'wait') n.walkMul = 1;
   }
-  for (const n of drillNpcs) if (n.squad) n.walkMul = 1;
   for (const n of drillNpcs) if (!n.npcFoe && !n.dead) npcStep(n, dt, false);   // 藍方（友方）NPC；紅方 NPC 在敵人迴圈裡跑
 }
 function drillDrawWorld() {   // 花罐腳下的提示圈
@@ -9725,6 +9772,8 @@ function drillDrawOver() {   // 頭上：採集進度條、「攜帶晶體」
    ・巡邏 90 秒（飛進中央區域才開始算）→ 飛回停機坪降落
    ・被偵察的敵人：顯示在小地圖上、跑出畫面時邊緣有紅色箭頭；連續被偵察 5 秒 → 易傷 10%（擺脫偵察或直升機返回就消失）
    ・直升機本身：生命 500、裝甲 10、迴避 20%（演習裡不能被攻擊）；最高速度 380，加速 5 秒到全速、減速 3 秒停下 */
+const drillSeers = () => [...friendlyUnits().filter((u) => u && u.hp > 0 && !u.dead), ...drillAllyNpcs()];   // 演習的視野：自己、擴編、隊友、NPC 小兵
+const drillSeen = (e, S = drillSeers()) => !!e.heliSeen || S.some((u) => Math.hypot(e.x - u.x, e.y - u.y) < DRILL_SEE);
 const DRILL_SEE = 800;   // 演習的小地圖：自己和隊友「看得到」的距離（大約一個畫面）
 const HELI = { cost: 100, patrol: 90, hp: 500, armor: 10, evade: 0.2, vmax: 380, accT: 5, decT: 3, sight: 900, keep: 500, vulnAfter: 5, vuln: 0.1,
   rect: { x0: -1700, x1: 1700, y0: -1500, y1: 1500 }, alt: 150, liftT: 2.5, turn: 1.8 };
@@ -15132,6 +15181,7 @@ function burnTick(u, x) {
   if (u === player) { player.hp = Math.max(0, player.hp - loss); updateHp(); return; }
   u.hp -= loss;
   if (u.hp <= 0 && clones.includes(u)) {
+    if (drillMode) drillCloneDown(u);
     clones.splice(clones.indexOf(u), 1); player.cloneDeaths = (player.cloneDeaths || 0) + 1; clones.forEach((k, i) => { k.slot = CLONE_SLOTS[i]; });
     burst(u.x, u.y, '#ff8f83', 14); floatText(u.x, u.y - 30, '分身陣亡', '#ff8f83'); updateParts();
   }
@@ -17400,6 +17450,7 @@ function damageClone(c, amount, pierce, armorPen = 0) {
     if (vs && c.lastHitBy && !c.lastHitBy.guard) { const K = c.lastHitBy.lead || c.lastHitBy; if (K.fighter && K.vsTeam !== vs.myTeam) { vsGiveParts(K, VS.cloneBounty); vsStat(K).ck++; } }   // 對戰：房主的擴編被擊殺 → 對方得 2 個零件
     if (isDef() && c.nightAlly) defAllyDown(c);   // 滅星行動：隊友倒下要登記到復活台
     if (c.nightAlly) colAllyDown(c);   // 塌縮之谷：10 秒後復活
+    if (drillMode) drillCloneDown(c);   // 演習：10 秒後在機械臺復活
     clones.splice(clones.indexOf(c), 1); player.cloneDeaths = (player.cloneDeaths || 0) + 1;   // 56-1式被動用
     // 剩下的分身補位
     clones.forEach((k, i) => { k.slot = CLONE_SLOTS[i]; });
@@ -22750,6 +22801,7 @@ function update(dt) {
   if (team && team.cd > 0) { team.cd = Math.max(0, team.cd - dt); updateSwap(); }
   if (netHosting() && isDef()) netSnapDef(dt);   // 滅星行動連線：送快照給加入的玩家
   if (player.hp <= 0 && vs) { if (!(player.deadT > 0)) vsHumanDown(); }   // 對戰：倒下 5 秒後重生
+  else if (player.hp <= 0 && drillMode) { if (!(player.deadT > 0)) drillPlayerDown(); }   // 演習：倒下 10 秒後在機械臺復活
   else if (player.hp <= 0) {
     // 亂序戰事：出擊中的人形倒下 → 另一名還活著就自動換上
     if (isDef()) defPlayerDown();   // 滅星行動：倒下後觀戰，等隊友到復活台復活
@@ -23334,7 +23386,9 @@ function draw(t) {
   if ((state === 'play' || state === 'pause') && player) drawBigMapHud();
   if (state === 'play' && player) {
     const ax = W / 2, ay = H * VIEW3D.anchor;
+    const dSeers = drillMode ? drillSeers() : null;
     for (const e of isNight() || cine || opening ? [] : enemies) {   // 夜戰：畫面外的敵人不顯示方向（劇情動畫也不顯示）
+      if (drillMode && !drillSeen(e, dSeers)) continue;   // 演習：沒有視野的敵人不顯示方向
       const q = proj(e.x, e.y), m = 22;
       if (q.x >= m && q.x <= W - m && q.y >= m + 56 && q.y <= H - m) continue;
       const vx = q.x - ax, vy = q.y - ay;
