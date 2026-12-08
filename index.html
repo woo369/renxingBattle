@@ -709,7 +709,7 @@ const ASSETS = {"triple_crown":{"meta":{"cx":720,"cy":720,"body":[307,192,1137,9
    ═══════════════════════════════════════════════════════════════ */
 const CHARACTER_BASE = {
   radius: 20,                    // 碰撞半徑
-  crit: 0,                       // 基礎暴擊率（暴擊傷害 ×2）
+  crit: 0,                       // 基礎暴擊率（暴擊傷害 ×1.5）
   // 子彈射程＝鎖敵距離 × 倍率 ＋ rangeAdd
   // 手機版（有自動瞄準）用 rangeScale；電腦版（滑鼠手動瞄準）用 rangeScaleDesktop
   rangeScale: 1.2,
@@ -814,7 +814,7 @@ function defineCharacter(def) {
      命中（acc）：任何場合被打中的機率＝100% − 目標迴避率 ＋ 攻擊者命中率（打敵人見 enemyEvade 那幾處；打人形見 jhAccEv）
    ・數值鍵（都已接上）：ap 穿甲值（子彈穿甲＝武器 ap＋效果 ap）、spdFlat 移速 +固定值（加在基礎移速上，再吃百分比加成）、
      reloadFlat 換彈秒數 ±（只影響整匣換彈，最少 0.5 秒）、dmgFlat 子彈傷害 +固定值（加在每發傷害上，再吃傷害加成）、
-     critDmg 暴擊傷害 +X（暴擊倍率 ×2 → ×(2＋X)，例如 +25% → ×2.25）、
+     critDmg 暴擊傷害 +X（暴擊倍率 ×1.5 → ×(1.5＋X)，例如 +25% → ×1.75）、
      cdr 技能冷卻 ±（−0.5＝冷卻減半，目前只有連鎖狂獵讀取；做新模式時可以接到其他技能）、
      visPct 夜晚視野半徑 +N%（見 visionOf）
      dodgeFlat 閃避值 +N（直接加在原始閃避值上：迴避率、閃避冷卻、閃避次數全部照新的閃避值重算；見 dodgeOf）
@@ -3534,7 +3534,7 @@ const SCORP = { ...LION,
 // 九頭蛇：三階普通敵人，四足機甲。一門主砲＋上方兩挺高速機槍；停下／起步要時間，只在站定時用主砲開火。
 // 每打完兩輪彈匣，用上方機槍掃射：2 秒內 16 發（每發 5，命中時移動速度 −20% 持續 2 秒，不疊加、只重設時間），之後才換彈。擊殺掉 3 個零件
 const HYDRA_VULN = { pct: 0.1, time: 2 };   // 九頭蛇主砲：被擊中獲得 10% 易傷 2 秒（可疊加，再中重設時間）
-// 可疊加的易傷：每層 +pct（受到攻擊時有這個機率被暴擊、傷害 ×2），再次命中疊一層並重設時間
+// 可疊加的易傷：每層 +pct（受到攻擊時有這個機率被暴擊、傷害 ×1.5），再次命中疊一層並重設時間
 function addVulnStack(u, V) {
   u.effects = u.effects || [];
   let ex = u.effects.find((x) => x.id === 'vuln_stack');
@@ -4860,9 +4860,9 @@ const NPC_DEFS = {
   // 第 23 號：SSG M1（高階 NPC，步槍）
   ssg: defineCharacter({
     id: 'ssg', name: 'SSG M1', sprite: 'ssg',
-    crit: 0.1, maxHp: 70, speed: 215, lockRange: 540, dodge: 41,
+    crit: 0.1, maxHp: 70, speed: 215, lockRange: 540, dodge: 31,
     armor: { value: 0, blockLow: 0, blockHigh: 0 },
-    weapon: { name: '步槍', class: 'RF', magazine: 6, pellets: 1, damage: 31, spread: 0, jitter: 0.004, speed: [1100, 1200], radius: 3, cooldown: 1 / 0.85, reloadMode: 'magazine', reload: 3, anim: 0.2, sound: 'sniper' },
+    weapon: { name: '步槍', class: 'RF', magazine: 6, pellets: 1, damage: 41, spread: 0, jitter: 0.004, speed: [1100, 1200], radius: 3, cooldown: 1 / 0.85, reloadMode: 'magazine', reload: 3, anim: 0.2, sound: 'sniper' },
     deathLine: '....',
     tier: 'high',
   }),
@@ -7199,7 +7199,7 @@ function vsHurt(u, amount, attacker, pierce) {
 function vsEDmg(b, u) {
   const n = b.segs ? b.segs.n : 1, per = b.vsBase * (b.segs ? b.segs.pct : 1) * (b.purple ? b.purpleMult : 1) * flowerMul(b.src, u) * (b.mask ? 3 : 1), vuln = effSum(u, 'vuln');
   let total = 0, anyCrit = false;
-  const cm = 2 + (b.cdm || 0);   // 暴擊倍率（裝備可加）
+  const cm = 1.5 + (b.cdm || 0);   // 暴擊倍率 150%（裝備可加）
   const SD = b.src && (b.src.def || (b.src.lead && b.src.lead.def)); b._hhi = SD ? huntHi(SD, u) : 1;
   const pn = preyOn(u); let inst = n, crits = 0;
   const mo = b.src && SD && SD.skill && SD.skill.id === 'mastiff' ? (b.src.lead || b.src) : null;   // AK-15
@@ -16900,7 +16900,7 @@ function preyOnAdd(u, sk) {
 }
 const enemyEvade0 = (e) => Math.max(0, nightEv() - nightAcc() + (e.boss ? e.evadeBoost ?? e.B.evade : e.T.evade) * (e.cmdT > gameTime ? 1.2 : 1) + (e.cmdMoveT > gameTime ? COMMANDER.orders[0].ev : 0) - (!e.fighter && e.jamUntil > gameTime ? 0.3 : 0) - (e.debuffT > 0 ? e.evadeDown || 0 : 0) - jamOf(e) - (gameTime < (e.shredUntil || 0) ? e.shredN * e.shredPer : 0) - (gameTime < (e.m327U || 0) ? e.m327N * e.m327Per : 0) + (e.fighter ? effSum(e, 'evade') : 0));
 const enemyEvade = (e) => (e.stunT > 0 ? 0 : Math.max(0, enemyEvade0(e) - 0.01 * preyN(e)));   // 被眩暈：不能迴避   // 獵物標記：每層迴避 −1%
-/* 暴擊：暴擊率＝自身暴擊率 ± 自身給予的暴擊增益 ± 他人給予的暴擊增益 ＋ 易傷，暴擊時傷害 ×2
+/* 暴擊：暴擊率＝自身暴擊率 ± 自身給予的暴擊增益 ± 他人給予的暴擊增益 ＋ 易傷，暴擊時傷害 ×1.5
    例：亨利（10%）打易傷 20% 的敵人，身上有蜂鳥給的暴擊 +25% → 10 + 25 + 20 = 55% */
 /* 傷害類型（備忘）
    一般（子彈）：可被迴避，吃護甲
@@ -16951,7 +16951,7 @@ function hitEnemy0(e, dmg, color, small, atkCrit) {
   const vuln = (e.debuffT > 0 ? e.vuln || 0 : 0) + (e.selfVuln || 0) + (e.marked ? CHARACTERS.deagle.skill.vuln : 0) + (e.heliVuln ? HELI.vuln : 0);   // 偵察直升機：連續被偵察 5 秒 → 易傷 10%   // 威懾印記的標記：易傷 10%
   const crit = Math.random() < clamp((atkCrit ?? unitCrit(player)) + vuln, 0, 1);
   hitEnemy.lastCrit = crit;
-  if (crit) dmg *= 2 + (hitEnemy.cdm || 0);   // 暴擊傷害 ×2（＋裝備的暴擊傷害加成）
+  if (crit) dmg *= 1.5 + (hitEnemy.cdm || 0);   // 暴擊傷害 150%（＋裝備的暴擊傷害加成）
   // 敵人護甲：格擋機率見 ENEMY_BLOCK
   const ar0 = Math.max(0, ((e.boss ? e.B.armor : e.T.armor) || 0) - pn) * (gameTime < (e.shockT || 0) ? Math.max(0, 1 - e.shockN * e.shockPct) : 1), blk = e.fighter ? e.def.armor : null;   // 獵物標記：每層護甲 −1（最低 0）   // 對戰的人形：用自己的格擋機率
   const tz = e.ride ? tankZone(e.ride.faceLeft ? Math.PI : 0, hitEnemy.dirA) : null;   // 人形駕駛的載具（之後的坦克對戰、AI 開坦克）：依中彈方向決定格擋機率、護甲倍率；提豐、奎鳥等敵方坦克用一般的護甲規則
