@@ -3872,7 +3872,7 @@ const ENGINEER = { ...ENEMY,
   speed: 160, carryRun: 1.5, // 帶著拔摩之筆去部署時加速跑
   contactDmg: 10,            // 碰撞傷害 10
   magazine: 0, fireCooldown: 99,
-  minAllies: 2,              // 場上帕拉蒂斯友軍幾個以上才部署
+  minAllies: 1,              // 場上有帕拉蒂斯友軍（幾個以上）就跑去友軍旁邊部署
   repair: { r: 700, below: 0.6, time: 2, heal: 0.2, shield: 30, reach: 60 },
   barY: 84,
   dropParts: 1 };
@@ -11355,7 +11355,7 @@ function enemyRows(it) {
   if (T.ai === 'engr') {
     const R = T.repair;
     return [['生命', T.hp], ['迴避率', pct(T.evade || 0)], ['移動速度', T.speed + '（帶著拔摩之筆去部署時 ×' + T.carryRun + '）'], ['攻擊', '無'], ['碰撞傷害', T.contactDmg],
-      ['部署', '場上帕拉蒂斯友軍 ' + T.minAllies + ' 個以上 → 放下拔摩之筆'], ['維修', R.r + ' 內生命低於 ' + pct(R.below) + ' 的機甲／機械：' + R.time + ' 秒，恢復 ' + pct(R.heal) + ' 生命＋' + R.shield + ' 護盾'], ['擊殺掉落', '零件 ×' + T.dropParts]];
+      ['部署', (T.minAllies > 1 ? '場上帕拉蒂斯友軍 ' + T.minAllies + ' 個以上' : '場上有帕拉蒂斯友軍') + ' → 跑到友軍旁邊放下拔摩之筆'], ['維修', R.r + ' 內生命低於 ' + pct(R.below) + ' 的機甲／機械：' + R.time + ' 秒，恢復 ' + pct(R.heal) + ' 生命＋' + R.shield + ' 護盾'], ['擊殺掉落', '零件 ×' + T.dropParts]];
   }
   if (T.ai === 'pen') {
     const A = T.aura;
