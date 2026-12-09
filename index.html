@@ -9512,8 +9512,8 @@ const M2KID = { name: 'M2小將', pack: 'm2kid', hp: 100, speed: 100, home: { x:
 const HK416KID = { name: 'HK-416小將', pack: 'hk416kid', hp: 100, speed: 100, home: { x: -1235, y: -470 }, roam: 110, r: 16 };   // HK-416 小將：重裝小隊營地前面閒晃
 let trainKid = null, trainKids = [];
 // 演習：車庫旁邊閒晃的小將（每場隨機一個）；櫃臺小將的載入狀態每場重設（素材在結算時可能被釋放）
-// VHS小將：走路、待機，另外有坐下（s01）、睡覺（z01）兩個姿勢（poses：停下來待機時偶爾坐下或睡一下）；威士忌VHS小將＝VHS 換裝版，只有走路、待機
-const VHSKID = { name: 'VHS小將', pack: 'vhskid', hp: 100, speed: 90, r: 16, poses: ['sit', 'sleep'] };
+// VHS小將：走路、待機、睡覺（z01：停下來待機時偶爾睡一下）；坐下（s01）素材已做好但先不開放；威士忌VHS小將＝VHS 換裝版，只有走路、待機
+const VHSKID = { name: 'VHS小將', pack: 'vhskid', hp: 100, speed: 90, r: 16, poses: ['sleep'] };   // 坐下（s01）先不用：平地上坐著很突兀，之後有椅子之類的再開放
 const WHISKYKID = { name: '威士忌VHS小將', pack: 'whiskykid', hp: 100, speed: 90, r: 16 };
 const KID_SAME = { whiskykid: 'vhskid' };   // 同一個人的不同版本：同陣營裡算同一個小將（不會同時出現）
 const DRILL_KIDS = [AT4KID, AGSKID, RPGKID, M2KID, HK416KID, VHSKID, WHISKYKID];
@@ -9562,7 +9562,7 @@ function drillUse() {
   if (!player.crystal && drillNearBank()) { $('drillShop').hidden = false; renderDrillShop(); return; }   // 軍火補給處
   if (!player.crystal && drillNearRecruit()) { drillTentUp(DRILL_SIDE, player); return; }   // 招募帳篷：升級
   if (player.crystal) { floatText(player.x, player.y - 80, '已經帶著晶體了', '#ff8f83'); return; }
-  const o = drillNearJar(); if (o && o.harvBy && !o.harvBy.dead && o.harvBy.hp > 0 && drillNpcs.includes(o.harvBy)) { floatText(player.x, player.y - 80, '採礦員正在採這一罐', '#ff8f83'); return; }
+  const o = drillNearJar(); if (o && o.harvBy && !o.harvBy.dead && o.harvBy.hp > 0 && (drillNpcs.includes(o.harvBy) || (o.harvBy.aiMine && drillAIs.some((f) => f.mineP === o.harvBy)))) { floatText(player.x, player.y - 80, '採礦員正在採這一罐', '#ff8f83'); return; }
   if (!o) { if (heliNearPad()) heliLaunch(); else if (drillNearTent()) drillSummonPro(); return; }
   player.harvT = DRILLR.harvT; player.harvJar = o;
 }
@@ -9876,18 +9876,26 @@ const DRILL_PRO_DEF = defineCharacter({
   deathLine: '',
 });
 const DPRO = { parts: 10, cores: 1, harvMul: 2, useR: 130 };
-const drillProOf = () => drillNpcs.find((n) => n.pro && !n.dead && n.hp > 0);
+const drillProOf = (s = DRILL_SIDE) => drillNpcs.find((n) => n.pro && n.side === s && !n.dead && n.hp > 0);
 const drillTentPt = (s = DRILL_SIDE) => { const c = drillPt(s, 'camp'); return { x: c.x + s * 210, y: c.y - 25 }; };   // 營區靠基地內側那頂帳篷的門口
 const drillNearTent = () => { const t = drillTentPt(); return Math.hypot(player.x - t.x, player.y - t.y) < DPRO.useR; };
-function drillSummonPro() {
-  if (drillProOf()) { floatText(player.x, player.y - 80, '專業採礦員已經在工作了（最多一名）', '#ff8f83'); return; }
-  if (partCount < DPRO.parts || (player.dCores || 0) < DPRO.cores) { floatText(player.x, player.y - 80, '需要 ' + DPRO.parts + ' 零件、' + DPRO.cores + ' 核心', '#ff8f83'); return; }
-  partCount -= DPRO.parts; player.dCores -= DPRO.cores; updateParts(); updDrillHud(); sfx.reload();
+function drillSummonPro(s = DRILL_SIDE, who = player) {   // who＝玩家或 AI 指揮型（扣它自己的零件、核心）
+  const me = who === player;
+  if (drillProOf(s)) { if (me) floatText(player.x, player.y - 80, '專業採礦員已經在工作了（最多一名）', '#ff8f83'); return; }
+  const pc = me ? partCount : who.dParts || 0, cc = me ? player.dCores || 0 : who.dCores || 0;
+  if (pc < DPRO.parts || cc < DPRO.cores) { if (me) floatText(player.x, player.y - 80, '需要 ' + DPRO.parts + ' 零件、' + DPRO.cores + ' 核心', '#ff8f83'); return; }
+  if (me) { partCount -= DPRO.parts; player.dCores -= DPRO.cores; updateParts(); updDrillHud(); sfx.reload(); } else { who.dParts -= DPRO.parts; who.dCores -= DPRO.cores; }
   ensurePack('drillpro').then(() => {
-    if (!drillMode || state !== 'play') return;
-    const t = drillTentPt(), p = nightSpot(t.x, t.y, 18), D = DRILL_PRO_DEF;
-    const n = npcMake('ssg', p.x, p.y, { drill: true, pro: true, side: DRILL_SIDE, st: 'pick', allyNpc: true, joined: true, hp: D.maxHp, maxHp: D.maxHp, crystal: false });
-    n.def = D; n.ammo = 0; drillNpcs.push(n); burst(p.x, p.y, '#c9a8ff', 14); floatText(p.x, p.y - 70, '專業採礦員報到', '#c9a8ff');
+    if (!drillMode || state !== 'play' || drillProOf(s)) return;
+    const t = drillTentPt(s), p = nightSpot(t.x, t.y, 18), D = DRILL_PRO_DEF, base = { drill: true, pro: true, side: s, st: 'pick', crystal: false, faceLeft: s > 0 };
+    let n;
+    if (s === DRILL_SIDE) { n = npcMake('ssg', p.x, p.y, { ...base, allyNpc: true, joined: true, hp: D.maxHp, maxHp: D.maxHp }); n.def = D; n.ammo = 0; }
+    else {   // 紅方的專業採礦員（敵方 NPC，沒有攻擊能力）
+      const T = { ...ENEMY, name: D.name, hp: D.maxHp, radius: 16, evade: evadeRate(D), magazine: 0, sprite: D.sprite, armor: 0 };
+      n = { ...base, T, npcFoe: true, def: D, x: p.x, y: p.y, hx: p.x, hy: p.y, r: 16, hp: D.maxHp, maxHp: D.maxHp, ammo: 0, reloadT: 0, cool: 99, atkT: 9, dodgeT: 0, dodgeCd: 0, pose: 'stand', poseT: 0, stepT: 0, rollT: 0, invT: 0.6, angle: Math.PI, touchCd: 0, phase: 0, moving: false, effects: [] };
+      enemies.push(n);
+    }
+    drillNpcs.push(n); burst(p.x, p.y, '#c9a8ff', 14); floatText(p.x, p.y - 70, '專業採礦員報到', s === DRILL_SIDE ? '#c9a8ff' : '#ffaaa0');
   }).catch(() => {});
 }
 function drillMinerTick(dt) {
@@ -9896,13 +9904,13 @@ function drillMinerTick(dt) {
     if (!n) { if (drillMinerT[s] == null) drillMinerT[s] = DMIN.respawn; if ((drillMinerT[s] -= dt) <= 0) { drillMinerT[s] = null; drillMinerSpawn(s); } continue; }
     drillMinerT[s] = null; drillMinerStep(n, s, dt);
   }
-  const P = drillProOf(); if (P) drillMinerStep(P, DRILL_SIDE, dt);   // 專業採礦員
+  for (const s of [-1, 1]) { const P = drillProOf(s); if (P) drillMinerStep(P, s, dt); }   // 專業採礦員（兩邊）
 }
 function drillMinerStep(n, s, dt) {   // 採礦員共用：挑罐子 → 沿上路上坡道 → 採集 → 帶回營區
   n.walkMul = 1;
   const J = n.jar;
   if (n.st === 'pick') {   // 挑一個沒人在採、離自己基地最近的罐子
-    const live = (u) => u && u !== n && !u.dead && u.hp > 0 && drillNpcs.includes(u);
+    const live = (u) => u && u !== n && !u.dead && u.hp > 0 && (drillNpcs.includes(u) || (u.aiMine && drillAIs.some((f) => f.mineP === u)));   // AI 指揮型採礦的代理物件也算
     const list = drillJars().filter((o) => !o.gone && !live(o.minerBy) && !live(o.harvBy) && player.harvJar !== o);   // 別人預約、正在採、玩家正在採的都不挑
     if (!list.length) { const c = drillPt(s, 'camp'); drillNav(n, c); return; }   // 全部採光：回營區等
     const o = list.sort((a, b) => s * b.x - s * a.x)[0]; o.minerBy = n; n.jar = o;
@@ -9928,44 +9936,55 @@ function drillMinerStep(n, s, dt) {   // 採礦員共用：挑罐子 → 沿上�
     }
   }
 }
-/* ───────── 演習：AI 人形（雙方各一名，用雲圖對戰的精銳 AI 操作） ─────────
-   ・藍方：跟玩家同一隊（放在 clones 裡，旗標 drillAI＋nightAlly，不跟著玩家走）；紅方：敵方人形（放在 enemies 裡，fighter）
-   ・人形每場隨機，不會跟玩家、彼此重複；生命一樣是 3 倍
-   ・行為：選一條路（上路／下路）沿路推進，過中線推到對方的砲擊陣地前就在那附近打；看到敵人照對戰 AI 的方式打（走位、閃避、放技能）
-     生命 < 35% 回醫療帳篷補到 95% 再出發；倒下 10 秒後在自己基地的機械臺復活
-   ・紅方的 AI 會撿路上的核心，核心 ≥ 5 而且紅方電池 ≥ 100 就回招募帳篷升級（藍方的帳篷由玩家升級） */
+/* ───────── 演習：AI 人形（7 打 7：藍方＝玩家＋6 名 AI、紅方＝7 名 AI；用雲圖對戰的精銳 AI 操作） ─────────
+   ・藍方 AI：跟玩家同一隊（放在 clones 裡，旗標 drillAI＋nightAlly，不跟著玩家走）；紅方：敵方人形（放在 enemies 裡，fighter）
+   ・人形每場隨機，13 名 AI 彼此不重複、也不跟玩家重複；生命一樣是 3 倍；倒下 10 秒後在自己基地的機械臺復活
+   ・每隊一名「指揮型」（從移動速度最快的幾名裡抽），其餘是「作戰型」
+   ・作戰型：選一條路（上路／下路）沿路推進，過中線推到對方的砲擊陣地前就在那附近打；看到敵人照對戰 AI 的方式打（走位、閃避、放技能）
+     生命 < 35% 回醫療帳篷補到 95% 再出發；沒有敵人時會順路撿附近（450 內）的零件、核心
+   ・指揮型：做本來由玩家做的、提升整隊的事 —— 召喚專業採礦員（10 零件＋1 核心）、升級招募帳篷（5 核心＋100 電池）、啟動偵察直升機（100 電池）；
+     偶爾自己去採一罐晶體送回營區；平常在自己這半場撿零件、核心（1200 內）。對戰鬥不積極：生命 < 70% 或跑到對方半場被打 → 撤回營區（邊退邊還擊）；生命 < 50% 回醫療帳篷
+   ・AI 撿到的零件、核心是自己的（f.dParts、f.dCores）；電池是全隊共用 */
 const DRILL_VS = { myTeam: 'blue', night: true, drill: true, intel: {}, score: { blue: 0, red: 0 }, fighters: [], guards: [], feed: [] };
-const DAI = { heal: 0.35, healed: 0.95, wpR: 150, coreR: 650, level: 'elite' };
+const DAI = { n: { '-1': 6, '1': 7 }, heal: 0.35, healed: 0.95, wpR: 150, itemR: 450, level: 'elite', fastPool: 8,
+  cmd: { heal: 0.5, flee: 0.7, itemR: 1200, mineEvery: 45, mineP: 0.5, roamT: [6, 10] } };
 let drillAIs = [];
-function drillAiPick(n) {   // 隨機挑 n 名不重複、也不跟玩家重複的人形（不含重裝小隊、協議同歸）
-  const ids = Object.keys(CHARACTERS).filter((id) => { const D = CHARACTERS[id]; return id !== cfg.id && D && !D.squad && !D.proto && D.weapon && D.weapon.class !== 'PROTO' && D.assets && !D.mech; });
-  return ids.sort(() => Math.random() - 0.5).slice(0, n);
-}
+const drillAiOf = (s) => drillAIs.filter((f) => f.dside === s);
 function drillAiReset() {
+  for (const f of drillAIs) drillAiRelease(f);
   clones = clones.filter((c) => !c.drillAI); enemies = enemies.filter((e) => !e.drillAI); drillAIs = [];
-  const ids = drillAiPick(2);
-  [-1, 1].forEach((s, i) => {
-    const D = CHARACTERS[ids[i]]; if (!D) return;
-    ensurePack(packOf(D.assets)).then(() => { if (!drillMode || state !== 'play') return; const f = drillAiMake(D, s); drillAIs.push(f); drillAiPlace(f); }).catch(() => {});
+  const ok = Object.keys(CHARACTERS).filter((id) => { const D = CHARACTERS[id]; return id !== cfg.id && D && !D.squad && !D.proto && D.weapon && D.weapon.class !== 'PROTO' && D.assets && !D.mech; });
+  const fast = ok.slice().sort((a, b) => CHARACTERS[b].speed - CHARACTERS[a].speed).slice(0, DAI.fastPool).sort(() => Math.random() - 0.5);
+  const cmd = { '-1': fast[0], '1': fast[1] }, rest = ok.filter((id) => id !== fast[0] && id !== fast[1]).sort(() => Math.random() - 0.5);
+  const team = { '-1': [cmd[-1], ...rest.splice(0, DAI.n[-1] - 1)], '1': [cmd[1], ...rest.splice(0, DAI.n[1] - 1)] };
+  for (const s of [-1, 1]) team[s].forEach((id, i) => {
+    const D = CHARACTERS[id]; if (!D) return;
+    ensurePack(packOf(D.assets)).then(() => { if (!drillMode || state !== 'play') return; const f = drillAiMake(D, s, i === 0); drillAIs.push(f); drillAiPlace(f); }).catch(() => {});
   });
 }
-function drillAiMake(D, s) {
+function drillAiMake(D, s, cmd) {
   const mh = D.maxHp * DRILL_HP;
   let f;
   if (s === DRILL_SIDE) { f = makePlayer(D); Object.assign(f, { clone: true, nightAlly: true, eliteAI: true, level: DAI.level, slot: CLONE_SLOTS[0], trail: [], name: D.name }); }
   else { const V0 = vs; vs = DRILL_VS; try { f = vsMakeFighter(D.id, DAI.level, 'red', 0); } finally { vs = V0; } f.T.hp = mh; }
-  Object.assign(f, { drillAI: true, dside: s, hp: mh, maxHp: mh, dCores: 0 });
+  Object.assign(f, { drillAI: true, dside: s, cmd: !!cmd, hp: mh, maxHp: mh, dCores: 0, dParts: 0, mineCd: 0 });
   return f;
 }
 function drillAiPlace(f) {   // 出現／復活：自己基地的機械臺
-  const p = nightSpot(drillRevivePt(f.dside).x + rand(-60, 60), drillRevivePt(f.dside).y + rand(-40, 40), f.r), D = f.def;
+  const R = drillRevivePt(f.dside), p = nightSpot(R.x + rand(-90, 90), R.y + rand(-60, 60), f.r), D = f.def;
   Object.assign(f, { x: p.x, y: p.y, hp: f.maxHp, dead: false, deadAt: 0, ammo: D.weapon.magazine, reload: 0, reloadT: 0, cool: 0, invT: 2, dodgeT: 0, buffT: 0, shield: 0, gold: [], effects: [], stunT: 0, prone: 0,
-    target: null, goal: null, route: null, wp: 0, goHeal: false, nav: null, moving: false, aiming: false, shot: 0, charges: dodgeCharges(D.dodge), chargeT: 0, skillCd: 1 + Math.random() * 3 });
+    target: null, goal: null, route: null, wp: 0, goHeal: false, nav: null, moving: false, aiming: false, shot: 0, charges: dodgeCharges(D.dodge), chargeT: 0, skillCd: 1 + Math.random() * 3, task: null, mineP: null, roam: null });
   if (f.clone) { if (!clones.includes(f)) clones.push(f); } else if (!enemies.includes(f)) enemies.push(f);
   burst(f.x, f.y, f.dside === DRILL_SIDE ? '#8fc4ff' : '#ff9a8a', 14);
 }
-function drillAiDown(f) {   // 倒下：10 秒後在機械臺復活
+function drillAiRelease(f) {   // 放掉正在採的罐子（倒下、放棄採礦）
+  const M = f.mineP; if (!M) return;
+  if (M.jar) { if (M.jar.minerBy === M) M.jar.minerBy = null; if (M.jar.harvBy === M) M.jar.harvBy = null; }
+  f.mineP = null;
+}
+function drillAiDown(f) {   // 倒下：10 秒後在機械臺復活（身上的晶體不見）
   if (f.dead) return;
+  drillAiRelease(f);
   f.dead = true; f.hp = 0; f.deadAt = gameTime + DRILL_REVIVE; f.target = null;
   const i = enemies.indexOf(f); if (i >= 0) enemies.splice(i, 1);
   const j = clones.indexOf(f); if (j >= 0) clones.splice(j, 1);
@@ -9983,31 +10002,69 @@ function drillAiTick(f, dt) {   // 在對戰沙盒裡跑一次 AI（藍方由 up
     if (f.clone) { f.reload = f.reloadT; f.curSpeed = f.moving ? f.def.speed : 0; f.backward = f.moving && Math.cos(f.angle - f.moveAngle) < 0; }
   } finally { vs = V0; aiAllies = A0; }
 }
-function drillAiStep(dt) {   // 每幀：紅方 AI、復活、紅方撿核心
+function drillAiStep(dt) {   // 每幀：紅方 AI 的行動、復活、撿東西、指揮型的工作與採礦
   for (const f of drillAIs) {
     if (!f.dead && f.clone && (f.hp <= 0 || !clones.includes(f))) drillAiDown(f);
     if (!f.dead && !f.clone && (f.hp <= 0 || !enemies.includes(f))) drillAiDown(f);
     if (f.dead) { if (gameTime >= f.deadAt) drillAiPlace(f); continue; }
     if (!f.clone) drillAiTick(f, dt);
-    const M = drillPt(f.dside, 'med');   // 醫療帳篷（藍方 AI 由原本的醫療迴圈處理）
+    const s = f.dside, M = drillPt(s, 'med');   // 醫療帳篷（藍方 AI 由原本的醫療迴圈處理）
     if (!f.clone && f.hp < f.maxHp && Math.hypot(f.x - M.x, f.y - M.y) < DRILLR.healR) { f.hp = Math.min(f.maxHp, f.hp + f.maxHp * DRILLR.heal * dt); f.healT = gameTime + 0.2; }
-    if (f.dside !== DRILL_SIDE) for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - f.x, c.y - f.y) < f.r + 20) { defCores.splice(i, 1); f.dCores = (f.dCores || 0) + 1; burst(c.x, c.y, '#ff9a8a', 8); } }
-    if (f.dside !== DRILL_SIDE && f.wantTent) { const k = drillRecruiter(f.dside) || drillRecruitPt(f.dside); if (Math.hypot(f.x - k.x, f.y - k.y) < DTENT.useR) { drillTentUp(f.dside, f); f.wantTent = false; } }
+    for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (Math.hypot(p.x - f.x, p.y - f.y) < f.r + 20) { parts.splice(i, 1); f.dParts++; burst(p.x, p.y, '#f9cf70', 6); } }   // 撿零件
+    for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - f.x, c.y - f.y) < f.r + 20) { defCores.splice(i, 1); f.dCores++; burst(c.x, c.y, '#7fd4ff', 8); } }   // 撿核心
+    if (f.cmd) drillCmdWork(f, dt);
   }
+}
+const drillAiItem = (f, R) => { let it = null, bd = R; for (const o of defCores) { const d = Math.hypot(o.x - f.x, o.y - f.y) * 0.7; if (d < bd) { bd = d; it = o; } } for (const o of parts) { const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < bd) { bd = d; it = o; } } return it; };   // 最近的零件／核心（核心優先一點）
+function drillCmdTask(f) {   // 指揮型：現在該做哪件提升整隊的事（沒有就 null）
+  const s = f.dside, H = helis[s], lv = drillTentLv[s], b = drillBatt[s];
+  if (!drillProOf(s) && f.dParts >= DPRO.parts && f.dCores >= DPRO.cores) return { k: 'pro', pt: drillTentPt(s) };
+  if (lv < DTENT.max && f.dCores >= DTENT.cores && b >= DTENT.batt) { const k = drillRecruiter(s) || drillRecruitPt(s); return { k: 'tent', pt: { x: k.x, y: k.y + 30 } }; }
+  const keep = lv < DTENT.max && f.dCores >= DTENT.cores - 2 ? DTENT.batt : 0;   // 核心快湊滿了：留電池給帳篷
+  if (H && H.state === 'parked' && b >= HELI.cost + keep) return { k: 'heli', pt: H.pad };
+  return null;
+}
+function drillCmdWork(f, dt) {   // 指揮型：到定點就執行工作；採礦用一個代理物件跑採礦員的流程
+  const s = f.dside, T = f.task;
+  if (T && Math.hypot(f.x - T.pt.x, f.y - T.pt.y) < (T.k === 'heli' ? 140 : T.k === 'tent' ? DTENT.useR - 10 : DPRO.useR - 10)) {
+    if (T.k === 'pro') drillSummonPro(s, f); else if (T.k === 'tent') drillTentUp(s, f); else if (T.k === 'heli') heliLaunch(s, f);
+    f.task = null;
+  }
+  const P = f.mineP;
+  if (P) {
+    if (f.hp < f.maxHp * DAI.cmd.heal) { drillAiRelease(f); return; }   // 受傷：放棄
+    P.x = f.x; P.y = f.y; P.hp = f.hp; P.dead = false; const st0 = P.st;
+    drillMinerStep(P, s, dt);
+    f.crystal = !!P.crystal;
+    if (st0 === 'back' && P.st === 'pick') { f.mineP = null; f.crystal = false; f.mineCd = gameTime + DAI.cmd.mineEvery; }   // 送到了：這趟結束
+  } else f.crystal = false;
 }
 function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人形自己的走位目標
   const s = f.dside, go = (D) => { if (Math.hypot(D.x - f.x, D.y - f.y) < 40) return { x: D.x, y: D.y }; drillNav(f, D); return { x: f.hx, y: f.hy }; };
-  if (f.hp < f.maxHp * DAI.heal) f.goHeal = true;
+  const C = f.cmd ? DAI.cmd : null, hl = C ? C.heal : DAI.heal;
+  if (f.hp < f.maxHp * hl) f.goHeal = true;
   if (f.goHeal && f.hp >= f.maxHp * DAI.healed) { f.goHeal = false; f.route = null; }
-  if (f.goHeal) { const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 60, y: m.y + 20 }); }   // 回醫療帳篷（路上被打還是會還手）
+  if (f.goHeal) { if (f.mineP) drillAiRelease(f); const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 60, y: m.y + 20 }); }   // 回醫療帳篷（路上被打還是會還手）
+  if (C) {   // ── 指揮型
+    if (tgt && (f.hp < f.maxHp * C.flee || s * f.x < 0)) { if (f.mineP) drillAiRelease(f); return go(drillPt(s, 'camp')); }   // 不戀戰：受傷或在對方半場被打 → 撤回營區（邊退邊還擊）
+    const T = drillCmdTask(f);
+    if (f.mineP && T && f.mineP.st !== 'harv' && f.mineP.st !== 'back') drillAiRelease(f);   // 還沒開始採：有更重要的事就先去做
+    if (f.mineP) { f.task = null; return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y }; }   // 採礦中（採集、運送中的會做完）
+    f.task = T;
+    if (T) return go(T.pt);
+    if (tgt) return goal;
+    const it = drillAiItem(f, C.itemR); if (it && s * it.x > -600) return go(it);   // 自己這半場（含中線附近）的零件、核心
+    if (gameTime > f.mineCd) { f.mineCd = gameTime + 15; if (Math.random() < C.mineP && drillJars().some((o) => !o.gone)) { f.mineP = { aiMine: true, st: 'pick', x: f.x, y: f.y, hp: f.hp, r: f.r, def: f.def, walkMul: 1 }; return go(f); } }   // 偶爾去採礦
+    if (!f.roam || gameTime > f.roamUntil || Math.hypot(f.roam.x - f.x, f.roam.y - f.y) < 60) {   // 在自己這半場晃（基地出口 ～ 中線前）
+      const HW = drillHW(), x = s * rand(500, HW - DRILL.baseW), lane = Math.random() < 0.5 ? -1 : 1, y = lane * drillLaneY(x, HW) + rand(-200, 200);
+      f.roam = { x, y }; f.roamUntil = gameTime + rand(C.roamT[0], C.roamT[1]);
+    }
+    return go(f.roam);
+  }
+  // ── 作戰型
   f.grpIntent = { mode: 'attack', until: gameTime + 1 };   // 讓附近的小兵小隊跟著一起進攻
   if (tgt) return goal;   // 交戰：照對戰 AI 的走位
-  if (s !== DRILL_SIDE) {   // 紅方：升級招募帳篷、撿附近的核心
-    f.wantTent = (f.dCores || 0) >= DTENT.cores && drillBatt[s] >= DTENT.batt && drillTentLv[s] < DTENT.max;
-    if (f.wantTent) { const k = drillRecruiter(s) || drillRecruitPt(s); return go({ x: k.x, y: k.y + 30 }); }
-    let c = null, bd = DAI.coreR; for (const o of defCores) { const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < bd) { bd = d; c = o; } }
-    if (c) return go(c);
-  }
+  const it = drillAiItem(f, DAI.itemR); if (it) return go(it);   // 順路撿零件、核心
   if (!f.route) { f.lane = Math.random() < 0.5 ? -1 : 1; f.route = [...drillLanePts(s, f.lane), ...drillLanePts(-s, f.lane).reverse().slice(1, -2)]; f.wp = 0; }
   { let bi = f.wp, bd = Infinity; f.route.forEach((q, i) => { const d = Math.hypot(q.x - f.x, q.y - f.y); if (d < bd) { bd = d; bi = i; } }); if (bi > f.wp) f.wp = bi; }   // 交戰中追過頭：從最近的路點接著走，不要回頭
   while (f.wp < f.route.length - 1 && Math.hypot(f.route[f.wp].x - f.x, f.route[f.wp].y - f.y) < DAI.wpR) f.wp++;
@@ -10233,23 +10290,29 @@ const drillSeen = (e, S = drillSeers()) => !!e.heliSeen || S.some((u) => Math.hy
 const DRILL_SEE = 800;   // 演習的小地圖：自己和隊友「看得到」的距離（大約一個畫面）
 const HELI = { cost: 100, patrol: 90, hp: 500, armor: 10, evade: 0.2, vmax: 380, accT: 5, decT: 3, sight: 900, keep: 500, vulnAfter: 5, vuln: 0.1,
   rect: { x0: -1700, x1: 1700, y0: -1500, y1: 1500 }, alt: 150, liftT: 2.5, turn: 1.8 };
-let heli = null;
+let heli = null, helis = {};   // helis[-1]＝藍方、helis[1]＝紅方（紅方由 AI 指揮型啟動）；heli＝玩家這邊那台
+// 被哪一方的直升機偵察：藍方的標在敵人身上（heliSeen／heliSpotT／heliVuln，原本的欄位），紅方的標在藍方單位身上（rSeen／rSpotT／rVuln）
+const HK = (H) => H.side === DRILL_SIDE ? ['heliSeen', 'heliSpotT', 'heliVuln'] : ['rSeen', 'rSpotT', 'rVuln'];
+const heliFoes = (H) => H.side === DRILL_SIDE ? enemies.filter((e) => e.hp > 0 && !e.dummy && !e.guard) : [...(vsDead() ? [] : [player]), ...clones.filter((c) => c.hp > 0), ...drillAllyNpcs()];
 function heliReset() {
-  const P = MAPGEN.heliPad; if (!P) { heli = null; return; }
-  heli = { x: P.x, y: P.y, alt: 0, v: 0, vx: 0, vy: 0, dir: Math.PI, state: 'parked', tgt: null, wp: null, patT: null, faceLeft: true, hp: HELI.hp, armor: HELI.armor, evade: HELI.evade };
+  const P = MAPGEN.heliPad; helis = {}; if (!P) { heli = null; return; }
+  for (const s of [-1, 1]) { const pad = { x: s * Math.abs(P.x), y: P.y }; helis[s] = { side: s, pad, x: pad.x, y: pad.y, alt: 0, v: 0, vx: 0, vy: 0, dir: s < 0 ? Math.PI : 0, state: 'parked', tgt: null, wp: null, patT: null, faceLeft: s < 0, hp: HELI.hp, armor: HELI.armor, evade: HELI.evade }; }
+  heli = helis[DRILL_SIDE];
   for (const e of enemies) { e.heliSpotT = 0; e.heliVuln = false; e.heliSeen = false; }
+  for (const u of [player, ...clones, ...drillNpcs]) if (u) { u.rSpotT = 0; u.rVuln = false; u.rSeen = false; }
 }
-const heliFlying = () => heli && heli.state === 'out';
+const heliFlying = (H = heli) => H && H.state === 'out';
 const heliNearPad = () => heli && heli.state === 'parked' && player && Math.hypot(player.x - heli.x, player.y - heli.y) < 150;
-function heliLaunch() {
-  if (drillBatt[DRILL_SIDE] < HELI.cost) { floatText(player.x, player.y - 80, '電池不足（需要 ' + HELI.cost + '）', '#ff8f83'); return; }
-  drillBatt[DRILL_SIDE] -= HELI.cost; updDrillHud();
-  heli.state = 'takeoff'; heli.patT = null; heli.wp = null; heli.tgt = null; heli.hp = HELI.hp;
-  floatText(heli.x, heli.y - 90, '偵察直升機起飛', '#9fe6ff'); sfx.reload();
+function heliLaunch(s = DRILL_SIDE, who = player) {
+  const H = helis[s], me = who === player; if (!H || H.state !== 'parked') return;
+  if (drillBatt[s] < HELI.cost) { if (me) floatText(player.x, player.y - 80, '電池不足（需要 ' + HELI.cost + '）', '#ff8f83'); return; }
+  drillBatt[s] -= HELI.cost; if (s === DRILL_SIDE) updDrillHud();
+  H.state = 'takeoff'; H.patT = null; H.wp = null; H.tgt = null; H.hp = HELI.hp;
+  floatText(H.x, H.y - 90, s === DRILL_SIDE ? '偵察直升機起飛' + (me ? '' : '（' + who.def.name + '）') : '敵方偵察直升機起飛', s === DRILL_SIDE ? '#9fe6ff' : '#ffaaa0'); if (s === DRILL_SIDE) sfx.reload();
 }
-function heliClearSpot() { for (const e of enemies) { e.heliSpotT = 0; e.heliVuln = false; e.heliSeen = false; } }
-function heliSteer(gx, gy, dt) {   // 往 (gx, gy) 飛：速度向量往「想要的速度」靠（加速 5 秒到全速、減速 3 秒停下），不會繞圈
-  const H = heli, dx = gx - H.x, dy = gy - H.y, d = Math.hypot(dx, dy), acc = HELI.vmax / HELI.accT, dec = HELI.vmax / HELI.decT;
+function heliClearSpot(H) { const [kS, kT, kV] = HK(H); for (const e of [...enemies, player, ...clones, ...drillNpcs]) if (e) { e[kT] = 0; e[kV] = false; e[kS] = false; } }
+function heliSteer(H, gx, gy, dt) {   // 往 (gx, gy) 飛：速度向量往「想要的速度」靠（加速 5 秒到全速、減速 3 秒停下），不會繞圈
+  const dx = gx - H.x, dy = gy - H.y, d = Math.hypot(dx, dy), acc = HELI.vmax / HELI.accT, dec = HELI.vmax / HELI.decT;
   const vd = Math.min(HELI.vmax, Math.sqrt(2 * dec * d)), tx = d > 0.5 ? dx / d * vd : 0, ty = d > 0.5 ? dy / d * vd : 0;   // 想要的速度：來得及停下的最高速度
   H.vx = H.vx || 0; H.vy = H.vy || 0;
   const ex = tx - H.vx, ey = ty - H.vy, el = Math.hypot(ex, ey), a = (Math.hypot(tx, ty) > Math.hypot(H.vx, H.vy) ? acc : dec) * dt;
@@ -10257,34 +10320,36 @@ function heliSteer(gx, gy, dt) {   // 往 (gx, gy) 飛：速度向量往「想�
   H.x += H.vx * dt; H.y += H.vy * dt; H.v = Math.hypot(H.vx, H.vy); if (H.v > 5) H.dir = Math.atan2(H.vy, H.vx);
   return d;
 }
-const heliBaseX = () => drillHW() - DRILL.baseW - 150;   // 直升機最多飛到敵人（紅方）基地的圍牆外
-const heliInFoeBase = (x) => x > drillHW() - DRILL.baseW;
-function heliTick(dt) {
-  const H = heli; if (!H) return;
+const heliBaseX = () => drillHW() - DRILL.baseW - 150;   // 直升機最多飛到對方基地的圍牆外（藍方 +x、紅方 −x）
+const heliInFoeBase = (x, s = DRILL_SIDE) => -s * x > drillHW() - DRILL.baseW;
+const HELI_RVULN = { id: 'heli_r', name: '被敵方偵察直升機盯上：易傷（被暴擊機率 +10%）', mark: '偵', color: '#ff5a4a', vuln: 0.1, time: 1 };
+function heliTick(dt) { for (const s of [-1, 1]) if (helis[s]) heliTick1(helis[s], dt); }
+function heliTick1(H, dt) {
+  const s = H.side;
   if (H.state === 'takeoff') { H.alt = Math.min(HELI.alt, H.alt + HELI.alt / HELI.liftT * dt); if (H.alt >= HELI.alt) H.state = 'out'; }
-  else if (H.state === 'land') { H.alt = Math.max(0, H.alt - HELI.alt / HELI.liftT * dt); if (H.alt <= 0) { H.state = 'parked'; H.v = 0; H.dir = Math.PI; H.faceLeft = true; } }
+  else if (H.state === 'land') { H.alt = Math.max(0, H.alt - HELI.alt / HELI.liftT * dt); if (H.alt <= 0) { H.state = 'parked'; H.v = 0; H.dir = s < 0 ? Math.PI : 0; H.faceLeft = s < 0; } }
   else if (H.state === 'out') {
-    const R = HELI.rect, inR = H.x > R.x0 && H.x < R.x1 && H.y > R.y0 && H.y < R.y1;
-    if (H.patT == null && inR) { H.patT = HELI.patrol; floatText(H.x, H.y - H.alt - 60, '開始巡邏 ' + HELI.patrol + ' 秒', '#9fe6ff'); }   // 到中場才開始計時
+    const R = HELI.rect, inR = H.x > R.x0 && H.x < R.x1 && H.y > R.y0 && H.y < R.y1, [kS, kT, kV] = HK(H);
+    if (H.patT == null && inR) { H.patT = HELI.patrol; if (s === DRILL_SIDE) floatText(H.x, H.y - H.alt - 60, '開始巡邏 ' + HELI.patrol + ' 秒', '#9fe6ff'); }   // 到中場才開始計時
     // 偵察：900 內的敵人（可以同時好幾個）
-    let near = null, nd = Infinity;
-    for (const e of enemies) {
-      if (e.hp <= 0 || e.dummy || e.guard) { e.heliSeen = false; continue; }
+    let near = null, nd = Infinity; const foes = heliFoes(H);
+    for (const e of foes) {
       const d = Math.hypot(e.x - H.x, e.y - H.y);
-      if (d <= HELI.sight) { e.heliSeen = true; e.heliSpotT = (e.heliSpotT || 0) + dt; e.heliVuln = e.heliSpotT >= HELI.vulnAfter; if (d < nd && !heliInFoeBase(e.x)) { nd = d; near = e; } }   // 敵人基地裡的不追
-      else { e.heliSeen = false; e.heliSpotT = 0; e.heliVuln = false; }
+      if (d <= HELI.sight) { e[kS] = true; e[kT] = (e[kT] || 0) + dt; e[kV] = e[kT] >= HELI.vulnAfter; if (d < nd && !heliInFoeBase(e.x, s)) { nd = d; near = e; } }   // 對方基地裡的不追
+      else { e[kS] = false; e[kT] = 0; e[kV] = false; }
+      if (s !== DRILL_SIDE && e[kV] && (e === player || clones.includes(e))) { const ex = (e.effects || []).find((x) => x.id === HELI_RVULN.id); if (!ex || ex.t < 0.4) addEffect(e, HELI_RVULN, null); }   // 紅方直升機：人形易傷
     }
-    if (!(H.tgt && enemies.includes(H.tgt) && H.tgt.hp > 0 && H.tgt.heliSeen && !heliInFoeBase(H.tgt.x))) H.tgt = near;   // 目標跑回敵人基地就放掉   // 跟著原本的目標，不見了才換最近的
+    if (!(H.tgt && foes.includes(H.tgt) && H.tgt.hp > 0 && H.tgt[kS] && !heliInFoeBase(H.tgt.x, s))) H.tgt = near;   // 目標跑回對方基地就放掉   // 跟著原本的目標，不見了才換最近的
     if (H.tgt) {   // 跟過去，保持 500 的偵察距離
-      const t = H.tgt, d = Math.hypot(H.x - t.x, H.y - t.y) || 1, gx = Math.min(heliBaseX(), t.x + (H.x - t.x) / d * HELI.keep), gy = t.y + (H.y - t.y) / d * HELI.keep;   // 不飛進敵人基地
-      heliSteer(gx, gy, dt); H.faceLeft = t.x < H.x;
+      const t = H.tgt, d = Math.hypot(H.x - t.x, H.y - t.y) || 1, gx0 = t.x + (H.x - t.x) / d * HELI.keep, gx = s < 0 ? Math.min(heliBaseX(), gx0) : Math.max(-heliBaseX(), gx0), gy = t.y + (H.y - t.y) / d * HELI.keep;   // 不飛進對方基地
+      heliSteer(H, gx, gy, dt); H.faceLeft = t.x < H.x;
     } else {   // 中央區域隨機巡邏
       if (!H.wp || Math.hypot(H.wp.x - H.x, H.wp.y - H.y) < 90) H.wp = { x: rand(R.x0, R.x1), y: rand(R.y0, R.y1) };
-      heliSteer(H.wp.x, H.wp.y, dt); if (H.v > 20) H.faceLeft = H.vx < 0;
+      heliSteer(H, H.wp.x, H.wp.y, dt); if (H.v > 20) H.faceLeft = H.vx < 0;
     }
-    if (H.patT != null && (H.patT -= dt) <= 0) { H.state = 'return'; H.tgt = null; heliClearSpot(); floatText(H.x, H.y - H.alt - 60, '巡邏結束，返回停機坪', '#9fe6ff'); }
+    if (H.patT != null && (H.patT -= dt) <= 0) { H.state = 'return'; H.tgt = null; heliClearSpot(H); if (s === DRILL_SIDE) floatText(H.x, H.y - H.alt - 60, '巡邏結束，返回停機坪', '#9fe6ff'); }
   } else if (H.state === 'return') {
-    const P = MAPGEN.heliPad, d = heliSteer(P.x, P.y, dt); if (H.v > 20) H.faceLeft = H.vx < 0;
+    const P = H.pad, d = heliSteer(H, P.x, P.y, dt); if (H.v > 20) H.faceLeft = H.vx < 0;
     if (d < 10 && H.v < 25) { H.x = P.x; H.y = P.y; H.v = H.vx = H.vy = 0; H.state = 'land'; }
   }
 }
@@ -10297,8 +10362,8 @@ function drawHelipad(g) {   // 停機坪：水泥圓台、黃色圈、白色 H
   ctx.fillStyle = '#eef0ea'; const s = g.r * 0.42; ctx.fillRect(g.x - s, g.y - s, s * 0.32, s * 2); ctx.fillRect(g.x + s * 0.68, g.y - s, s * 0.32, s * 2); ctx.fillRect(g.x - s, g.y - s * 0.16, s * 2, s * 0.32);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-function drawHeli() {
-  const H = heli; if (!H) return; const m = ASSETS.heli && ASSETS.heli.meta, box = imgs.heli; if (!m || !box) return;
+function drawHeli(H = heli) {
+  if (!H) return; const m = ASSETS.heli && ASSETS.heli.meta, box = imgs.heli; if (!m || !box) return;
   const q = proj(H.x, H.y);
   // 地上的影子：飛越高越小越淡
   { const k = 1 - H.alt / HELI.alt * 0.45; ground(q, H.x, H.y); ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - 0.14 * H.alt / HELI.alt) + ')'; ctx.beginPath(); ctx.ellipse(H.x, H.y, 70 * k, 26 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
@@ -10313,15 +10378,22 @@ function drawHeli() {
   ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore();
   if (H.state === 'out' || H.state === 'return') {
     ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const t = H.state === 'return' ? '返航中' : H.patT == null ? '前往巡邏區' : '巡邏 ' + Math.ceil(H.patT) + 's';
-    const w = ctx.measureText(t).width + 12, y = H.y - H.alt - 96; ctx.fillStyle = 'rgba(10,30,44,0.78)'; ctx.fillRect(H.x - w / 2, y - 9, w, 18); ctx.fillStyle = '#9fe6ff'; ctx.fillText(t, H.x, y + 1);
+    const t = (H.side === DRILL_SIDE ? '' : '敵方・') + (H.state === 'return' ? '返航中' : H.patT == null ? '前往巡邏區' : '巡邏 ' + Math.ceil(H.patT) + 's');
+    const w = ctx.measureText(t).width + 12, y = H.y - H.alt - 96; ctx.fillStyle = H.side === DRILL_SIDE ? 'rgba(10,30,44,0.78)' : 'rgba(52,14,12,0.8)'; ctx.fillRect(H.x - w / 2, y - 9, w, 18); ctx.fillStyle = H.side === DRILL_SIDE ? '#9fe6ff' : '#ffb0a6'; ctx.fillText(t, H.x, y + 1);
   }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 function drawHeliSpotted() {   // 被偵察的敵人：頭上的偵察標記；在畫面外 → 邊緣紅色箭頭
-  if (!heliFlying()) return;
   const m = 30, ax = W / 2, ay = H * VIEW3D.anchor;
   ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (heliFlying(helis[-DRILL_SIDE])) for (const u of heliFoes(helis[-DRILL_SIDE])) {   // 我方被敵方直升機偵察：頭上紅色的眼睛
+    if (!u.rSeen) continue; const q = proj(u.x, u.y - 40); if (q.x < m || q.x > W - m || q.y < m + 56 || q.y > H - m) continue;
+    const y = q.y - 40 * q.k, col = u.rVuln ? '#ff3b30' : '#ff8a4a'; ctx.save(); ctx.translate(q.x, y);
+    ctx.fillStyle = 'rgba(40,6,6,0.6)'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe2dc'; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-11, 0); ctx.quadraticCurveTo(0, -10, 11, 0); ctx.quadraticCurveTo(0, 10, -11, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  if (!heliFlying()) return;
   for (const e of enemies) {
     if (!e.heliSeen) continue;
     const q = proj(e.x, e.y - 40), col = e.heliVuln ? '#ff5a4a' : '#ffb84a';
@@ -23618,7 +23690,7 @@ function draw(t) {
   drawArena(); drawShockWaves(); drawSlashWaves(); drawMagicOrbs();
   for (const pt of parts) drawPart(pt);
   if (isDef() || drillMode) for (const c of defCores) drawCore(c);
-  if (drillMode) { drillDrawWorld(); if (heli && heli.state === 'parked') drawHeli(); }   // 停在停機坪上：跟地面一起畫（人形走過去會在它上面）
+  if (drillMode) { drillDrawWorld(); for (const s of [-1, 1]) if (helis[s] && helis[s].state === 'parked') drawHeli(helis[s]); }   // 停在停機坪上：跟地面一起畫（人形走過去會在它上面）
   nemoDrawWorld(); cmdrDrawWorld(); penDrawWorld();
   for (const m of medkits) drawMedkit(m);
   for (const e of enemies) if (e.boss && !e.B.ai) drawBossTargets(e);
@@ -23834,7 +23906,7 @@ function draw(t) {
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.6 + 0.4 * k), 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  if (drillMode) { drillDrawOver(); if (heli && heli.state !== 'parked') drawHeli(); drawHeliSpotted(); }   // 飛行中的直升機畫在最上層
+  if (drillMode) { drillDrawOver(); for (const s of [-1, 1]) if (helis[s] && helis[s].state !== 'parked') drawHeli(helis[s]); drawHeliSpotted(); }   // 飛行中的直升機畫在最上層
   nemoDrawOver();
   for (const f of floaters) {
     const q = proj(f.x, f.y);
