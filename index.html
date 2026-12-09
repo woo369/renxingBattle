@@ -4402,6 +4402,7 @@ function mapSolidAt(x, y, r, bullet) {
   if (isDef()) { const B = DEF.bounds; if (x - r < B.x0 || x + r > B.x1 || y - r < B.y0 || y + r > B.y1 || defInHill(x, y, r)) return DEF_EDGE; }   // 滅星行動：地圖邊界（含邊界上的丘陵山腳）
   if (isDef()) for (const o of DEF.walls) if (!(bullet && (o.kind === 'fence' || o.kind === 'prop' || o.kind === 'cover'))) if (o.h ? Math.abs(x - o.x) < o.w / 2 + r && Math.abs(y - o.y) < o.h / 2 + r : (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r + r) ** 2) return o;   // 滅星行動：基地的後牆、半圓圍欄、沙包（擋人也擋子彈）
   if (MAPGEN.cave && y > MAPGEN.hh + 1500 && !caveFloor(x, y, r)) return CAVE_EDGE;   // 安全屋山洞：洞壁
+  if (MAPGEN.drill && !bullet && (Math.abs(x) > MAPGEN.hw - r || Math.abs(y) > MAPGEN.hh - r)) return DRILL_EDGE;   // 演習：地圖邊界（NPC、尋路都不能走出地圖外繞路）
   if (MAPGEN.hills) for (const H of MAPGEN.hills) { const dx = (x - H.x) / (H.rx + r), dy = (y - H.y) / (H.ry + r); if (dx * dx + dy * dy < 1) return H; }   // 塌縮之谷：山腳擋人也擋子彈
   for (const o of MAPGEN.near(x, y)) {
     if (o.noHit) continue;
@@ -5895,6 +5896,7 @@ function genDrillMap() {
       ground.push({ kind: 'plateau', xa: x, xb, ya, yb, top: -HH - 40, ramp: rc != null ? (x + step / 2 < rc ? 'L' : 'R') : null, rampEdge: rc != null && (x === rc - 110 || xb === rc + 110), x0: x, x1: xb, y0: -HH - 40, y1: Math.max(ya, yb) + 140 });
       if (rc == null) solids.push({ kind: 'cliff', x: (x + xb) / 2, y: (ya + yb) / 2 + 30, w: xb - x + 2, h: Math.abs(yb - ya) + 84 });
     }
+    for (const sx of [-1, 1]) solids.push({ kind: 'cliff', x: sx * (QX - 20), y: -HH - 20, w: 150, h: 300 });   // 台地左右上角：岩壁頂端跟地圖上緣之間的縫補起來（不讓人從上面繞進台地）
     for (let x = -QX + 150; x < QX - 150; x += 120) { if (rampOf(x) != null) continue; const y = qEdge(x) + 60 + rr(5, 45), r = rr(40, 80); blobs.push({ x: x + rr(-30, 30), y, r, kind: 'rockg' }); }   // 岩壁腳下的碎石地，跟草地自然銜接
     // 岩壁腳下：一堆一堆的落石（大塊擋人）、小石堆
     for (let x = -QX + 120; x < -60; x += rr(150, 260)) {
@@ -9501,21 +9503,22 @@ const NETCTL = { idle: [22, 30], work: [16, 22] };   // 示範循環：沒事在
    ・採到的晶體帶在身上（最多 1 個，頭上顯示「攜帶晶體」），交給帳篷營區的小將 → 電池 +50
    ・核心：零件＝1：2，在兩邊基地之間隨機生成，越靠近地圖中線越多；上方的岩石台地不生成
    ・計數：零件、核心各自算（每個單位自己的：玩家的零件＝partCount、核心＝player.dCores）；電池是全隊共用（drillBatt[陣營]，藍方 -1、紅方 1） */
-const DRILLR = { harvT: 8, respawn: 30, useR: 95, giveR: 110, batt: 50, every: 2.5, maxParts: 40, maxCores: 20 };
+const DRILLR = { harvT: 8, respawn: 30, useR: 95, giveR: 110, batt: 50, every: 1.5, maxParts: 80, maxCores: 20, coreP: 0.2, healR: 190, heal: 0.1 };   // 零件上限 80（翻倍）、補得更快；核心機率 1/5（核心總量維持）；醫療帳篷：每秒回 10%
 let drillBatt = { '-1': 0, '1': 0 }, drillItemT = 0, drillPend = false;
 const DRILL_SIDE = -1;   // 玩家是藍方
+const DRILL_EDGE = { kind: 'edge' };
 const DRILL_HP = 3;      // 演習：人形（含擴編）生命 3 倍
 const drillJars = () => MAPGEN.solids.filter((o) => o.res === 'crystal');
 function drillReset() {
   drillBatt = { '-1': 0, '1': 0 }; drillItemT = 0; parts = []; defCores = [];
   for (const o of drillJars()) { o.gone = false; o.noHit = false; o.backT = 0; }
   if (player) { player.harvT = 0; player.harvJar = null; player.crystal = false; player.dCores = 0; }
-  for (let i = 0; i < 30; i++) drillSpawnItem();
+  for (let i = 0; i < 55; i++) drillSpawnItem();
   drillNpcReset();   // NPC 小兵
 }
 function drillSpawnItem() {
   const nP = parts.length, nC = defCores.length; if (nP >= DRILLR.maxParts && nC >= DRILLR.maxCores) return;
-  const core = nC < DRILLR.maxCores && (nP >= DRILLR.maxParts || Math.random() < 1 / 3);   // 核心：零件＝1：2
+  const core = nC < DRILLR.maxCores && (nP >= DRILLR.maxParts || Math.random() < DRILLR.coreP);
   const W = MAPGEN.hw - DRILL.baseW - 150;
   for (let n = 0; n < 20; n++) {
     const x = (Math.random() < 0.5 ? -1 : 1) * W * (1 - Math.sqrt(Math.random())), y = rand(-MAPGEN.hh + 250, MAPGEN.hh - 250);   // |x| 的機率密度往中線線性增加
@@ -9532,7 +9535,8 @@ function drillUse() {
     player.crystal = false; drillBatt[DRILL_SIDE] += DRILLR.batt; updDrillHud(); floatText(k.x, k.y - 70, '電池 +' + DRILLR.batt, '#8ff0dc'); sfx.reload(); return;
   }
   if (player.crystal) { floatText(player.x, player.y - 80, '已經帶著晶體了', '#ff8f83'); return; }
-  const o = drillNearJar(); if (!o) { if (heliNearPad()) heliLaunch(); else if (drillNearTent()) drillSummonPro(); return; }
+  const o = drillNearJar(); if (o && o.harvBy && !o.harvBy.dead && o.harvBy.hp > 0 && drillNpcs.includes(o.harvBy)) { floatText(player.x, player.y - 80, '採礦員正在採這一罐', '#ff8f83'); return; }
+  if (!o) { if (heliNearPad()) heliLaunch(); else if (drillNearTent()) drillSummonPro(); return; }
   player.harvT = DRILLR.harvT; player.harvJar = o;
 }
 function updDrillHud() { $('battLbl').textContent = '電池'; $('battNum').textContent = drillBatt[DRILL_SIDE]; $('coreNum').textContent = player ? player.dCores || 0 : 0; $('defParts').textContent = partCount; }
@@ -9552,6 +9556,10 @@ function drillTick(dt) {
     }
   }
   if ((drillItemT += dt) >= DRILLR.every) { drillItemT = 0; drillSpawnItem(); }
+  { const M = drillPt(DRILL_SIDE, 'med');   // 醫療帳篷：玩家、擴編在帳篷前回血（每秒 10%）
+    for (const u of [player, ...clones]) if (u && u.hp > 0 && !(u === player && player.deadT > 0) && u.hp < u.maxHp && Math.hypot(u.x - M.x, u.y - M.y) < DRILLR.healR) {
+      u.hp = Math.min(u.maxHp, u.hp + u.maxHp * DRILLR.heal * dt); if (Math.random() < dt * 4) burst(u.x, u.y - 20, '#7dff9a', 2); if (u === player) updateHp();
+    } }
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (Math.hypot(p.x - player.x, p.y - player.y) < player.r + 20) { parts.splice(i, 1); partCount++; updateParts(); updDrillHud(); floatText(p.x, p.y - 20, '零件 +1', '#f9cf70'); burst(p.x, p.y, '#f9cf70', 8); sfx.reload(); } }
   for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - player.x, c.y - player.y) < player.r + 20) { defCores.splice(i, 1); player.dCores = (player.dCores || 0) + 1; updDrillHud(); floatText(c.x, c.y - 24, '核心 +1', '#7fd4ff'); burst(c.x, c.y, '#7fd4ff', 10); sfx.reload(); } }
   // 互動按鈕
@@ -9715,12 +9723,18 @@ function drillMinerSpawn(s) {
     drillNpcs.push(n); floatText(p.x, p.y - 70, '武裝採礦員出發', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0');
   }).catch(() => {});
 }
-const drillJarFront = (o) => ({ x: o.x, y: o.y + o.h / 2 + 34 });
+function drillJarFront(o) {   // 罐子旁邊站得到的位置（正前方被石頭擋住就找旁邊的空地；採集距離 95 內都可以）
+  if (o.acc) return o.acc;
+  const by = o.y + o.h / 2, C = [[0, 34]];
+  for (const r of [50, 70, 85]) for (let k = 0; k < 12; k++) { const a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6; C.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  for (const [dx, dy] of C) { const x = o.x + dx, y = by + dy; if (!mapSolidAt(x, y, 18) && Math.hypot(dx, dy) < DRILLR.useR - 5) return (o.acc = { x, y }); }
+  return (o.acc = { x: o.x, y: by + 34 });
+}
 function drillRampPts(jx) {   // 上礦區台地的坡道（x＝-990、0、990）：坡底、坡頂兩個路點
   const rx = [-990, 0, 990].reduce((a, b) => Math.abs(b - jx) < Math.abs(a - jx) ? b : a), HW = drillHW();
   const yb = -(drillLaneY(rx, HW) + DRILL.laneHalf) + 40; let yt = yb - 200;
   for (let y = yb; y > yb - 900; y -= 20) if (MAPGEN.inQ(rx, y, -110)) { yt = y; break; }
-  return [{ x: rx, y: yb }, { x: rx, y: yt }];
+  return [{ x: rx, y: yb, exact: true }, { x: rx, y: yt, exact: true }];   // 坡道路點要真的走到（不然會在岩壁下面亂找路）
 }
 /* 專業採礦員：專職採礦的特派員（只有玩家這方）；在營區帳篷花 10 零件＋1 核心召喚，最多一名
    ・生命 500、移速 280、閃避 70，沒有攻擊能力，不跟敵人打，只會採礦；採集速度 2 倍（4 秒） */
@@ -9758,26 +9772,27 @@ function drillMinerStep(n, s, dt) {   // 採礦員共用：挑罐子 → 沿上�
   n.walkMul = 1;
   const J = n.jar;
   if (n.st === 'pick') {   // 挑一個沒人在採、離自己基地最近的罐子
-    const list = drillJars().filter((o) => !o.gone && (!o.minerBy || o.minerBy === n || !drillNpcs.includes(o.minerBy)));
+    const live = (u) => u && u !== n && !u.dead && u.hp > 0 && drillNpcs.includes(u);
+    const list = drillJars().filter((o) => !o.gone && !live(o.minerBy) && !live(o.harvBy) && player.harvJar !== o);   // 別人預約、正在採、玩家正在採的都不挑
     if (!list.length) { const c = drillPt(s, 'camp'); drillNav(n, c); return; }   // 全部採光：回營區等
     const o = list.sort((a, b) => s * b.x - s * a.x)[0]; o.minerBy = n; n.jar = o;
     const R = drillRampPts(o.x); n.route = drillLanePts(s, -1).filter((p) => s * p.x > s * R[0].x + 200); n.route.push(...R, drillJarFront(o)); n.ri = 0; n.st = 'go';   // 沿上路 → 坡道 → 罐子
   } else if (n.st === 'go') {
-    if (!J || J.gone) { n.st = 'pick'; if (J) J.minerBy = null; return; }   // 被別人採走了：換一個
+    if (!J || J.gone || J.minerBy !== n) { n.st = 'pick'; if (J && J.minerBy === n) J.minerBy = null; n.jar = null; return; }   // 被別人採走／預約被搶：換一個
     const P = n.route[n.ri]; drillNav(n, P);
-    if (Math.hypot(n.x - P.x, n.y - P.y) < (n.ri === n.route.length - 1 ? 50 : 120) && ++n.ri >= n.route.length) { n.st = 'harv'; n.harvT = DMIN.harv / (n.pro ? DPRO.harvMul : 1); floatText(n.x, n.y - 70, '採集晶體', '#9fe6ff'); }
+    if (Math.hypot(n.x - P.x, n.y - P.y) < (n.ri === n.route.length - 1 || P.exact ? 50 : 120) && ++n.ri >= n.route.length) { if (J.harvBy && J.harvBy !== n && !J.harvBy.dead && J.harvBy.hp > 0) { n.st = 'pick'; return; } J.harvBy = n; n.st = 'harv'; n.harvT = DMIN.harv / (n.pro ? DPRO.harvMul : 1); floatText(n.x, n.y - 70, '採集晶體', '#9fe6ff'); }
   } else if (n.st === 'harv') {   // 採集 8 秒（站著不動，小人照樣會還擊）
     n.hx = n.x; n.hy = n.y;
-    if (!J || J.gone) { n.st = 'pick'; return; }
+    if (!J || J.gone || J.harvBy !== n) { n.st = 'pick'; n.jar = null; return; }   // 罐子沒了或不是自己在採：拿不到晶體
     if ((n.harvT -= dt) <= 0) {
-      J.gone = true; J.noHit = true; J.backT = gameTime + DRILLR.respawn; J.minerBy = null; n.jar = null; n.crystal = true;
+      J.gone = true; J.noHit = true; J.backT = gameTime + DRILLR.respawn; J.minerBy = null; J.harvBy = null; n.jar = null; n.crystal = true;
       burst(J.x, J.y - 30, '#9fe6ff', 14); floatText(n.x, n.y - 70, '獲得晶體', '#9fe6ff');
       const k = drillCampKid(s), home = k ? { x: k.x, y: k.y + 40 } : drillPt(s, 'camp');
       const R = drillRampPts(n.x); n.route = [R[1], R[0], ...drillLanePts(s, -1).reverse().filter((p) => s * p.x > s * R[0].x + 200), home]; n.ri = 0; n.st = 'back';   // 下坡道 → 沿上路回營區
     }
   } else if (n.st === 'back') {   // 帶回營區交給晶體接收員
     const P = n.route[n.ri]; drillNav(n, P);
-    if (Math.hypot(n.x - P.x, n.y - P.y) < (n.ri === n.route.length - 1 ? DRILLR.giveR - 20 : 120) && ++n.ri >= n.route.length) {
+    if (Math.hypot(n.x - P.x, n.y - P.y) < (n.ri === n.route.length - 1 ? DRILLR.giveR - 20 : P.exact ? 50 : 120) && ++n.ri >= n.route.length) {
       n.crystal = false; drillBatt[s] += DRILLR.batt; if (s === DRILL_SIDE) updDrillHud();
       floatText(n.x, n.y - 70, '電池 +' + DRILLR.batt, s === DRILL_SIDE ? '#8ff0dc' : '#ffaaa0'); n.st = 'pick';
     }
@@ -9812,7 +9827,7 @@ function drillNav(n, D) {
   const far = Math.hypot(D.x - n.x, D.y - n.y) > 40, mv = n.lpx == null ? 99 : Math.hypot(n.x - n.lpx, n.y - n.lpy); n.lpx = n.x; n.lpy = n.y;
   n.stkT = far && mv < 0.6 && !n.engaged ? (n.stkT || 0) + (gameTime - (n.lnt ?? gameTime)) : 0; n.lnt = gameTime;
   if (n.stkT > 1.2 && !N.forced) { N.forced = true; N.path = navFind(n, D.x, D.y); N.chk = gameTime + 2; }
-  if (n.stkT > 4) { const p = nightSpot(n.x + rand(-50, 50), n.y + rand(-50, 50), 20); n.x = p.x; n.y = p.y; n.stkT = 0; n.nav = null; return drillNav(n, D); }
+  if (n.stkT > 4) { const q = MAPGEN.inQ && MAPGEN.inQ(n.x, n.y); for (let t = 0; t < 12; t++) { const x = n.x + rand(-60, 60), y = n.y + rand(-60, 60); if (!mapSolidAt(x, y, 20) && (!MAPGEN.inQ || MAPGEN.inQ(x, y) === q)) { n.x = x; n.y = y; break; } } n.stkT = 0; n.nav = null; return drillNav(n, D); }   // 挪的時候不能從台地上下換邊
   if (gameTime >= N.chk) {
     N.chk = gameTime + 0.7 + Math.random() * 0.3;
     if (navLine(n.x, n.y, D.x, D.y, 13)) N.path = null;
@@ -23719,6 +23734,7 @@ function colCaveFollow(c, dt) {
 }
 function colMembers() { return [player, ...nightAllies(), ...liveNpcs().filter((n) => n.joined)].filter((u) => u && u.hp > 0 && !inCave(u)); }
 /* ── 塌縮之谷的尋路：被擋住時用 A*（格子 56）找一條繞過障礙的路，沿著路點走；目標跑遠了或走完再重算 ── */
+const QRAMPS = [-990, 0, 990];   // 演習礦區台地的坡道 x
 const NAV = { cell: 56, margin: 700, maxNodes: 9000, perFrame: 3 };
 let navBudget = { t: -1, n: 0 }, navSolid = new Map();
 function navFree(cx, cy, rc) {
@@ -23727,6 +23743,7 @@ function navFree(cx, cy, rc) {
   return v;
 }
 function navFind(en, tx, ty) {
+  const q0 = MAPGEN && MAPGEN.drill && MAPGEN.inQ && (en.x != null) ? MAPGEN.inQ(en.x, en.y) : null;   // 起點在不在台地上
   const C = NAV.cell, rc = Math.min(60, Math.round((en.r || 16) * 0.55 + 6));
   let sx = Math.round(en.x / C), sy = Math.round(en.y / C), gx = Math.round(tx / C), gy = Math.round(ty / C);
   if (!navFree(sx, sy, rc)) { let bd = 1e9, b = null; for (let r = 1; r <= 2; r++) for (let ox = -r; ox <= r; ox++) for (let oy = -r; oy <= r; oy++) { const d = Math.hypot(sx + ox - en.x / C, sy + oy - en.y / C); if (d < bd && navFree(sx + ox, sy + oy, rc)) { bd = d; b = [sx + ox, sy + oy]; } } if (b) { sx = b[0]; sy = b[1]; } }   // 起點那格被擋住（貼著障礙物）：從旁邊最近的空格開始找
@@ -23743,6 +23760,7 @@ function navFind(en, tx, ty) {
     const gc = g.get(id(x, y));
     for (const [ox, oy, c] of D8) {
       const nx = x + ox, ny = y + oy; if (nx < x0 || nx > x1 || ny < y0 || ny > y1 || !navFree(nx, ny, rc)) continue;
+      if (q0 != null && MAPGEN.inQ(nx * C, ny * C) !== q0 && !QRAMPS.some((r) => Math.abs(nx * C - r) < 130)) continue;   // 演習：礦區台地只能從坡道上下（不從岩壁的縫鑽過去）
       if (ox && oy && (!navFree(x + ox, y, rc) || !navFree(x, y + oy, rc))) continue;   // 斜走不能切過障礙的角
       const k = id(nx, ny), ng = gc + c; if (ng < (g.get(k) ?? 1e9)) { g.set(k, ng); came.set(k, [x, y]); open.push([ng + H(nx, ny), nx, ny]); }
     }
