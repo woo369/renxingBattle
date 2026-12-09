@@ -5101,7 +5101,7 @@ function npcBulletHit(b) {
   for (const n of liveNpcs()) {
     if (n.invT > 0 || (b.missedC && b.missedC.has(n)) || Math.hypot(b.x - n.x, b.y - n.y) >= b.r + n.r) continue;
     if (!b.elec && Math.random() < evadeRate(n.def) + effSum(n, 'evade') - atkAcc(b)) { (b.missedC || (b.missedC = new Set())).add(n); floatText(n.x, n.y - 40, 'MISS', '#bfefff'); return false; }
-    let dmg = (b.dmg ?? ENEMY.bulletDmg) * atkMulNow; dmg = absorbGold(n, dmg);
+    let dmg = (b.dmg ?? ENEMY.bulletDmg) * atkMulNow * drillPitMul(n); dmg = absorbGold(n, dmg);   // 演習：砲擊陣地裡傷害 −50%
     { const ar = n.def.armor; if (ar && ar.value > 0 && dmg > 0 && !b.elec && Math.random() < (dmg <= ar.value ? ar.blockLow : ar.blockHigh)) { dmg = Math.max(1, dmg - ar.value); floatText(n.x, n.y - 34, '格擋', '#f9cf70'); } }   // 護甲格擋
     if (n.rescuer) return true; if (n.lastStand) dmg *= 0.5;   // 勇氣的讚歌：抗性 50%
     dmg = hazAbsorb(n, dmg);
@@ -5966,11 +5966,11 @@ function genDrillMap() {
     ['mp1', 300, -80, 96, 90, 30], ['mp0', 315, 35, 60, 56, 24], ['mp2', 220, 130, 74, 70, 30], ['dp4', 60, 150, 92, 84, 30]])   // 物資架、醫藥櫃、紙箱、沙包紙箱
     both({ kind: 'dprop', key, x: -HW + 850 + dx, y: -790 + dy, dw: w, w: cw, h: ch });
   // 露天彈藥存放庫：沙包圍起來，裡面堆彈藥箱、油桶（入口朝營地）
-  const am = { x: -HW + 1360, y: 1060 };   // 左下角，入口朝上（營地）；縮小，左邊讓給軍火補給櫃臺
+  const am = { x: -HW + 430, y: 1060 };   // 基地左下角（武器櫃左邊），開口朝右（朝營地）
   ground.push({ kind: 'rect', x0: am.x - 165, y0: am.y - 125, x1: am.x + 165, y1: am.y + 125, fill: '#5d5340' }, { kind: 'rect', x0: -am.x - 165, y0: am.y - 125, x1: -am.x + 165, y1: am.y + 125, fill: '#5d5340' });
-  // 圍牆：鋼板牆（rwall skin 'steel'，擋人也擋子彈），三面：上、下、右（右邊比較厚），開口朝左（藍方；紅方鏡像朝右）
+  // 圍牆：鋼板牆（rwall skin 'steel'，擋人也擋子彈），三面：上、下、左（左邊靠地圖邊緣、比較厚），開口朝右（藍方；紅方鏡像朝左）
   for (const sy of [-1, 1]) both({ kind: 'rwall', skin: 'steel', x: am.x - 10, y: am.y + sy * 125, w: 330, h: 20, hgt: 44 });
-  both({ kind: 'rwall', skin: 'steel', thick: true, x: am.x + 165, y: am.y, w: 44, h: 270, hgt: 56 });
+  both({ kind: 'rwall', skin: 'steel', thick: true, x: am.x - 165, y: am.y, w: 44, h: 270, hgt: 56 });
   // 庫存物件（G&K 物件圖），擺密一點：三排
   for (const [key, dx, dy, w, cw, ch] of [
     ['dp1', -110, -68, 92, 84, 30], ['dp0', -10, -72, 104, 96, 28], ['dp7', 92, -66, 70, 62, 30],
@@ -5979,7 +5979,7 @@ function genDrillMap() {
     both({ kind: 'dprop', key, x: am.x + dx, y: am.y + dy, dw: w, w: cw, h: ch });
   // 軍火補給櫃臺（彈藥庫左邊）：之後用採集來的資源換裝備、主戰坦克、重裝小隊；櫃臺後面站一個小將（試看效果）
   //   位置：營地左下方
-  const bk = { x: -HW + 560, gy: 480 };   // 要塞下方
+  const bk = { x: -HW + 1440, gy: 740 };   // 營地右下方的空地（武器櫃右上方）
   ground.push({ kind: 'rect', x0: bk.x - 120, y0: bk.gy - 66, x1: bk.x + 120, y1: bk.gy + 84, fill: '#5a5546' }, { kind: 'rect', x0: -bk.x - 120, y0: bk.gy - 66, x1: -bk.x + 120, y1: bk.gy + 84, fill: '#5a5546' });
   both({ kind: 'bank', x: bk.x, y: bk.gy - 14, gy: bk.gy, w: BANK.w - 14, h: 28 });
   // 彈藥庫左邊：武器、裝備（G&K 物件 ap0～ap7：槍板、槍櫃、裝備衣架、衣櫃…）
@@ -5995,8 +5995,21 @@ function genDrillMap() {
   for (let x = bx0 + 180; x <= bx1 - 120; x += 170) for (const sg of [-1, 1]) both({ kind: 'lowwall', x, y: sg * 1320, w: 160, h: 24, hgt: 24 });
   for (const sg of [-1, 1]) both({ kind: 'rwall', x: wx, y: sg * (D.gateY - 340), w: 40, h: 60, hgt: 60 }), both({ kind: 'rwall', x: wx, y: sg * (D.gateY + 340), w: 40, h: 60, hgt: 60 });   // 出口兩側的水泥墩
   const bases = [{ team: 'blue', x: camp.x, y: camp.y + 110, x0: bx0, x1: bx1, y0: -1350, y1: 1350 }, { team: 'red', x: -camp.x, y: camp.y + 110, x0: -bx1, x1: -bx0, y0: -1350, y1: 1350 }];
+  // ── 下路的砲擊陣地（左右各一）：露天、往下挖的凹陷陣地，四周沙包掩體（留出入口），裡面兩個重裝砲位；在陣地裡受到的傷害 −50%
+  const PIT = { cx: -2560, cy: 2420, w: 1000, h: 460 }, pits = [];
+  for (const sg of [-1, 1]) {
+    const x0 = sg < 0 ? PIT.cx - PIT.w / 2 : -PIT.cx - PIT.w / 2;
+    const P = { x0, x1: x0 + PIT.w, y0: PIT.cy - PIT.h / 2, y1: PIT.cy + PIT.h / 2, side: sg, pads: [{ x: (sg < 0 ? PIT.cx : -PIT.cx) - 230, y: PIT.cy + 20 }, { x: (sg < 0 ? PIT.cx : -PIT.cx) + 230, y: PIT.cy + 20 }] };
+    pits.push(P); ground.push({ kind: 'pit', ...P });
+  }
+  const inPit = (x, y, m = 0) => pits.some((P) => x > P.x0 - m && x < P.x1 + m && y > P.y0 - m && y < P.y1 + m);
+  {   // 沙包掩體（只在左半邊放，右半邊鏡像）：北邊（朝下路）中間留 220 的入口，東西兩邊中間各留 170，南邊整排
+    const P = pits[0], cxp = (P.x0 + P.x1) / 2, cyp = (P.y0 + P.y1) / 2;
+    for (let k = 0; k < 3; k++) for (const sx of [-1, 1]) { const x = cxp + sx * (85 + 170 * k); if (k) both({ kind: 'lowwall', x, y: P.y0, w: 160, h: 26, hgt: 26 }); both({ kind: 'lowwall', x, y: P.y1, w: 160, h: 26, hgt: 26 }); }   // 左右對稱；北邊正中間留入口
+    for (const ex of [P.x0, P.x1]) for (let y = P.y0 + 75; y <= P.y1 - 75; y += 155) if (Math.abs(y - cyp) > 110) both({ kind: 'lowwall', x: ex, y, w: 26, h: 150, hgt: 26 });
+  }
   // ── 岩石（只在左半邊產生，右半邊鏡像）
-  const okR = (x, y, r) => !inBase(x, y, 250 + r) && !nearRamp(x, y, r) && Math.abs(y) < HH - 200 - r && !hitS(x, y, r + 60) && !onTrail(x, y, r + 40) && x < -r - 60;
+  const okR = (x, y, r) => !inBase(x, y, 250 + r) && !inPit(x, y, r + 60) && !nearRamp(x, y, r) && Math.abs(y) < HH - 200 - r && !hitS(x, y, r + 60) && !onTrail(x, y, r + 40) && x < -r - 60;
   for (let n = 0, t = 0; n < 16 && t < 1500; t++) {   // 中間密林裡的岩石帶
     const x = rr(-HW + BW + 400, -300), y = rr(-1100, 1100), W = rr(230, 330); if (laneD(x, y) < D.laneHalf + 150 + W * 0.6 || laneD(x, y - W * 0.25) < D.laneHalf + 150 + W * 0.6 || !okR(x, y, W * 0.6)) continue;
     const sd = rnd(), side = rnd() < 0.5 ? 1 : -1; makeRock(solids, x, y, W, side, sd); makeRock(solids, -x, y, W, -side, sd); n++;
@@ -6007,7 +6020,7 @@ function genDrillMap() {
     const sd = rnd(), side = rnd() < 0.5 ? 1 : -1; makeRock(solids, x, y, W, side, sd); makeRock(solids, -x, y, W, -side, sd); n++;
   }
   // ── 森林：兩路中間密林、上下緣森林；路上只有零星的樹
-  const treeOk = (x, y, gap) => x < -30 && !inQ(x, y, 60) && !nearRamp(x, y, 40) && !inBase(x, y, 120) && Math.abs(y) < HH - 60 && !hitS(x, y, 50) && !onTrail(x, y, 30) && !trees.some((t) => Math.abs(t.x - x) < gap && Math.hypot(t.x - x, t.y - y) < gap);
+  const treeOk = (x, y, gap) => x < -30 && !inQ(x, y, 60) && !inPit(x, y, 90) && !nearRamp(x, y, 40) && !inBase(x, y, 120) && Math.abs(y) < HH - 60 && !hitS(x, y, 50) && !onTrail(x, y, 30) && !trees.some((t) => Math.abs(t.x - x) < gap && Math.hypot(t.x - x, t.y - y) < gap);
   for (let i = 0, t = 0; i < 1500 && t < 26000; t++) {
     const x = rr(-HW + BW - 100, -40), y = rr(-HH + 80, HH - 80), ld = laneD(x, y);
     if (ld < D.laneHalf + 40) continue;   // 路上先不放
@@ -6036,7 +6049,7 @@ function genDrillMap() {
   // 偵察直升機的停機坪：車庫雜物區左邊（兩邊各一個）
   M.heliPad = { x: -HW + 925, y: -1070 };
   for (const sg of [-1, 1]) ground.push({ kind: 'helipad', x: sg * (HW - 925), y: -1070, r: 95, x0: sg * (HW - 925) - 95, x1: sg * (HW - 925) + 95, y0: -1165, y1: -975 });
-  M.drill = true; M.inQ = inQ; return M;   // inQ：上方的岩石台地（零件、核心不生成在上面）
+  M.drill = true; M.inQ = inQ; M.pits = pits; return M;   // inQ：上方的岩石台地（零件、核心不生成在上面）
 }
 function drawFortress(o) {   // 要塞：二戰德國防空塔（漢堡、柏林那種巨型混凝土碉堡）——方正塊體、四角突出的圓形砲台、一排排小窗與鋼板窗、厚重的入口、雨水沖刷的污痕
   const by = o.y + o.h / 2, q = proj(o.x, by), tc = o.team === 'red' ? ['#c9483e', '#8e2e28'] : ['#3f7fd0', '#2a5694'], sd = o.team === 'red' ? 7 : 3;
@@ -9545,6 +9558,7 @@ function drillTick(dt) {
   heliTick(dt);   // 偵察直升機
   drillNpcTick(dt);   // NPC 小兵
   drillReviveTick(dt);   // 倒下的人形、擴編：10 秒後復活
+  drillPitTick();   // 砲擊陣地
   if ($('defBlock').hidden) { $('defBlock').hidden = false; updDrillHud(); }
   for (const o of drillJars()) if (o.gone && gameTime >= o.backT) { o.gone = false; o.noHit = false; }   // 30 秒後原地出現
   if (player.harvT > 0) {   // 採集中
@@ -9599,6 +9613,20 @@ const drillRevivePt = (s = DRILL_SIDE) => ({ x: s * (drillHW() - 465), y: -810 }
 function drillPlayerDown() {
   player.hp = 0; player.deadT = DRILL_REVIVE; player.invT = 999; player.dodgeT = 0; player.buffT = 0; player.harvT = 0; player.harvJar = null; player.crystal = false;
   burst(player.x, player.y, '#ff8f83', 24); floatText(player.x, player.y - 70, cfg.name + ' 倒下', '#ff8f83'); updateHp();
+}
+// 下路砲擊陣地：在裡面傷害 −50%；兩個重裝砲位（反坦克火箭 AT4、RPG-29 以外的重裝小隊可以部署在上面）
+const DPIT = { resist: 0.5, padR: 70, noPad: ['at4', 'rpg29'] };
+const drillPitOf = (u) => drillMode && MAPGEN && MAPGEN.pits ? MAPGEN.pits.find((P) => u.x > P.x0 && u.x < P.x1 && u.y > P.y0 && u.y < P.y1) : null;
+const drillPitMul = (u) => (u && drillPitOf(u) ? 1 - DPIT.resist : 1);
+const drillPadNear = (u) => { const P = drillPitOf(u); if (!P) return null; for (const p of P.pads) if (Math.hypot(u.x - p.x, u.y - p.y) < DPIT.padR) return p; return null; };
+const drillPadOk = (D) => !!(D && D.squad && !DPIT.noPad.includes(D.proto || D.id));
+function drillPitTick() {   // 進出陣地提示、重裝砲位
+  const P = drillPitOf(player);
+  if (P && !player.inPit) floatText(player.x, player.y - 90, '砲擊陣地：受到的傷害 −50%', '#ffd27a');
+  player.inPit = !!P;
+  const pad = drillPadNear(player);
+  if (pad && pad !== player.padHint) floatText(pad.x, pad.y - 90, drillPadOk(cfg) ? '重裝砲位：可以在這裡部署' : cfg && cfg.squad ? '反坦克火箭不能使用重裝砲位' : '重裝砲位（重裝小隊專用）', drillPadOk(cfg) ? '#ffd27a' : '#ff8f83');
+  player.padHint = pad;
 }
 function drillCloneDown(c) { if (!drillDownClones.some((d) => d.c === c)) drillDownClones.push({ c, t: gameTime + DRILL_REVIVE }); }
 function drillReviveTick(dt) {
@@ -10295,6 +10323,7 @@ function squadMortarHit(s) {   // 迫擊砲彈落地：半徑內＝命中（爆�
 }
 function squadToggleDeploy(u) {
   const pb = protoPb(u); if (state !== 'play' || u.stunT > 0) return;
+  if (drillMode && !pb.depDir && (pb.dep || 0) < 1) { const p = drillPadNear(u); if (p && drillPadOk(sqDef(u))) { u.x = p.x; u.y = p.y; } }   // 演習：站在重裝砲位旁部署 → 對準砲位中心
   if (pb.depDir) pb.depDir = -pb.depDir;                       // 部署中途再按：反過來
   else pb.depDir = (pb.dep || 0) >= 1 ? -1 : 1;
   floatText(u.x, u.y - 90, pb.depDir > 0 ? '部署中' : '解除部署', '#ffd27a');
@@ -13215,6 +13244,27 @@ function drawGroundItems(list, x0, x1, y0, y1) {
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       continue;
     }   // 貼圖地面（城堡周圍的草皮）
+    if (g.kind === 'pit') {   // 演習：下路的凹陷式砲擊陣地（露天）：挖下去的泥土地、北側看得到的土壁＋木板擋土、兩個水泥砲位
+      if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; const cx = (g.x0 + g.x1) / 2, cy = (g.y0 + g.y1) / 2, w = g.x1 - g.x0, h = g.y1 - g.y0; ground(proj(cx, cy), cx, cy);
+      const R = 46; ctx.save();
+      const rr = (x, y, ww, hh, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + ww, y, x + ww, y + hh, r); ctx.arcTo(x + ww, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + ww, y, r); ctx.closePath(); };
+      rr(g.x0 - 18, g.y0 - 18, w + 36, h + 36, R + 14); ctx.fillStyle = '#6e6047'; ctx.fill();   // 挖出來的土堆在邊緣
+      rr(g.x0, g.y0, w, h, R); ctx.fillStyle = '#4b4232'; ctx.fill(); ctx.clip();
+      const gr = ctx.createLinearGradient(0, g.y0, 0, g.y0 + 70); gr.addColorStop(0, '#2c261c'); gr.addColorStop(1, 'rgba(44,38,28,0)'); ctx.fillStyle = gr; ctx.fillRect(g.x0, g.y0, w, 70);   // 北側土壁的陰影（往下挖的感覺）
+      ctx.fillStyle = '#7a6545'; ctx.fillRect(g.x0, g.y0, w, 16); ctx.strokeStyle = 'rgba(40,30,18,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = g.x0 + 30; x < g.x1; x += 30) { ctx.moveTo(x, g.y0); ctx.lineTo(x, g.y0 + 16); } ctx.stroke();   // 木板擋土牆
+      for (const ex of [g.x0, g.x1 - 22]) { const gs = ctx.createLinearGradient(ex, 0, ex + 22, 0); gs.addColorStop(ex === g.x0 ? 0 : 1, 'rgba(30,25,18,0.55)'); gs.addColorStop(ex === g.x0 ? 1 : 0, 'rgba(30,25,18,0)'); ctx.fillStyle = gs; ctx.fillRect(ex, g.y0, 22, h); }
+      ctx.fillStyle = 'rgba(255,240,210,0.06)'; for (let i = 0; i < 90; i++) { const px = g.x0 + ((i * 97.3) % w), py = g.y0 + 30 + ((i * 53.7) % (h - 40)); ctx.fillRect(px, py, 6, 3); }   // 土面紋理
+      ctx.strokeStyle = 'rgba(30,24,16,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - 60, g.y0 + 30); ctx.quadraticCurveTo(cx - 20, cy, cx, g.y1); ctx.moveTo(cx + 60, g.y0 + 30); ctx.quadraticCurveTo(cx + 20, cy, cx, g.y1); ctx.stroke();   // 車轍、腳印
+      ctx.restore();
+      for (const p of g.pads) {   // 重裝砲位：水泥圓台＋白色標線＋北側半圈沙包
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 64, 64, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#8b8c84'; ctx.beginPath(); ctx.arc(p.x, p.y, 62, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#4c4d47'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = 'rgba(245,245,235,0.8)'; ctx.lineWidth = 3; ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.arc(p.x, p.y, 46, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(p.x - 16, p.y); ctx.lineTo(p.x + 16, p.y); ctx.moveTo(p.x, p.y - 16); ctx.lineTo(p.x, p.y + 16); ctx.stroke();
+        for (let a = -2.7; a <= -0.44; a += 0.38) { const sx = p.x + Math.cos(a) * 74, sy = p.y + Math.sin(a) * 74; ctx.fillStyle = '#b8a77c'; ctx.beginPath(); ctx.ellipse(sx, sy, 15, 9, a + Math.PI / 2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#6d5f3e'; ctx.lineWidth = 1.5; ctx.stroke(); }
+      }
+      continue;
+    }
     if (g.kind === 'helipad') { if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; drawHelipad(g); continue; }   // 偵察直升機的停機坪
     if (g.kind === 'workpad') {   // 機械臺地台：鋼板、接縫、防滑點、黃黑警示邊
       if (g.x1 < x0 || g.x0 > x1 || g.y1 < y0 || g.y0 > y1) continue; const cx = (g.x0 + g.x1) / 2, cy = (g.y0 + g.y1) / 2, w = g.x1 - g.x0, h = g.y1 - g.y0; ground(proj(cx, cy), cx, cy);
@@ -17234,6 +17284,7 @@ function damage(amount, pierce, armorPen = 0) {
   if (!player.ride && ffBlock(player)) return;   // K5 立場盾：不受傷害（穿透護盾也無效）
   lastBlk = false; const shotHit = hitDirA != null;
   if (player.invT > 0) return;   // 閃避無敵中
+  amount *= drillPitMul(player);   // 演習：砲擊陣地裡傷害 −50%
   amount *= atkMulNow;   // 攻擊被削弱的敵人（埃癸斯之盾）在自己的回合直接造成的傷害
   if (!player.ride && justiceImmune(player, amount, curAtk)) return;   // Ro635 被動
   if (!player.ride && riotBlock(player, amount)) { updateHp(); return; }   // 維爾德MKII 防暴盾
@@ -17412,6 +17463,7 @@ function breakShield(e) {
   }
 }
 function hitEnemy0(e, dmg, color, small, atkCrit) {
+  dmg *= drillPitMul(e);   // 演習：砲擊陣地裡傷害 −50%
   if (e.boss && e.ffT > 0) { if (!(e.ffTxt > gameTime)) { floatText(e.x, e.y - 70, '立場盾', '#9fe8ff'); e.ffTxt = gameTime + 0.4; } hitEnemy.lastCrit = false; return 0; }   // 立場盾（88號超新星機甲的被動）：不受任何傷害
   breakShield(e);   // 破盾值：先削護盾
   const pn = hitEnemy.bond ? 0 : preyN(e);   // 獵物標記層數（羈絆追加段本身不再吃 +1／層）
@@ -17626,7 +17678,7 @@ function damageClone(c, amount, pierce, armorPen = 0) {
   lastBlk = false;
   if (c.invT > 0) return;
   if (ffBlock(c)) return;   // K5 立場盾
-  amount *= atkMulNow;
+  amount *= atkMulNow * drillPitMul(c);   // 演習：砲擊陣地裡傷害 −50%
   if (justiceImmune(c, amount, curAtk)) return;   // Ro635 被動（擴編）
   if (riotBlock(c, amount)) return;   // 維爾德MKII 防暴盾（擴編）
   amount = hazAbsorb(c, amount); if (amount <= 0) return;   // 塌縮之谷：生化服
