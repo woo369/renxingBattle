@@ -368,6 +368,7 @@ body.touch #boardBtn{top:auto;width:54px;height:54px;padding:0;border-radius:50%
 .def-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .train-btns button{flex:1 1 45%}
 .def-row b{min-width:110px}
+.ds-list{display:flex;flex-direction:column;gap:6px}.ds-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#1c262c;border:1px solid #33424c}.ds-item img{width:34px;height:34px;object-fit:contain;flex:none}.ds-item .t{flex:1;min-width:0;font-size:12px;color:#c7d3da}.ds-item .t b{display:block;font-size:13px;color:#fff1cf}.ds-item.on{border-color:#f9cf70;background:#2a2614}
 #defFeed{position:fixed;z-index:9;right:12px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;max-width:min(360px,calc(100vw - 24px))}
 .def-note{padding:7px 12px;border-radius:10px;border:2px solid #7fd4ff;background:#0d1d26e6;color:#e8f4ff;font-weight:800;font-size:13px;transition:opacity .6s}.def-note.out{opacity:0}
 #specBanner{position:fixed;z-index:9;left:50%;top:76px;transform:translateX(-50%);padding:8px 14px;border-radius:12px;border:2px solid #7fd4ff;background:#0d1d26e6;color:#dff4ff;font-weight:800;font-size:14px;max-width:calc(100vw - 24px);text-align:center}
@@ -462,6 +463,7 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
 <button id="godBtn" type="button" hidden style="position:fixed;z-index:7;left:max(14px,env(safe-area-inset-left,0px));top:84px;padding:6px 10px;border-radius:10px;border:2px solid #8a7a50;background:rgba(20,24,28,.85);color:#e8cf95;font-weight:800">無敵：關</button>
 <button id="boardBtn" type="button" hidden title="佈告欄（B）">佈告欄<small class="only-mouse">B</small></button>
 <div id="defBoard" class="def-panel" hidden><h3>佈告欄</h3><div class="sub">安排 AI 隊友的工作（真人玩家不受影響）。駐守基地：守在左右出入口的掩體；跟隨玩家：跟著你行動；外出蒐集：到基地外撿零件和核心。</div><div id="defJobs"></div><div class="def-row"><span id="defUpTxt"></span><button id="defUpBtn" type="button">升級基地（5 核心）</button></div><div class="def-row"><button id="defBoardClose" type="button">關閉（B）</button></div></div>
+<div id="drillShop" class="def-panel" hidden style="border-color:#f9cf70"><h3>軍火補給處</h3><div class="sub" id="dsSub"></div><div class="sub" style="color:#ffe2a0">購買</div><div id="dsBuy" class="ds-list"></div><div class="sub" style="color:#ffe2a0">持有的裝備（同一個裝備欄只能穿一件）</div><div id="dsInv" class="ds-list"></div><div class="def-row"><button id="dsClose" type="button">關閉（B）</button></div></div>
 <div id="trainPanel" class="def-panel" hidden style="border-color:#6fe8ff"><h3 id="trainTitle">操作台</h3><div class="sub" id="trainSub"></div><div class="def-row train-btns" id="trainBtns"></div><div class="sub" id="trainStatus"></div><div class="def-row"><button id="trainClose" type="button">關閉（B）</button></div></div>
 <div id="defClone" class="def-panel" hidden><h3>數據機：複製防禦人形</h3><div class="sub">全隊強化 5 段後，可以花零件複製隊伍裡的人形。防禦人形的數值是強化 5 段的 50% 生命、70% 傷害，只會在基地裡沿著外側巡邏，開槍時會停下來，不會閃避子彈也不會用技能（王牌會優先打血最少的敵人），最多 5 個。普通 20 零件、王牌 25 零件。</div><div class="sub" id="defCloneTxt"></div><div class="def-row train-btns" id="defCloneBtns"></div><div class="def-row"><button id="defCloneClose" type="button">關閉（B）</button></div></div>
 <div id="defNet" class="def-panel" hidden><h3>網路控制室</h3><div class="sub">最終時段可以花電池遠端連線東北方廢棄基地的九頭蛇。操作時本人會留在控制室。</div><div class="def-row" id="defMechRow"><span id="defMechTxt"></span><button id="defMech1" type="button">操作一台（20 電池）</button><button id="defMech2" type="button">兩台一起（40 電池）</button></div><div class="def-row"><button id="defNetClose" type="button">關閉（B）</button></div></div>
@@ -5979,7 +5981,7 @@ function genDrillMap() {
     both({ kind: 'dprop', key, x: am.x + dx, y: am.y + dy, dw: w, w: cw, h: ch });
   // 軍火補給櫃臺（彈藥庫左邊）：之後用採集來的資源換裝備、主戰坦克、重裝小隊；櫃臺後面站一個小將（試看效果）
   //   位置：營地左下方
-  const bk = { x: -HW + 1440, gy: 740 };   // 營地右下方的空地（武器櫃右上方）
+  const bk = { x: -HW + 1305, gy: 1140 };   // 武器櫃右邊、基地下緣
   ground.push({ kind: 'rect', x0: bk.x - 120, y0: bk.gy - 66, x1: bk.x + 120, y1: bk.gy + 84, fill: '#5a5546' }, { kind: 'rect', x0: -bk.x - 120, y0: bk.gy - 66, x1: -bk.x + 120, y1: bk.gy + 84, fill: '#5a5546' });
   both({ kind: 'bank', x: bk.x, y: bk.gy - 14, gy: bk.gy, w: BANK.w - 14, h: 28 });
   // 彈藥庫左邊：武器、裝備（G&K 物件 ap0～ap7：槍板、槍櫃、裝備衣架、衣櫃…）
@@ -9547,6 +9549,8 @@ function drillUse() {
   if (player.crystal && k && Math.hypot(player.x - k.x, player.y - k.y) < DRILLR.giveR) {
     player.crystal = false; drillBatt[DRILL_SIDE] += DRILLR.batt; updDrillHud(); floatText(k.x, k.y - 70, '電池 +' + DRILLR.batt, '#8ff0dc'); sfx.reload(); return;
   }
+  if (!$('drillShop').hidden) { $('drillShop').hidden = true; return; }
+  if (!player.crystal && drillNearBank()) { $('drillShop').hidden = false; renderDrillShop(); return; }   // 軍火補給處
   if (player.crystal) { floatText(player.x, player.y - 80, '已經帶著晶體了', '#ff8f83'); return; }
   const o = drillNearJar(); if (o && o.harvBy && !o.harvBy.dead && o.harvBy.hp > 0 && drillNpcs.includes(o.harvBy)) { floatText(player.x, player.y - 80, '採礦員正在採這一罐', '#ff8f83'); return; }
   if (!o) { if (heliNearPad()) heliLaunch(); else if (drillNearTent()) drillSummonPro(); return; }
@@ -9559,6 +9563,9 @@ function drillTick(dt) {
   drillNpcTick(dt);   // NPC 小兵
   drillReviveTick(dt);   // 倒下的人形、擴編：10 秒後復活
   drillPitTick();   // 砲擊陣地
+  drillRefillTick(dt);   // 機械臺補充擴編人形
+  drillDropTick();   // 掉在地上的裝備
+  if (!$('drillShop').hidden && !drillNearBank()) $('drillShop').hidden = true;
   if ($('defBlock').hidden) { $('defBlock').hidden = false; updDrillHud(); }
   for (const o of drillJars()) if (o.gone && gameTime >= o.backT) { o.gone = false; o.noHit = false; }   // 30 秒後原地出現
   if (player.harvT > 0) {   // 採集中
@@ -9578,8 +9585,8 @@ function drillTick(dt) {
   for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - player.x, c.y - player.y) < player.r + 20) { defCores.splice(i, 1); player.dCores = (player.dCores || 0) + 1; updDrillHud(); floatText(c.x, c.y - 24, '核心 +1', '#7fd4ff'); burst(c.x, c.y, '#7fd4ff', 10); sfx.reload(); } }
   // 互動按鈕
   const k = drillCampKid(), give = player.crystal && k && Math.hypot(player.x - k.x, player.y - k.y) < DRILLR.giveR, jar = !player.crystal && player.harvT <= 0 && drillNearJar();
-  const pad = !give && !jar && heliNearPad(), tent = !give && !jar && !pad && drillNearTent() && !drillProOf();
-  $('boardBtn').hidden = !(give || jar || pad || tent); if (give || jar || pad || tent) { $('boardBtn').firstChild.textContent = give ? '交付晶體' : jar ? '採集晶體' : pad ? '啟動直升機（' + HELI.cost + ' 電池）' : '召喚專業採礦員（' + DPRO.parts + ' 零件＋' + DPRO.cores + ' 核心）'; boardKey('B'); }
+  const pad = !give && !jar && heliNearPad(), tent = !give && !jar && !pad && drillNearTent() && !drillProOf(), shop = !give && !jar && !pad && !tent && drillNearBank();
+  $('boardBtn').hidden = !(give || jar || pad || tent || shop); if (give || jar || pad || tent || shop) { $('boardBtn').firstChild.textContent = give ? '交付晶體' : jar ? '採集晶體' : pad ? '啟動直升機（' + HELI.cost + ' 電池）' : shop ? '軍火補給處' : '召喚專業採礦員（' + DPRO.parts + ' 零件＋' + DPRO.cores + ' 核心）'; boardKey('B'); }
   $('drillCheat').hidden = false;
 }
 /* ───────── 演習：NPC 小兵（兩邊各自的普通 NPC）─────────
@@ -9613,6 +9620,7 @@ const drillRevivePt = (s = DRILL_SIDE) => ({ x: s * (drillHW() - 465), y: -810 }
 function drillPlayerDown() {
   player.hp = 0; player.deadT = DRILL_REVIVE; player.invT = 999; player.dodgeT = 0; player.buffT = 0; player.harvT = 0; player.harvJar = null; player.crystal = false;
   burst(player.x, player.y, '#ff8f83', 24); floatText(player.x, player.y - 70, cfg.name + ' 倒下', '#ff8f83'); updateHp();
+  drillGearDown(player, player.lastHitBy); $('drillShop').hidden = true;   // 穿著的裝備掉落
 }
 // 下路砲擊陣地：在裡面傷害 −50%；兩個重裝砲位（反坦克火箭 AT4、RPG-29 以外的重裝小隊可以部署在上面）
 const DPIT = { resist: 0.5, padR: 70, noPad: ['at4', 'rpg29'] };
@@ -9628,7 +9636,73 @@ function drillPitTick() {   // 進出陣地提示、重裝砲位
   if (pad && pad !== player.padHint) floatText(pad.x, pad.y - 90, drillPadOk(cfg) ? '重裝砲位：可以在這裡部署' : cfg && cfg.squad ? '反坦克火箭不能使用重裝砲位' : '重裝砲位（重裝小隊專用）', drillPadOk(cfg) ? '#ffd27a' : '#ff8f83');
   player.padHint = pad;
 }
-function drillCloneDown(c) { if (!drillDownClones.some((d) => d.c === c)) drillDownClones.push({ c, t: gameTime + DRILL_REVIVE }); }
+/* 演習的擴編：擴編按鈕＝花零件（王牌 15、其他 10）多一名擴編人形，同時擴編上限 +1（最多 4 次，含本體共 5 名）
+   ・擴編人形在作戰中陣亡就沒了，但上限不會減少；回到重生點的機械臺，每 3 秒免費補回一名，補到上限
+   ・本體倒下也不會重置上限 */
+const DEXP = { refill: 3 };
+const drillWorkpad = (s = DRILL_SIDE) => MAPGEN.ground && MAPGEN.ground.find((g) => g.kind === 'workpad' && (s < 0 ? g.x0 < 0 : g.x0 > 0));
+function drillMakeClone(D, x, y) {
+  const used = new Set(myClones().map((c) => c.slot)), slot = CLONE_SLOTS.find((sl) => !used.has(sl)) || CLONE_SLOTS[myClones().length % CLONE_SLOTS.length];
+  const mh = D.maxHp * DRILL_HP, hp = D.mg ? mh : Math.round(mh * CLONE.hpRatio);
+  const c = { clone: true, slot, x, y, r: D.radius, hp, maxHp: hp, def: D, cool: 0, angle: player.angle, moveAngle: 0, moving: false, aiming: false, shot: 0, faceLeft: player.faceLeft, invT: 0.6, dodgeT: 0, trail: [] };
+  clones.push(c); return c;
+}
+function drillExpand() {
+  const D = cloneSrcDef(), cost = expandCost(D);
+  if (state !== 'play' || partCount < cost || (player.drillCap || 0) >= CLONE.maxCount) return;
+  partCount -= cost; player.drillCap = (player.drillCap || 0) + 1;
+  const c = drillMakeClone(D, player.x, player.y);
+  burst(c.x, c.y, '#53dfcb', 18); floatText(player.x, player.y - 56, '擴編！（上限 ' + player.drillCap + '）', '#53dfcb'); sfx.skill(); updateParts(); updDrillHud();
+}
+function drillRefillTick(dt) {
+  const g = drillWorkpad(), cap = player.drillCap || 0, on = g && !(player.deadT > 0) && player.x > g.x0 && player.x < g.x1 && player.y > g.y0 && player.y < g.y1;
+  if (!on || myClones().length >= cap) { player.refillT = 0; return; }
+  if ((player.refillT = (player.refillT || 0) + dt) >= DEXP.refill) {
+    player.refillT = 0; const c = drillMakeClone(cloneSrcDef(), player.x + rand(-40, 40), player.y + rand(-30, 30));
+    burst(c.x, c.y, '#53dfcb', 14); floatText(c.x, c.y - 50, '補充擴編人形（' + myClones().length + '/' + cap + '）', '#53dfcb'); updateParts();
+  }
+}
+/* 軍火補給處：買裝備（通用 10 零件、專屬 12 零件，只賣自己能穿的），買了放進持有清單，穿上才有效果；同一欄只能穿一件
+   ・倒下時：穿在身上的裝備掉在地上（沒穿的不會掉）；被玩家或人形打倒的話，擊殺者另外拿到 件數×3 零件（最多 9） */
+const uiImgC = {}, uiImg = (k) => { if (!ASSETS.ui[k]) return null; let im = uiImgC[k]; if (!im) { im = uiImgC[k] = new Image(); im.src = ASSETS.ui[k]; } return im; };
+const DSHOP = { gen: 10, own: 12, useR: 170, dropLife: 90, pickR: 40, killMax: 9 };
+let drillDrops = [];
+const drillNearBank = () => { const b = MAPGEN.solids && MAPGEN.solids.find((o) => o.kind === 'bank' && o.x < 0); return b && Math.hypot(player.x - b.x, player.y - (b.gy + 40)) < DSHOP.useR; };
+const drillPrice = (it) => (it.owner ? DSHOP.own : DSHOP.gen);
+function renderDrillShop() {
+  const D = cfg, inv = player.drillInv || (player.drillInv = []), eq = player.equip || [];
+  $('dsSub').textContent = '持有零件：' + partCount + '　通用裝備 ' + DSHOP.gen + ' 零件、專屬裝備 ' + DSHOP.own + ' 零件（只賣 ' + D.name + ' 能穿的）';
+  const row = (id, right, on) => { const it = EQUIPMENT[id], im = ASSETS.ui[it.icon] || ''; return '<div class="ds-item' + (on ? ' on' : '') + '">' + (im ? '<img src="' + im + '" alt="">' : '') + '<div class="t"><b>' + it.name + '（' + EQUIP_SLOT_NAME[it.slot] + (it.owner ? '・專屬' : '') + '）</b>' + it.desc + '</div>' + right + '</div>'; };
+  const ok = Object.keys(EQUIPMENT).filter((id) => equipOk(D, EQUIPMENT[id])).sort((a, b) => (EQUIPMENT[b].owner ? 1 : 0) - (EQUIPMENT[a].owner ? 1 : 0));
+  $('dsBuy').innerHTML = ok.length ? ok.map((id) => row(id, '<button type="button" data-buy="' + id + '"' + (partCount < drillPrice(EQUIPMENT[id]) ? ' disabled' : '') + '>購買 ' + drillPrice(EQUIPMENT[id]) + '</button>')).join('') : '<div class="sub">這名人形不能穿裝備。</div>';
+  const cnt = {}; for (const id of inv) cnt[id] = (cnt[id] || 0) + 1;
+  $('dsInv').innerHTML = Object.keys(cnt).length ? Object.keys(cnt).map((id) => { const on = eq.includes(id); return row(id, '<span class="sub">×' + cnt[id] + '</span><button type="button" data-' + (on ? 'off' : 'on') + '="' + id + '">' + (on ? '卸下' : '穿上') + '</button>', on); }).join('') : '<div class="sub">還沒有買任何裝備。</div>';
+}
+function drillShopClick(e) {
+  const b = e.target.closest('button'); if (!b) return; const inv = player.drillInv || (player.drillInv = []);
+  if (b.dataset.buy) { const id = b.dataset.buy, it = EQUIPMENT[id], p = drillPrice(it); if (partCount < p || !equipOk(cfg, it)) return; partCount -= p; inv.push(id); updateParts(); updDrillHud(); sfx.reload(); if (!(player.equip || [])[EQUIP_SLOTS.indexOf(it.slot)]) equipItem(player, id); floatText(player.x, player.y - 80, '購買 ' + it.name, '#f9cf70'); }   // 那一欄空著就直接穿上
+  else if (b.dataset.on) equipItem(player, b.dataset.on);
+  else if (b.dataset.off) unequipItem(player, EQUIPMENT[b.dataset.off].slot);
+  renderDrillShop();
+}
+function drillGearDown(u, killer) {   // 倒下：穿著的裝備掉在地上（也從持有清單拿掉），擊殺者是玩家／人形 → 拿 件數×3 零件
+  const eq = (u.equip || []).filter(Boolean); if (!eq.length) return;
+  const inv = u.drillInv || [];
+  eq.forEach((id, i) => { const k = inv.indexOf(id); if (k >= 0) inv.splice(k, 1); unequipItem(u, EQUIPMENT[id].slot); drillDrops.push({ id, x: u.x + (i - (eq.length - 1) / 2) * 40, y: u.y + 20, t: gameTime + DSHOP.dropLife }); });
+  floatText(u.x, u.y - 100, '裝備掉落 ×' + eq.length, '#f9cf70');
+  const k = killer && (killer.lead || killer); if (k && (k === player || k.isDoll || k.fighter) && k !== u) { const g = Math.min(DSHOP.killMax, eq.length * 3); if (k === player) { partCount += g; updateParts(); updDrillHud(); } else k.parts = (k.parts || 0) + g; floatText(k.x, k.y - 90, '零件 +' + g, '#f9cf70'); }
+}
+function drillDropTick() {   // 地上的裝備：玩家走過去撿（放進持有清單）、90 秒後消失
+  drillDrops = drillDrops.filter((d) => gameTime < d.t);
+  for (let i = drillDrops.length - 1; i >= 0; i--) { const d = drillDrops[i]; if (!(player.deadT > 0) && Math.hypot(player.x - d.x, player.y - d.y) < DSHOP.pickR + player.r) { drillDrops.splice(i, 1); (player.drillInv || (player.drillInv = [])).push(d.id); floatText(d.x, d.y - 40, '撿到 ' + EQUIPMENT[d.id].name, '#f9cf70'); sfx.reload(); } }
+}
+function drillDrawDrops() {
+  for (const d of drillDrops) { const q = proj(d.x, d.y), it = EQUIPMENT[d.id], im = uiImg(it.icon), s = 30 * q.k, bob = Math.sin(gameTime * 3 + d.x) * 3 * q.k;
+    ground(q, d.x, d.y); ctx.fillStyle = 'rgba(249,207,112,0.35)'; ctx.beginPath(); ctx.ellipse(d.x, d.y, 26, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (im && im.complete) ctx.drawImage(im, q.x - s / 2, q.y - s - 8 * q.k + bob, s, s); }
+}
+function drillCloneDown(c) { return;   // 改成到機械臺補充（drillRefillTick）
+  if (!drillDownClones.some((d) => d.c === c)) drillDownClones.push({ c, t: gameTime + DRILL_REVIVE }); }
 function drillReviveTick(dt) {
   const R = drillRevivePt();
   if (player.deadT > 0) {
@@ -9826,7 +9900,7 @@ function drillMinerStep(n, s, dt) {   // 採礦員共用：挑罐子 → 沿上�
     }
   }
 }
-function drillNpcReset() { drillDownClones = []; drillObsT = {}; drillMinerT = {}; for (const s of [-1, 1]) drillMinerSpawn(s); for (const s of [-1, 1]) for (const lane of [-1, 1]) drillObsSpawn(s, lane, true); drillNpcs = []; drillSquads = []; drillNpcT = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillNpcSpawn(s, DNPC.max); }
+function drillNpcReset() { drillDownClones = []; drillDrops = []; if (player) { player.drillCap = 0; player.drillInv = []; } if ($('drillShop')) $('drillShop').hidden = true; drillObsT = {}; drillMinerT = {}; for (const s of [-1, 1]) drillMinerSpawn(s); for (const s of [-1, 1]) for (const lane of [-1, 1]) drillObsSpawn(s, lane, true); drillNpcs = []; drillSquads = []; drillNpcT = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillNpcSpawn(s, DNPC.max); }
 function drillNpcSpawn(s, k) {
   const used = new Set(drillNpcs.filter((n) => !n.dead && n.hp > 0).map((n) => n.def.id));
   const pool = NPC_POOL.concat(NPC_EXTRA).filter((id) => NPC_DEFS[id] && NPC_DEFS[id].tier !== 'high' && !used.has(id)).sort(() => Math.random() - 0.5);
@@ -15182,6 +15256,8 @@ $('tSub').addEventListener('pointerdown', (e) => { e.preventDefault(); protoSub(
 $('startBtn').addEventListener('click', startGame);
 $('godBtn').addEventListener('click', () => { colGod = !colGod; $('godBtn').textContent = '無敵：' + (colGod ? '開' : '關'); $('godBtn').style.borderColor = colGod ? '#7dff9a' : '#8a7a50'; });   // 測試用：塌縮之谷的無敵開關
 $('boardBtn').addEventListener('click', () => { if (state === 'play') { if (drillMode) drillUse(); else if (phase && phase.collapse) caveHeal(); else if (isTrain()) { if (!vehUse()) openTrainPanel(); } else openDefPanel(); } });
+$('dsClose').addEventListener('click', () => { $('drillShop').hidden = true; });
+$('drillShop').addEventListener('click', drillShopClick);
 $('trainClose').addEventListener('click', () => { $('trainPanel').hidden = true; });
 $('defBoardClose').addEventListener('click', () => { $('defBoard').hidden = true; });
 $('defNetClose').addEventListener('click', () => { $('defNet').hidden = true; });
@@ -17561,7 +17637,8 @@ function updateParts() {
   $('partsNum').textContent = phase && phase.infiniteParts ? '∞' : partCount; if ($('defParts')) $('defParts').textContent = partCount;
   const cost = isDef() ? DEF.enhCost : expandCost(isNight() ? cfg : cloneSrcDef());
   const night = isNight() || !!(cfg && cfg.proto), lv = isDef() && defState ? defState.enh : (player && player.enh) || 0;   // 協議同歸：只能強化
-  const can = state === 'play' && phase && !phase.noParts && !(player && player.ride) && partCount >= cost && (night ? lv < enhMax() : myClones().length < CLONE.maxCount);
+  const can = drillMode ? state === 'play' && player && !player.ride && !vsDead() && partCount >= cost && (player.drillCap || 0) < CLONE.maxCount   // 演習：擴編＝多一名擴編人形＋上限 +1（最多 4 次）
+    : state === 'play' && phase && !phase.noParts && !(player && player.ride) && partCount >= cost && (night ? lv < enhMax() : myClones().length < CLONE.maxCount);
   $('expandBtn').hidden = !can;
   $('expandBtn').childNodes[0].textContent = night ? '強化 ' + (lv + 1) : '擴編';   // 夜戰：強化（顯示要升到第幾級）
   const sm = $('expandBtn').querySelector('small'); if (sm) sm.textContent = '消耗 ' + cost + ' 零件';
@@ -17572,6 +17649,7 @@ function expandEchelon() {
   if (isDef()) { defEnhance(); return; }   // 滅星行動：全隊一起強化
   if (isNight() || (cfg && cfg.proto)) { nightEnhance(); return; }   // 夜戰、協議同歸：強化取代擴編
   if (netGuestPress('ex')) return;
+  if (drillMode) { drillExpand(); return; }
   const D = cloneSrcDef();   // 擴編的是主要角色（主要角色倒下後改成副角色），不管目前操控誰
   if (state !== 'play' || partCount < expandCost(D) || myClones().length >= CLONE.maxCount) return;
   partCount -= expandCost(D);
@@ -23369,7 +23447,7 @@ function draw(t) {
   drawArena(); drawShockWaves(); drawSlashWaves(); drawMagicOrbs();
   for (const pt of parts) drawPart(pt);
   if (isDef() || drillMode) for (const c of defCores) drawCore(c);
-  if (drillMode) { drillDrawWorld(); if (heli && heli.state === 'parked') drawHeli(); }   // 停在停機坪上：跟地面一起畫（人形走過去會在它上面）
+  if (drillMode) { drillDrawWorld(); drillDrawDrops(); if (heli && heli.state === 'parked') drawHeli(); }   // 停在停機坪上：跟地面一起畫（人形走過去會在它上面）
   nemoDrawWorld(); cmdrDrawWorld(); penDrawWorld();
   for (const m of medkits) drawMedkit(m);
   for (const e of enemies) if (e.boss && !e.B.ai) drawBossTargets(e);
