@@ -6240,7 +6240,7 @@ function vsSync() {
 }
 const vsFoesOf = (f) => f.vsTeam === vs.myTeam ? (trainDummies.length ? enemies.filter((e) => !e.dummy) : enemies) : [...(vsDead() ? [] : [player]), ...clones, ...aiAllies];
 const vsFriendsOf = (f) => f.vsTeam === vs.myTeam ? [...(vsDead() ? [] : [player]), ...clones, ...aiAllies] : enemies;
-const vsAlive = (u) => !!u && (u === player ? !vsDead() : u.clone ? clones.includes(u) : u.guard ? !u.dead : u.fighter ? (u.isClone ? !u.lead.dead && u.lead.clones.includes(u) : !u.dead) : !!(vs && vs.night && u.hp > 0 && enemies.includes(u)));
+const vsAlive = (u) => !!u && (u === player ? !vsDead() : u.clone ? clones.includes(u) : u.guard ? !u.dead : u.fighter ? (u.isClone ? !u.lead.dead && u.lead.clones.includes(u) : !u.dead) : u.allyNpc ? !!(vs && vs.drill && u.hp > 0 && !u.dead) : !!(vs && vs.night && u.hp > 0 && enemies.includes(u)));   // 演習：紅方 AI 也會打藍方小兵
 const vsUnitDef = (u) => u.def || cfg;
 const vsLineClear = (ax, ay, bx, by) => { const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 40); for (let i = 1; i < n; i++) if (mapSolidAt(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 3, true)) return false; return true; };
 
@@ -9351,7 +9351,7 @@ function aiSquadTick(u, dt) {
   if (u.reload > 0) { u.reload -= dt; if (u.reload <= 0) { u.reload = 0; u.ammo = D.weapon.magazine; } }
   else if (u.ammo <= 0 && !(pb.srl > 0)) u.reload = reloadOf(u, D);
   // 索敵：射程內最近的敵人；射程 +200 內有敵人就記下時間
-  let tgt = null, bd = D.lockRange, near = false;
+  let tgt = null, bd = sqLR(u), near = false;
   for (const e of enemies) { if (e.hp <= 0 || e.dummy || unitFaction(e) === FACTION.NONE || factionsHostile(FACTION.PLAYER, unitFaction(e)) === false) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d <= D.lockRange + 200) near = true; if (d < bd) { bd = d; tgt = e; } }
   if (near) u.lastNear = gameTime;
   if (tgt && u.aiTgt === tgt && dt > 0 && Math.hypot(tgt.x - u.tpx, tgt.y - u.tpy) < 40) {   // 目標的移動速度（平滑；瞬移、被擊飛那種跳動不算，最多 450／秒）
@@ -9556,6 +9556,7 @@ function drillUse() {
   }
   if (!$('drillShop').hidden) { $('drillShop').hidden = true; return; }
   if (!player.crystal && drillNearBank()) { $('drillShop').hidden = false; renderDrillShop(); return; }   // 軍火補給處
+  if (!player.crystal && drillNearRecruit()) { drillTentUp(DRILL_SIDE, player); return; }   // 招募帳篷：升級
   if (player.crystal) { floatText(player.x, player.y - 80, '已經帶著晶體了', '#ff8f83'); return; }
   const o = drillNearJar(); if (o && o.harvBy && !o.harvBy.dead && o.harvBy.hp > 0 && drillNpcs.includes(o.harvBy)) { floatText(player.x, player.y - 80, '採礦員正在採這一罐', '#ff8f83'); return; }
   if (!o) { if (heliNearPad()) heliLaunch(); else if (drillNearTent()) drillSummonPro(); return; }
@@ -9569,6 +9570,7 @@ function drillTick(dt) {
   drillReviveTick(dt);   // 倒下的人形、擴編：10 秒後復活
   drillPitTick();   // 砲擊陣地
   drillRefillTick(dt);   // 機械臺補充擴編人形
+  drillAiStep(dt);   // AI 人形
   if (!$('drillShop').hidden && !drillNearBank()) $('drillShop').hidden = true;
   if ($('defBlock').hidden) { $('defBlock').hidden = false; updDrillHud(); }
   for (const o of drillJars()) if (o.gone && gameTime >= o.backT) { o.gone = false; o.noHit = false; }   // 30 秒後原地出現
@@ -9590,7 +9592,8 @@ function drillTick(dt) {
   // 互動按鈕
   const k = drillCampKid(), give = player.crystal && k && Math.hypot(player.x - k.x, player.y - k.y) < DRILLR.giveR, jar = !player.crystal && player.harvT <= 0 && drillNearJar();
   const pad = !give && !jar && heliNearPad(), tent = !give && !jar && !pad && drillNearTent() && !drillProOf(), shop = !give && !jar && !pad && !tent && drillNearBank();
-  $('boardBtn').hidden = !(give || jar || pad || tent || shop); if (give || jar || pad || tent || shop) { $('boardBtn').firstChild.textContent = give ? '交付晶體' : jar ? '採集晶體' : pad ? '啟動直升機（' + HELI.cost + ' 電池）' : shop ? '軍火補給處' : '召喚專業採礦員（' + DPRO.parts + ' 零件＋' + DPRO.cores + ' 核心）'; boardKey('B'); }
+  const rec = !give && !jar && !pad && !tent && !shop && !player.crystal && drillNearRecruit() && drillTentLv[DRILL_SIDE] < DTENT.max, rl = drillTentLv[DRILL_SIDE];
+  $('boardBtn').hidden = !(give || jar || pad || tent || shop || rec); if (give || jar || pad || tent || shop || rec) { $('boardBtn').firstChild.textContent = give ? '交付晶體' : jar ? '採集晶體' : pad ? '啟動直升機（' + HELI.cost + ' 電池）' : shop ? '軍火補給處' : rec ? '升級招募帳篷 Lv' + rl + '→' + (rl + 1) + '（' + DTENT.cores + ' 核心＋' + DTENT.batt + ' 電池）' : '召喚專業採礦員（' + DPRO.parts + ' 零件＋' + DPRO.cores + ' 核心）'; boardKey('B'); }
   $('drillCheat').hidden = false;
 }
 /* ───────── 演習：NPC 小兵（兩邊各自的普通 NPC）─────────
@@ -9600,6 +9603,26 @@ function drillTick(dt) {
    ・附近有同陣營的群體發出「進攻」指令 → 小隊跟著群體一起行動（小隊本身不拆散）
    ・小隊陣亡 2 人 → 剩下的人撤回基地：沒滿血去醫療帳篷補血，滿血就回營區重新組隊 */
 const DNPC = { max: 6, every: 10, batch: 3, hpMul: 2, squad: 3, followR: 700, heal: 0.1, waitR: 300 };
+/* 招募帳篷（營區右邊那頂；紅方鏡像）：門口站著小將「招募員」，按 B 升級，最高 5 級，每級 5 核心＋100 電池
+   lv[i]＝到第 i 級為止累計的加成：n 普通小兵上限、h 高級小兵上限、cut 小兵補充時間縮短（秒） */
+const DTENT = { max: 5, cores: 5, batt: 100, useR: 120,
+  lv: [{ n: 0, h: 0, cut: 0 }, { n: 2, h: 0, cut: 0 }, { n: 2, h: 2, cut: 0 }, { n: 2, h: 4, cut: 1 }, { n: 2, h: 6, cut: 2 }, { n: 2, h: 6, cut: 4 }] };
+const DTENT_TXT = ['', '普通小兵上限 +2', '高級小兵上限 +2', '高級小兵上限 +2、補充時間 −1 秒', '高級小兵上限 +2、補充時間 −1 秒', '補充時間 −2 秒'];
+let drillTentLv = { '-1': 0, '1': 0 };
+const drillCaps = (s) => { const L = DTENT.lv[drillTentLv[s] || 0]; return { n: DNPC.max + L.n, h: L.h, every: DNPC.every - L.cut }; };
+const drillRecruitPt = (s = DRILL_SIDE) => { const c = drillPt(s, 'camp'); return { x: c.x - s * 190, y: c.y - 25 }; };   // 招募帳篷門口
+const drillRecruiter = (s = DRILL_SIDE) => trainKids.find((k) => k.recruit === s);
+const drillNearRecruit = () => { const k = drillRecruiter(), t = k || drillRecruitPt(); return Math.hypot(player.x - t.x, player.y - t.y) < DTENT.useR; };
+function drillTentUp(s, who) {   // who＝玩家（扣玩家的核心）或 AI 人形（扣它身上的核心）
+  const lv = drillTentLv[s], k = drillRecruiter(s) || drillRecruitPt(s), me = who === player;
+  if (lv >= DTENT.max) { if (me) floatText(k.x, k.y - 70, '招募帳篷已經是最高等級', '#ff8f83'); return false; }
+  const cores = me ? player.dCores || 0 : who.dCores || 0;
+  if (cores < DTENT.cores || drillBatt[s] < DTENT.batt) { if (me) floatText(player.x, player.y - 80, '需要 ' + DTENT.cores + ' 核心、' + DTENT.batt + ' 電池', '#ff8f83'); return false; }
+  if (me) player.dCores -= DTENT.cores; else who.dCores -= DTENT.cores;
+  drillBatt[s] -= DTENT.batt; drillTentLv[s] = lv + 1; if (s === DRILL_SIDE) { updDrillHud(); sfx.skill(); }
+  burst(k.x, k.y - 30, s === DRILL_SIDE ? '#8fc4ff' : '#ff9a8a', 18); floatText(k.x, k.y - 80, '招募帳篷 Lv' + (lv + 1) + '：' + DTENT_TXT[lv + 1], s === DRILL_SIDE ? '#bfe0ff' : '#ffc0b8');
+  return true;
+}
 let drillNpcs = [], drillSquads = [], drillNpcT = { '-1': 0, '1': 0 };
 const drillHW = () => DRILL.cx * 55;
 const drillPt = (s, k, lane) => {   // 各陣營的地點：s＝-1 藍方（左）／1 紅方（右）
@@ -9627,7 +9650,7 @@ function drillPlayerDown() {
   drillGearDown(player, player.lastHitBy); $('drillShop').hidden = true;   // 穿著的裝備損毀
 }
 // 下路砲擊陣地：在裡面傷害 −50%；兩個重裝砲位（反坦克火箭 AT4、RPG-29 以外的重裝小隊可以部署在上面）
-const DPIT = { resist: 0.5, padR: 70, noPad: ['at4', 'rpg29'] };
+const DPIT = { resist: 0.5, padR: 70, noPad: ['at4', 'rpg29'], rangeMul: 1.5 };   // rangeMul：在砲位上部署完成 → 射程 ×1.5
 const drillPitOf = (u) => drillMode && MAPGEN && MAPGEN.pits ? MAPGEN.pits.find((P) => u.x > P.x0 && u.x < P.x1 && u.y > P.y0 && u.y < P.y1) : null;
 const drillPitMul = (u) => (u && drillPitOf(u) ? 1 - DPIT.resist : 1);
 const drillPadNear = (u) => { const P = drillPitOf(u); if (!P) return null; for (const p of P.pads) if (Math.hypot(u.x - p.x, u.y - p.y) < DPIT.padR) return p; return null; };
@@ -9901,10 +9924,100 @@ function drillMinerStep(n, s, dt) {   // 採礦員共用：挑罐子 → 沿上�
     }
   }
 }
-function drillNpcReset() { drillDownClones = []; if (player) { player.drillCap = 0; player.drillInv = []; } if ($('drillShop')) $('drillShop').hidden = true; drillObsT = {}; drillMinerT = {}; for (const s of [-1, 1]) drillMinerSpawn(s); for (const s of [-1, 1]) for (const lane of [-1, 1]) drillObsSpawn(s, lane, true); drillNpcs = []; drillSquads = []; drillNpcT = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillNpcSpawn(s, DNPC.max); }
-function drillNpcSpawn(s, k) {
-  const used = new Set(drillNpcs.filter((n) => !n.dead && n.hp > 0).map((n) => n.def.id));
-  const pool = NPC_POOL.concat(NPC_EXTRA).filter((id) => NPC_DEFS[id] && NPC_DEFS[id].tier !== 'high' && !used.has(id)).sort(() => Math.random() - 0.5);
+/* ───────── 演習：AI 人形（雙方各一名，用雲圖對戰的精銳 AI 操作） ─────────
+   ・藍方：跟玩家同一隊（放在 clones 裡，旗標 drillAI＋nightAlly，不跟著玩家走）；紅方：敵方人形（放在 enemies 裡，fighter）
+   ・人形每場隨機，不會跟玩家、彼此重複；生命一樣是 3 倍
+   ・行為：選一條路（上路／下路）沿路推進，過中線推到對方的砲擊陣地前就在那附近打；看到敵人照對戰 AI 的方式打（走位、閃避、放技能）
+     生命 < 35% 回醫療帳篷補到 95% 再出發；倒下 10 秒後在自己基地的機械臺復活
+   ・紅方的 AI 會撿路上的核心，核心 ≥ 5 而且紅方電池 ≥ 100 就回招募帳篷升級（藍方的帳篷由玩家升級） */
+const DRILL_VS = { myTeam: 'blue', night: true, drill: true, intel: {}, score: { blue: 0, red: 0 }, fighters: [], guards: [], feed: [] };
+const DAI = { heal: 0.35, healed: 0.95, wpR: 150, coreR: 650, level: 'elite' };
+let drillAIs = [];
+function drillAiPick(n) {   // 隨機挑 n 名不重複、也不跟玩家重複的人形（不含重裝小隊、協議同歸）
+  const ids = Object.keys(CHARACTERS).filter((id) => { const D = CHARACTERS[id]; return id !== cfg.id && D && !D.squad && !D.proto && D.weapon && D.weapon.class !== 'PROTO' && D.assets && !D.mech; });
+  return ids.sort(() => Math.random() - 0.5).slice(0, n);
+}
+function drillAiReset() {
+  clones = clones.filter((c) => !c.drillAI); enemies = enemies.filter((e) => !e.drillAI); drillAIs = [];
+  const ids = drillAiPick(2);
+  [-1, 1].forEach((s, i) => {
+    const D = CHARACTERS[ids[i]]; if (!D) return;
+    ensurePack(packOf(D.assets)).then(() => { if (!drillMode || state !== 'play') return; const f = drillAiMake(D, s); drillAIs.push(f); drillAiPlace(f); }).catch(() => {});
+  });
+}
+function drillAiMake(D, s) {
+  const mh = D.maxHp * DRILL_HP;
+  let f;
+  if (s === DRILL_SIDE) { f = makePlayer(D); Object.assign(f, { clone: true, nightAlly: true, eliteAI: true, level: DAI.level, slot: CLONE_SLOTS[0], trail: [], name: D.name }); }
+  else { const V0 = vs; vs = DRILL_VS; try { f = vsMakeFighter(D.id, DAI.level, 'red', 0); } finally { vs = V0; } f.T.hp = mh; }
+  Object.assign(f, { drillAI: true, dside: s, hp: mh, maxHp: mh, dCores: 0 });
+  return f;
+}
+function drillAiPlace(f) {   // 出現／復活：自己基地的機械臺
+  const p = nightSpot(drillRevivePt(f.dside).x + rand(-60, 60), drillRevivePt(f.dside).y + rand(-40, 40), f.r), D = f.def;
+  Object.assign(f, { x: p.x, y: p.y, hp: f.maxHp, dead: false, deadAt: 0, ammo: D.weapon.magazine, reload: 0, reloadT: 0, cool: 0, invT: 2, dodgeT: 0, buffT: 0, shield: 0, gold: [], effects: [], stunT: 0, prone: 0,
+    target: null, goal: null, route: null, wp: 0, goHeal: false, nav: null, moving: false, aiming: false, shot: 0, charges: dodgeCharges(D.dodge), chargeT: 0, skillCd: 1 + Math.random() * 3 });
+  if (f.clone) { if (!clones.includes(f)) clones.push(f); } else if (!enemies.includes(f)) enemies.push(f);
+  burst(f.x, f.y, f.dside === DRILL_SIDE ? '#8fc4ff' : '#ff9a8a', 14);
+}
+function drillAiDown(f) {   // 倒下：10 秒後在機械臺復活
+  if (f.dead) return;
+  f.dead = true; f.hp = 0; f.deadAt = gameTime + DRILL_REVIVE; f.target = null;
+  const i = enemies.indexOf(f); if (i >= 0) enemies.splice(i, 1);
+  const j = clones.indexOf(f); if (j >= 0) clones.splice(j, 1);
+  burst(f.x, f.y, '#ff8f83', 18); floatText(f.x, f.y - 60, f.def.name + ' 倒下（10 秒後復活）', f.dside === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0');
+}
+function drillAiTick(f, dt) {   // 在對戰沙盒裡跑一次 AI（藍方由 updateClones 呼叫，紅方由 drillAiStep 呼叫）
+  const V0 = vs, A0 = aiAllies; vs = DRILL_VS;
+  try {
+    if (f.dside !== DRILL_SIDE) aiAllies = [...aiAllies, ...drillAllyNpcs()];   // 紅方 AI 也會打藍方的小兵
+    Object.assign(f, { vsTeam: f.dside === DRILL_SIDE ? 'blue' : 'red', level: DAI.level, parts: 0 });
+    if (f.clone) f.reloadT = f.reload || 0;
+    for (const [k, v] of [['clones', []], ['seed', Math.random() * 100], ['flankSide', 1], ['flankT', 0], ['thinkT', 0], ['rollT', 0], ['evadeT', 0], ['atkDownT', 0], ['debuffT', 0], ['castT', 0], ['stuckT', 0], ['prone', 0], ['marks', 0], ['stacks', 0], ['birds', 0], ['birdT', 0]]) if (f[k] == null) f[k] = v;
+    if (f.def.skill && f.def.skill.modes && f.mode == null) f.mode = Object.keys(f.def.skill.modes)[0];
+    vsFighterTick(f, dt);
+    if (f.clone) { f.reload = f.reloadT; f.curSpeed = f.moving ? f.def.speed : 0; f.backward = f.moving && Math.cos(f.angle - f.moveAngle) < 0; }
+  } finally { vs = V0; aiAllies = A0; }
+}
+function drillAiStep(dt) {   // 每幀：紅方 AI、復活、紅方撿核心
+  for (const f of drillAIs) {
+    if (!f.dead && f.clone && (f.hp <= 0 || !clones.includes(f))) drillAiDown(f);
+    if (!f.dead && !f.clone && (f.hp <= 0 || !enemies.includes(f))) drillAiDown(f);
+    if (f.dead) { if (gameTime >= f.deadAt) drillAiPlace(f); continue; }
+    if (!f.clone) drillAiTick(f, dt);
+    const M = drillPt(f.dside, 'med');   // 醫療帳篷（藍方 AI 由原本的醫療迴圈處理）
+    if (!f.clone && f.hp < f.maxHp && Math.hypot(f.x - M.x, f.y - M.y) < DRILLR.healR) { f.hp = Math.min(f.maxHp, f.hp + f.maxHp * DRILLR.heal * dt); f.healT = gameTime + 0.2; }
+    if (f.dside !== DRILL_SIDE) for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - f.x, c.y - f.y) < f.r + 20) { defCores.splice(i, 1); f.dCores = (f.dCores || 0) + 1; burst(c.x, c.y, '#ff9a8a', 8); } }
+    if (f.dside !== DRILL_SIDE && f.wantTent) { const k = drillRecruiter(f.dside) || drillRecruitPt(f.dside); if (Math.hypot(f.x - k.x, f.y - k.y) < DTENT.useR) { drillTentUp(f.dside, f); f.wantTent = false; } }
+  }
+}
+function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人形自己的走位目標
+  const s = f.dside, go = (D) => { if (Math.hypot(D.x - f.x, D.y - f.y) < 40) return { x: D.x, y: D.y }; drillNav(f, D); return { x: f.hx, y: f.hy }; };
+  if (f.hp < f.maxHp * DAI.heal) f.goHeal = true;
+  if (f.goHeal && f.hp >= f.maxHp * DAI.healed) { f.goHeal = false; f.route = null; }
+  if (f.goHeal) { const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 60, y: m.y + 20 }); }   // 回醫療帳篷（路上被打還是會還手）
+  f.grpIntent = { mode: 'attack', until: gameTime + 1 };   // 讓附近的小兵小隊跟著一起進攻
+  if (tgt) return goal;   // 交戰：照對戰 AI 的走位
+  if (s !== DRILL_SIDE) {   // 紅方：升級招募帳篷、撿附近的核心
+    f.wantTent = (f.dCores || 0) >= DTENT.cores && drillBatt[s] >= DTENT.batt && drillTentLv[s] < DTENT.max;
+    if (f.wantTent) { const k = drillRecruiter(s) || drillRecruitPt(s); return go({ x: k.x, y: k.y + 30 }); }
+    let c = null, bd = DAI.coreR; for (const o of defCores) { const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < bd) { bd = d; c = o; } }
+    if (c) return go(c);
+  }
+  if (!f.route) { f.lane = Math.random() < 0.5 ? -1 : 1; f.route = [...drillLanePts(s, f.lane), ...drillLanePts(-s, f.lane).reverse().slice(1, -2)]; f.wp = 0; }
+  { let bi = f.wp, bd = Infinity; f.route.forEach((q, i) => { const d = Math.hypot(q.x - f.x, q.y - f.y); if (d < bd) { bd = d; bi = i; } }); if (bi > f.wp) f.wp = bi; }   // 交戰中追過頭：從最近的路點接著走，不要回頭
+  while (f.wp < f.route.length - 1 && Math.hypot(f.route[f.wp].x - f.x, f.route[f.wp].y - f.y) < DAI.wpR) f.wp++;
+  const P = f.route[f.wp];
+  if (f.wp === f.route.length - 1 && Math.hypot(P.x - f.x, P.y - f.y) < DAI.wpR) {   // 推到底：在附近巡邏
+    if (!f.wander || gameTime > f.wanderUntil) { f.wander = { x: P.x + rand(-250, 250), y: P.y + rand(-200, 200) }; f.wanderUntil = gameTime + rand(3, 6); }
+    return go(f.wander);
+  }
+  return go(P);
+}
+function drillNpcReset() { drillDownClones = []; if (player) { player.drillCap = 0; player.drillInv = []; } if ($('drillShop')) $('drillShop').hidden = true; drillObsT = {}; drillMinerT = {}; drillTentLv = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillMinerSpawn(s); for (const s of [-1, 1]) for (const lane of [-1, 1]) drillObsSpawn(s, lane, true); drillNpcs = []; drillSquads = []; drillNpcT = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillNpcSpawn(s, DNPC.max); drillAiReset(); }
+function drillNpcSpawn(s, k, high = false) {   // high＝高級小兵；同一陣營場上不重複（兩邊可以有同一個）
+  const used = new Set(drillNpcs.filter((n) => n.side === s && !n.dead && n.hp > 0).map((n) => n.def.id));
+  const pool = NPC_POOL.concat(NPC_EXTRA).filter((id) => NPC_DEFS[id] && (NPC_DEFS[id].tier === 'high') === high && !used.has(id)).sort(() => Math.random() - 0.5);
   const g = drillPt(s, 'gate');
   pool.slice(0, k).forEach((id, i) => {
     const D = NPC_DEFS[id];
@@ -9967,7 +10080,11 @@ function drillNpcTick(dt) {
   drillNpcs = drillNpcs.filter((n) => !n.gone);
   drillSquads = drillSquads.filter((S) => S.members.some((m) => !m.gone && m.squad === S));
   // 補兵：每 10 秒從要塞正門補 3 名（不超過 6）
-  for (const s of [-1, 1]) if ((drillNpcT[s] += dt) >= DNPC.every) { drillNpcT[s] = 0; const k = Math.min(DNPC.batch, DNPC.max - drillAliveOf(s).length); if (k > 0) drillNpcSpawn(s, k); }
+  for (const s of [-1, 1]) { const C = drillCaps(s); if ((drillNpcT[s] += dt) >= C.every) {   // 招募帳篷的等級決定上限、補充時間；高級小兵優先補
+    drillNpcT[s] = 0; const al = drillAliveOf(s), hi = al.filter((n) => n.def && n.def.tier === 'high').length, no = al.length - hi;
+    const kh = clamp(C.h - hi, 0, DNPC.batch), kn = clamp(C.n - no, 0, DNPC.batch - kh);
+    if (kh > 0) drillNpcSpawn(s, kh, true); if (kn > 0) drillNpcSpawn(s, kn, false);
+  } }
   // 營區組隊：等待中的人湊滿 3 個就組成小隊
   for (const s of [-1, 1]) {
     const c = drillPt(s, 'camp'), wait = drillNpcs.filter((n) => n.side === s && n.st === 'wait' && Math.hypot(n.x - c.x, n.y - c.y) < DNPC.waitR + 80);
@@ -10069,7 +10186,13 @@ function drillWrenchIcon(x, y, s) {   // 銀色扳手（正在補充擴編人形
   ctx.restore();
 }
 function drillDrawStatusIcons() {   // 頭上的狀態圖示：醫療中（綠十字）、補充擴編人形中（銀扳手）
-  const seers = drillSeers(), list = [player, ...clones, ...drillNpcs.filter((n) => n.hp > 0 && (n.side === DRILL_SIDE || drillSeen(n, seers)))];
+  const seers = drillSeers(), list = [player, ...clones, ...drillNpcs.filter((n) => n.hp > 0 && (n.side === DRILL_SIDE || drillSeen(n, seers))), ...drillAIs.filter((f) => !f.dead && !f.clone && drillSeen(f, seers))];
+  for (const k of trainKids) if (k.recruit != null) {   // 招募員的名牌（含帳篷等級）
+    const q = proj(k.x, k.y - 62); if (!onScreen(q, 80)) continue; const sc = clamp(q.k, 0.7, 1.4), t = '招募員 Lv' + (drillTentLv[k.recruit] || 0);
+    ctx.font = '800 ' + Math.round(12 * sc) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(t).width + 12 * sc;
+    ctx.fillStyle = 'rgba(14,22,30,0.8)'; ctx.fillRect(q.x - w / 2, q.y - 9 * sc, w, 18 * sc); ctx.strokeStyle = k.recruit === DRILL_SIDE ? '#8fc4ff' : '#ff9a8a'; ctx.lineWidth = 1.5; ctx.strokeRect(q.x - w / 2, q.y - 9 * sc, w, 18 * sc);
+    ctx.fillStyle = '#fff1cf'; ctx.fillText(t, q.x, q.y + 1);
+  }
   for (const u of list) {
     if (!u || u.hp <= 0 || (u === player && player.deadT > 0)) continue;
     const med = u.healT > gameTime, fix = u === player && player.fixT > gameTime; if (!med && !fix) continue;
@@ -10212,8 +10335,8 @@ function drawHeliSpotted() {   // 被偵察的敵人：頭上的偵察標記；�
     }
   }
 }
-function netKidSpawn(sg) {   // sg＝-1 藍方、1 紅方（位置鏡像）
-  const C = NET_KIDS[Math.floor(Math.random() * NET_KIDS.length)], cx = sg * (DRILL.cx * 55 - 1180), gy = -420;
+function netKidSpawn(sg, C0) {   // sg＝-1 藍方、1 紅方（位置鏡像）；C0＝指定哪個小將
+  const C = C0 || NET_KIDS[Math.floor(Math.random() * NET_KIDS.length)], cx = sg * (DRILL.cx * 55 - 1180), gy = -420;
   const k = { kid: true, net: true, sg, C, name: C.name, faction: FACTION.NONE, x: cx + 40 * -sg, y: gy - 66, r: C.r, hp: C.hp, maxHp: C.hp, faceLeft: false, moving: false, sitting: false,
     home: { x: cx - 40 * sg, y: gy - 66 }, chair: { x: cx + 190 * sg, y: gy - 8 }, path: null, st: 'idle', stT: rand(NETCTL.idle[0], NETCTL.idle[1]), waitT: rand(1, 3), phase: Math.random() };
   trainKids.push(k); return k;
@@ -10240,13 +10363,17 @@ let drillMode = false;
 function drillKidsReset() {
   drillMode = true; trainKids = []; trainKid = null;
   for (const o of MAPGEN.solids) if (o.kind === 'bank' || o.kind === 'shop') { delete o.kidLoad; delete o.kidId; }
-  const C0 = DRILL_KIDS[Math.floor(Math.random() * DRILL_KIDS.length)], C = { ...C0, home: { x: -DRILL.cx * 55 + 1500, y: -900 }, roam: 130 };
-  ensurePack(C.pack).then(() => { if (drillMode && !trainKids.some((k) => !k.net)) trainKidSpawn(C); }).catch(() => {});
-  for (const sg of [-1, 1]) { const k = netKidSpawn(sg); ensurePack(k.C.pack).catch(() => {}); }   // 網路控制區櫃臺小將
+  // 同一個陣營裡的小將不重複：網路控制區 → 糧食補給區 → 車庫（只有藍方）→ 收晶體 → 招募員；軍火補給處固定是格琳娜
+  const used = { '-1': new Set([BANK.kid]), '1': new Set([BANK.kid]) }, pick = (sg, list) => { const c = list.filter((x) => !used[sg].has(x.pack || x)); const v = c[Math.floor(Math.random() * c.length)] || list[0]; used[sg].add(v.pack || v); return v; };
+  for (const sg of [-1, 1]) { const k = netKidSpawn(sg, pick(sg, NET_KIDS)); ensurePack(k.C.pack).catch(() => {}); }   // 網路控制區櫃臺小將
+  for (const o of MAPGEN.solids) if (o.kind === 'shop') o.kidId = pick(o.x < 0 ? -1 : 1, SHOP_KIDS);   // 糧食補給區櫃臺
+  const C0 = pick(-1, DRILL_KIDS), C = { ...C0, home: { x: -DRILL.cx * 55 + 1500, y: -900 }, roam: 130 };
+  ensurePack(C.pack).then(() => { if (drillMode && !trainKids.some((k) => !k.net && k.camp == null && k.recruit == null)) trainKidSpawn(C); }).catch(() => {});
   ensurePack('heli').catch(() => {});   // 偵察直升機
   // 帳篷營區：收晶體的小將（每場隨機，跟車庫那個不同人；兩邊各一個，原地附近走動）
-  const pool = DRILL_KIDS.filter((c) => c !== C0), CC = pool[Math.floor(Math.random() * pool.length)];
-  for (const sg of [-1, 1]) { const H = { x: sg * (DRILL.cx * 55 - 1180) + 20 * -sg, y: 150 }; ensurePack(CC.pack).then(() => { if (drillMode && !trainKids.some((k) => k.camp === sg)) { const k = trainKidSpawn({ ...CC, home: H, roam: 45 }); k.camp = sg; } }).catch(() => {}); }
+  for (const sg of [-1, 1]) { const CC = pick(sg, DRILL_KIDS), H = { x: sg * (DRILL.cx * 55 - 1180) + 20 * -sg, y: 150 }; ensurePack(CC.pack).then(() => { if (drillMode && !trainKids.some((k) => k.camp === sg)) { const k = trainKidSpawn({ ...CC, home: H, roam: 45 }); k.camp = sg; } }).catch(() => {}); }
+  // 招募帳篷門口：招募員（名字固定叫「招募員」）
+  for (const sg of [-1, 1]) { const CR = pick(sg, DRILL_KIDS), d = drillRecruitPt(sg), H = { x: d.x - sg * 125, y: d.y + 40 }; ensurePack(CR.pack).then(() => { if (drillMode && !trainKids.some((k) => k.recruit === sg)) { const k = trainKidSpawn({ ...CR, name: '招募員', home: H, roam: 25 }); k.recruit = sg; k.name = '招募員'; } }).catch(() => {}); }
   drillPend = true;   // 開局後面還會清 parts，所以第一個 tick 才重設
 }   // trainKid＝AT4 小將（舊名稱保留）；trainKids＝所有閒晃的小將
 function trainKidSpawn(C = AT4KID) {
@@ -10308,7 +10435,9 @@ const squadMul = (u) => { const Q = squadOf(sqDef(u)); let v = 0; for (const x o
 const squadCrit = (u) => critRate(sqDef(u)) + effSumFrom(u, 'crit', 'self') + effSumFrom(u, 'crit', 'other');
 const squadImmune = (u) => { const D = u === player ? cfg : u && u.def, Q = squadOf(D); return !!(Q && Q.noAtkDown); };
 const hasShield = (e) => (e.gold && e.gold.length > 0) || (e.shield ?? (e.shieldMax || (e.boss ? e.B.shield : e.T && e.T.shield) || 0)) > 0;
-const sqClampR = (u, p) => { const R = sqDef(u).lockRange, d = Math.hypot(p.x - u.x, p.y - u.y); return d > R ? { x: u.x + (p.x - u.x) / d * R, y: u.y + (p.y - u.y) / d * R } : { x: p.x, y: p.y }; };
+const sqOnPad = (u) => !!(drillMode && u && drillPadOk(sqDef(u)) && protoPb(u).dep >= 1 && drillPadNear(u));   // 演習：在重裝砲位上部署完成
+const sqLR = (u) => sqDef(u).lockRange * (sqOnPad(u) ? DPIT.rangeMul : 1);   // 重裝小隊目前的射程（砲位上 ×1.5）
+const sqClampR = (u, p) => { const R = sqLR(u), d = Math.hypot(p.x - u.x, p.y - u.y); return d > R ? { x: u.x + (p.x - u.x) / d * R, y: u.y + (p.y - u.y) / d * R } : { x: p.x, y: p.y }; };
 // 玩家操控：skill＝技能（電腦版優先滑鼠位置）；一般攻擊優先鎖定的敵人。超過射程就拉回射程邊緣
 function squadAimPtPlayer(skill) {
   const u = player; let p;
@@ -10486,9 +10615,9 @@ function squadShoot(u) {
   const m = D.assets.meta, side = pb.faceLeft ? -1 : 1, mz = { x: u.x + sqMzX(m) * m.scale * side, y: u.y + (m.muzzle[1] - m.cy) * m.scale };
   // 目標：玩家＝鎖定中的敵人，沒有就挑準星方向 25° 內最近的敵人；AI＝自己的目標（反坦克導彈會導引過去）
   let tg = u === player ? (protoAlive(lockedTarget) ? lockedTarget : null) : (protoAlive(u.aiTgt) ? u.aiTgt : null);
-  if (!tg) { let bd = Infinity; for (const e of enemies) { if (e.hp <= 0) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d > D.lockRange) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - u.y, e.x - u.x) - u.angle), Math.cos(Math.atan2(e.y - u.y, e.x - u.x) - u.angle))); if (da < 0.44 && d < bd) { bd = d; tg = e; } } }
+  if (!tg) { let bd = Infinity; for (const e of enemies) { if (e.hp <= 0) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d > sqLR(u)) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - u.y, e.x - u.x) - u.angle), Math.cos(Math.atan2(e.y - u.y, e.x - u.x) - u.angle))); if (da < 0.44 && d < bd) { bd = d; tg = e; } } }
   const a = tg ? Math.atan2(tg.y - u.y, tg.x - u.x) : u.angle;
-  pShells.push({ own: u, kind: 'tow', x: mz.x, y: u.y, h: u.y - mz.y, a, v: Q.speed, left: D.lockRange + 60, tgt: Q.kind === 'rocket' ? null : tg, enh: !!pb.enh, trail: [] });   // AT4：直射火箭彈（不導引）
+  pShells.push({ own: u, kind: 'tow', x: mz.x, y: u.y, h: u.y - mz.y, a, v: Q.speed, left: sqLR(u) + 60, tgt: Q.kind === 'rocket' ? null : tg, enh: !!pb.enh, trail: [] });   // AT4：直射火箭彈（不導引）
   if (pb.enh) { pb.enh = false; floatText(u.x, u.y - 90, Q.pulse ? '脈衝導彈' : Q.kind === 'rocket' ? '沖擊濺射' : '強化導彈', '#ffb36b'); }
   burst(mz.x, mz.y, '#ffd27a', 10); burst(mz.x - side * 30, mz.y, '#cfcfcf', 8); shake = Math.max(shake, 2);   // 前方火光、後方噴煙
   return true;
@@ -13978,6 +14107,7 @@ function nightFighterTick(c, dt) {
   } finally { vs = V0; }
 }
 function nightLeash(f, tgt, goal) {
+  if (f.drillAI) return drillAiGoal(f, tgt, goal);   // 演習的 AI 人形：自己推進
   if (!isDef()) return nightLeash0(f, tgt, goal);
   return defRoute(f, f.job && f.job !== 'follow' ? defJobGoal(f, tgt, goal) : nightLeash0(f, tgt, goal));   // 滅星行動：依佈告欄安排的工作行動；進出基地都走左右出入口
 }
@@ -17723,6 +17853,7 @@ function updateClones(dt) {
     if (c.airT > 0) { c.airT -= dt; moveWithCover(c, c.akx * dt, c.aky * dt); continue; }   // 被打飛滯空
     if (c.defGuard) { defGuardTick(c, dt); continue; }   // 滅星行動：防禦人形只在基地裡巡邏
     if (c.aiSq) { aiSquadTick(c, dt); continue; }   // 訓練場營地的 AI 重裝小隊
+    if (c.drillAI) { drillAiTick(c, dt); continue; }   // 演習：藍方的 AI 人形
     if (c.nightAlly) { nightFighterTick(c, dt); continue; }   // 夜戰的隊友：自己找敵人開火
     // 跟著玩家：站在自己的位置上，動作與玩家同步
     const [sa, sd] = c.slot, tx = player.x + Math.cos(sa) * (player.r + sd), ty = player.y + Math.sin(sa) * (player.r + sd) * 0.8;
@@ -22471,6 +22602,7 @@ function drawBoss(e) {
 }
 function killEnemy(e) {
   if (e.guard) { vsGuardDown(e); return; }
+  if (e.drillAI) { drillAiDown(e); return; }   // 演習：紅方 AI 人形
   if (e.fighter) { vsFighterDown(e, vsHitBy && vsHitBy.guard ? null : vsHitBy && vsHitBy.fighter ? (vsHitBy.lead || vsHitBy) : player); return; }
   const i = enemies.indexOf(e); if (i < 0) return;
   if (e.boss) {
@@ -22643,7 +22775,7 @@ function update(dt) {
   // 鎖定目標：範圍內最近的敵人
   let target = null, best = Infinity;
   const VR = visionR();   // 夜戰：看不到的敵人不能鎖定
-  const LR0 = player.ride ? player.ride.T.range : cfg.lockRange;   // 搭乘載具：自動瞄準用主砲射程
+  const LR0 = player.ride ? player.ride.T.range : cfg.squad ? sqLR(player) : cfg.lockRange;   // 重裝小隊：砲位上射程 ×1.5   // 搭乘載具：自動瞄準用主砲射程
   for (const e of enemies) { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d <= LR0 && d < best && teamSees(e)) { best = d; target = e; } }
   const wantsFire = (mouseDown || fireHeld || keys.has('Space') || keys.has('KeyJ')) && !(player.stunT > 0) && !(player.harvT > 0) && player.dodgeT <= 0 && !vsDead() && !(player.airT > 0) && !defPilot && !(player.castT > 0) && !(player.huntAim > 0) && !(cfg.proto && player.pb && player.pb.busy);
   player.wantsFire = wantsFire;   // 分身（不同人形）跟著開火用
@@ -23702,7 +23834,7 @@ function draw(t) {
     // 鎖定範圍：在地面上的圓，投影後變成近大遠小的橢圓
     ctx.strokeStyle = 'rgba(249,207,112,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([5, 5]); ctx.beginPath();
     for (let i = 0; i <= 72; i++) {
-      const LR = player.ride ? player.ride.T.range : cfg.lockRange, a = i / 72 * Math.PI * 2, q = proj(player.x + Math.cos(a) * LR, player.y + Math.sin(a) * LR);   // 搭乘載具：主砲射程
+      const LR = player.ride ? player.ride.T.range : cfg.squad ? sqLR(player) : cfg.lockRange, a = i / 72 * Math.PI * 2, q = proj(player.x + Math.cos(a) * LR, player.y + Math.sin(a) * LR);   // 搭乘載具：主砲射程
       i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
     }
     ctx.stroke(); ctx.setLineDash([]);
