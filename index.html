@@ -898,7 +898,7 @@ function equipItem(u, id) {
   if (u === player) { renderEffects(true); updateDodge(); if (fx.magAdd) updateAmmo(); for (const c of gearClones()) equipItem(c, id); }   // 同角色的擴編人形穿上一樣的裝備
   return true;
 }
-const gearClones = () => (typeof clones !== 'undefined' ? clones : []).filter((c) => c.def === cfg && !c.aiSq && !c.defGuard && !c.fake);   // 跟本體同角色的擴編人形（裝備效果跟本體一樣）
+const gearClones = () => (typeof clones !== 'undefined' ? clones : []).filter((c) => c.def === cfg && !c.aiSq && !c.defGuard && !c.fake && !c.lead && !c.drillAI);   // 跟本體同角色的擴編人形（裝備效果跟本體一樣）
 function syncCloneGear(c) {   // 擴編人形：裝備跟本體完全一致
   const eq = player.equip || [];
   for (let i = 0; i < EQUIP_SLOTS.length; i++) { if (eq[i]) { if (!c.equip || c.equip[i] !== eq[i]) equipItem(c, eq[i]); } else if (c.equip && c.equip[i]) unequipItem(c, i); }
@@ -5650,6 +5650,52 @@ const vsLobbyPacks = () => {
   return ids.map((id) => packOf(CHARACTERS[id].assets));
 };
 
+// 模擬演習的隊伍名單（跟雲圖對戰的大廳同一種畫面）：藍隊＝你＋6 名 AI、紅隊＝7 名 AI；每隊最多一名指揮型
+let drillLobby = null;
+const DLOBBY = { cap: { blue: 6, red: 7 } };
+const drillAiPool = () => Object.keys(CHARACTERS).filter((id) => { const D = CHARACTERS[id]; return D && !D.squad && !D.proto && D.weapon && D.weapon.class !== 'PROTO' && D.assets && !D.mech; });
+function drillLobbyPick(L, cmd) {   // 抽一名還沒在名單上、也不是玩家的人形（指揮型從移速最快的 8 名裡抽）
+  const used = new Set([selectedId, ...L.blue.map((x) => x.id), ...L.red.map((x) => x.id)]);
+  let ids = drillAiPool().filter((id) => !used.has(id));
+  if (cmd) { const f = ids.slice().sort((a, b) => CHARACTERS[b].speed - CHARACTERS[a].speed).slice(0, DAI.fastPool); if (f.length) ids = f; }
+  return ids[Math.floor(Math.random() * ids.length)];
+}
+function drillDefaultLobby() {
+  const L = { blue: [], red: [] };
+  for (const t of ['blue', 'red']) { L[t].push({ id: drillLobbyPick(L, true), role: 'cmd' }); while (L[t].length < DLOBBY.cap[t]) L[t].push({ id: drillLobbyPick(L, false), role: 'atk' }); }
+  return L;
+}
+function drillLobbyFix() {   // 換了自己的人形：名單上跟玩家重複的那名重抽
+  const L = drillLobby || (drillLobby = drillDefaultLobby());
+  for (const t of ['blue', 'red']) for (const sl of L[t]) if (sl.id === selectedId || !CHARACTERS[sl.id]) sl.id = drillLobbyPick(L, sl.role === 'cmd');
+  return L;
+}
+function buildDrillLobby() {
+  const L = drillLobbyFix(), box = $('vsTeams'); box.textContent = '';
+  for (const t of ['blue', 'red']) {
+    const col = document.createElement('div'), me = t === 'blue'; col.className = 'vs-team ' + t;
+    const h = document.createElement('div'); h.className = 'vs-head'; const nm = document.createElement('b'); nm.textContent = VS_TEAMNAME[t] + '（' + (L[t].length + (me ? 1 : 0)) + '/' + (DLOBBY.cap[t] + (me ? 1 : 0)) + '）'; h.appendChild(nm); col.appendChild(h);
+    const row = (tag, cls, name, btns) => {
+      const r = document.createElement('div'); r.className = 'vs-row'; const g = document.createElement('span'); g.className = 'vs-tag ' + cls; g.textContent = tag; const b = document.createElement('b'); b.textContent = name; r.append(g, b);
+      for (const [txt, lab, fn] of btns || []) { const x = document.createElement('button'); x.type = 'button'; x.className = 'vs-x'; x.textContent = txt; x.setAttribute('aria-label', lab); x.title = lab; x.addEventListener('click', fn); r.appendChild(x); }
+      col.appendChild(r);
+    };
+    if (me) row('你', 'me', CHARACTERS[selectedId]?.name || '');
+    L[t].forEach((sl, i) => row(sl.role === 'cmd' ? '指揮' : '作戰', sl.role === 'cmd' ? 'elite' : '', CHARACTERS[sl.id].name, [
+      ['⟳', '換一名', () => { sl.id = drillLobbyPick(L, sl.role === 'cmd'); buildDrillLobby(); prefetch(); }],
+      ['✕', '移除', () => { L[t].splice(i, 1); buildDrillLobby(); }]]));
+    const add = document.createElement('div'); add.className = 'vs-add';
+    for (const [role, label] of [['atk', '＋作戰型 AI'], ['cmd', '＋指揮型 AI']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label;
+      b.disabled = L[t].length >= DLOBBY.cap[t] || (role === 'cmd' && L[t].some((x) => x.role === 'cmd'));
+      b.addEventListener('click', () => { if (b.disabled) return; L[t].push({ id: drillLobbyPick(L, role === 'cmd'), role }); buildDrillLobby(); prefetch(); });
+      add.appendChild(b);
+    }
+    col.appendChild(add); box.appendChild(col);
+  }
+}
+const drillLobbyPacks = () => { const L = drillLobbyFix(); return [...L.blue, ...L.red].map((s) => packOf(CHARACTERS[s.id].assets)); };
+
 /* 對戰地圖：60 × 30 格（6600 × 3300），對中心點對稱；兩側是大本營，中間散布岩石（全磚＋半磚）、稀疏的樹林、彈藥箱 */
 function makeRock(solids, cx, cy, W, side, seed) {
   const base = cy + W * 0.24;
@@ -6011,7 +6057,7 @@ function genDrillMap() {
     pits.push(P); ground.push({ kind: 'pit', ...P });
   }
   // 砲擊陣地左邊（紅方鏡像在右邊）：蓋著偽裝網的半開放帳篷（砲擊演算員平常在裡面睡覺）；後面那面網子擋路，屋頂不擋
-  const CN = { dx: -230, w: 300, d: 170 }, camo = [];
+  const CN = { dx: -110, w: 300, d: 170 }, camo = [];
   for (const sg of [-1, 1]) { const P = pits[sg < 0 ? 0 : 1], cx = sg < 0 ? P.x0 + CN.dx - CN.w / 2 : P.x1 - CN.dx + CN.w / 2, cy = (P.y0 + P.y1) / 2; camo.push({ x: cx, y: cy, x0: cx - CN.w / 2, x1: cx + CN.w / 2, y0: cy - CN.d / 2, y1: cy + CN.d / 2, side: sg }); }
   for (const C of camo) {
     solids.push({ kind: 'camonet', part: 'back', x: C.x, y: C.y0, w: CN.w, h: 14, cw: CN.w, cd: CN.d, cy: C.y, side: C.side });
@@ -10058,20 +10104,18 @@ function drawCamoNet(o) {   // part：back＝後面的網牆＋地上的影子�
      偶爾自己去採一罐晶體送回營區；平常在自己這半場撿零件、核心（1200 內）。對戰鬥不積極：生命 < 70% 或跑到對方半場被打 → 撤回營區（邊退邊還擊）；生命 < 50% 回醫療帳篷
    ・AI 撿到的零件、核心是自己的（f.dParts、f.dCores）；電池是全隊共用 */
 const DRILL_VS = { myTeam: 'blue', night: true, drill: true, intel: {}, score: { blue: 0, red: 0 }, fighters: [], guards: [], feed: [] };
-const DAI = { n: { '-1': 6, '1': 7 }, heal: 0.35, healed: 0.95, wpR: 150, itemR: 450, level: 'elite', fastPool: 8,
+const DAI = { n: { '-1': 6, '1': 7 }, view: 800, refill: 3, heal: 0.35, healed: 0.95, wpR: 150, itemR: 450, level: 'elite', fastPool: 8,
   cmd: { heal: 0.5, flee: 0.7, itemR: 1200, mineEvery: 45, mineP: 0.5, roamT: [6, 10] } };
 let drillAIs = [];
 const drillAiOf = (s) => drillAIs.filter((f) => f.dside === s);
 function drillAiReset() {
   for (const f of drillAIs) drillAiRelease(f);
-  clones = clones.filter((c) => !c.drillAI); enemies = enemies.filter((e) => !e.drillAI); drillAIs = [];
-  const ok = Object.keys(CHARACTERS).filter((id) => { const D = CHARACTERS[id]; return id !== cfg.id && D && !D.squad && !D.proto && D.weapon && D.weapon.class !== 'PROTO' && D.assets && !D.mech; });
-  const fast = ok.slice().sort((a, b) => CHARACTERS[b].speed - CHARACTERS[a].speed).slice(0, DAI.fastPool).sort(() => Math.random() - 0.5);
-  const cmd = { '-1': fast[0], '1': fast[1] }, rest = ok.filter((id) => id !== fast[0] && id !== fast[1]).sort(() => Math.random() - 0.5);
-  const team = { '-1': [cmd[-1], ...rest.splice(0, DAI.n[-1] - 1)], '1': [cmd[1], ...rest.splice(0, DAI.n[1] - 1)] };
-  for (const s of [-1, 1]) team[s].forEach((id, i) => {
-    const D = CHARACTERS[id]; if (!D) return;
-    ensurePack(packOf(D.assets)).then(() => { if (!drillMode || state !== 'play') return; const f = drillAiMake(D, s, i === 0); drillAIs.push(f); drillAiPlace(f); }).catch(() => {});
+  clones = clones.filter((c) => !c.drillAI && !(c.lead && c.lead.drillAI)); enemies = enemies.filter((e) => !e.drillAI && !(e.lead && e.lead.drillAI)); drillAIs = [];
+  drillTeam = { '-1': { groups: [], intel: null, t: 1 }, '1': { groups: [], intel: null, t: 1 } };
+  const L = drillLobbyFix(), team = { '-1': L.blue, '1': L.red };   // 名單（大廳）上的 AI
+  for (const s of [-1, 1]) team[s].forEach((sl) => {
+    const D = CHARACTERS[sl.id]; if (!D || sl.id === cfg.id) return;
+    ensurePack(packOf(D.assets)).then(() => { if (!drillMode || state !== 'play') return; const f = drillAiMake(D, s, sl.role === 'cmd'); drillAIs.push(f); drillAiPlace(f); }).catch(() => {});
   });
 }
 function drillAiMake(D, s, cmd) {
@@ -10079,13 +10123,14 @@ function drillAiMake(D, s, cmd) {
   let f;
   if (s === DRILL_SIDE) { f = makePlayer(D); Object.assign(f, { clone: true, nightAlly: true, eliteAI: true, level: DAI.level, slot: CLONE_SLOTS[0], trail: [], name: D.name }); }
   else { const V0 = vs; vs = DRILL_VS; try { f = vsMakeFighter(D.id, DAI.level, 'red', 0); } finally { vs = V0; } f.T.hp = mh; }
-  Object.assign(f, { drillAI: true, dside: s, cmd: !!cmd, hp: mh, maxHp: mh, dCores: 0, dParts: 0, mineCd: 0 });
+  Object.assign(f, { drillAI: true, dside: s, cmd: !!cmd, hp: mh, maxHp: mh, dCores: 0, dParts: 0, mineCd: 0, drillCap: 0, clones: [] });
+  if (!f.T) f.T = { hp: mh, evade: evadeRate(D), armor: D.armor ? D.armor.value : 0, ai: 'fighter' };   // vsExpand 會用到
   return f;
 }
 function drillAiPlace(f) {   // 出現／復活：自己基地的機械臺
   const R = drillRevivePt(f.dside), p = nightSpot(R.x + rand(-90, 90), R.y + rand(-60, 60), f.r), D = f.def;
   Object.assign(f, { x: p.x, y: p.y, hp: f.maxHp, dead: false, deadAt: 0, ammo: D.weapon.magazine, reload: 0, reloadT: 0, cool: 0, invT: 2, dodgeT: 0, buffT: 0, shield: 0, gold: [], effects: [], stunT: 0, prone: 0,
-    target: null, goal: null, route: null, wp: 0, goHeal: false, nav: null, moving: false, aiming: false, shot: 0, charges: dodgeCharges(D.dodge), chargeT: 0, skillCd: 1 + Math.random() * 3, task: null, mineP: null, roam: null });
+    target: null, goal: null, route: null, wp: 0, goHeal: false, nav: null, moving: false, aiming: false, shot: 0, charges: dodgeCharges(D.dodge), chargeT: 0, skillCd: 1 + Math.random() * 3, task: null, mineP: null, roam: null, dgrp: null, refT: DAI.refill * 0.7 });
   if (f.clone) { if (!clones.includes(f)) clones.push(f); } else if (!enemies.includes(f)) enemies.push(f);
   burst(f.x, f.y, f.dside === DRILL_SIDE ? '#8fc4ff' : '#ff9a8a', 14);
 }
@@ -10098,6 +10143,8 @@ function drillAiDown(f) {   // 倒下：10 秒後在機械臺復活（身上的�
   if (f.dead) return;
   drillAiRelease(f);
   f.dead = true; f.hp = 0; f.deadAt = gameTime + DRILL_REVIVE; f.target = null;
+  for (const c of f.clones || []) { const a = clones.indexOf(c); if (a >= 0) clones.splice(a, 1); const b = enemies.indexOf(c); if (b >= 0) enemies.splice(b, 1); burst(c.x, c.y, '#ff8f83', 10); } f.clones = [];   // 擴編人形一起消失（上限保留，回機械臺補）
+  if (f.dgrp) { f.dgrp.members = f.dgrp.members.filter((m) => m !== f); f.dgrp = null; }
   const i = enemies.indexOf(f); if (i >= 0) enemies.splice(i, 1);
   const j = clones.indexOf(f); if (j >= 0) clones.splice(j, 1);
   burst(f.x, f.y, '#ff8f83', 18); floatText(f.x, f.y - 60, f.def.name + ' 倒下（10 秒後復活）', f.dside === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0');
@@ -10106,11 +10153,13 @@ function drillAiTick(f, dt) {   // 在對戰沙盒裡跑一次 AI（藍方由 up
   const V0 = vs, A0 = aiAllies; vs = DRILL_VS;
   try {
     if (f.dside !== DRILL_SIDE) aiAllies = [...aiAllies, ...drillAllyNpcs()];   // 紅方 AI 也會打藍方的小兵
-    Object.assign(f, { vsTeam: f.dside === DRILL_SIDE ? 'blue' : 'red', level: DAI.level, parts: 0 });
+    Object.assign(f, { vsTeam: f.dside === DRILL_SIDE ? 'blue' : 'red', level: DAI.level, parts: f.dParts || 0 });   // 零件：AI 自己撿的（夠了就擴編）
     if (f.clone) f.reloadT = f.reload || 0;
     for (const [k, v] of [['clones', []], ['seed', Math.random() * 100], ['flankSide', 1], ['flankT', 0], ['thinkT', 0], ['rollT', 0], ['evadeT', 0], ['atkDownT', 0], ['debuffT', 0], ['castT', 0], ['stuckT', 0], ['prone', 0], ['marks', 0], ['stacks', 0], ['birds', 0], ['birdT', 0]]) if (f[k] == null) f[k] = v;
     if (f.def.skill && f.def.skill.modes && f.mode == null) f.mode = Object.keys(f.def.skill.modes)[0];
-    vsFighterTick(f, dt);
+    const v0 = VS.view; VS.view = DAI.view; try { vsFighterTick(f, dt); } finally { VS.view = v0; }   // 只看得到 800 內的敵人
+    f.dParts = f.parts; f.drillCap = Math.max(f.drillCap || 0, f.clones.length);
+    for (const c of f.clones) if (f.clone ? !clones.includes(c) : !enemies.includes(c)) { if (c._reg) continue; c._reg = true; (f.clone ? clones : enemies).push(c); }   // 新擴編的人形放進場上（藍方 clones、紅方 enemies）
     if (f.clone) { f.reload = f.reloadT; f.curSpeed = f.moving ? f.def.speed : 0; f.backward = f.moving && Math.cos(f.angle - f.moveAngle) < 0; }
   } finally { vs = V0; aiAllies = A0; }
 }
@@ -10124,8 +10173,18 @@ function drillAiStep(dt) {   // 每幀：紅方 AI 的行動、復活、撿東�
     if (!f.clone && f.hp < f.maxHp && Math.hypot(f.x - M.x, f.y - M.y) < DRILLR.healR) { f.hp = Math.min(f.maxHp, f.hp + f.maxHp * DRILLR.heal * dt); f.healT = gameTime + 0.2; }
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (Math.hypot(p.x - f.x, p.y - f.y) < f.r + 20) { parts.splice(i, 1); f.dParts++; burst(p.x, p.y, '#f9cf70', 6); } }   // 撿零件
     for (let i = defCores.length - 1; i >= 0; i--) { const c = defCores[i]; if (Math.hypot(c.x - f.x, c.y - f.y) < f.r + 20) { defCores.splice(i, 1); f.dCores++; burst(c.x, c.y, '#7fd4ff', 8); } }   // 撿核心
-    if (f.cmd) drillCmdWork(f, dt);
+    f.clones = f.clones.filter((c) => c.hp > 0 && (f.clone ? clones.includes(c) : enemies.includes(c)));   // 陣亡的擴編人形
+    { const g = drillWorkpad(s); if (g && f.clones.length < (f.drillCap || 0) && f.x > g.x0 && f.x < g.x1 && f.y > g.y0 && f.y < g.y1) { if ((f.refT = (f.refT || 0) + dt) >= DAI.refill) { f.refT = 0; const p0 = f.parts; f.parts = 99; const V0 = vs; vs = DRILL_VS; try { vsExpand(f); } finally { vs = V0; } f.parts = p0; const c = f.clones[f.clones.length - 1]; c._reg = true; (f.clone ? clones : enemies).push(c); } } else f.refT = 0; }   // 機械臺：免費補回擴編人形（跟玩家一樣）
+    if (f.cmd) drillCmdWork(f, dt); else drillAiMineStep(f, dt);
   }
+  for (const s of [-1, 1]) { const T = drillTeam[s]; if ((T.t -= dt) <= 0) { T.t = 1; drillTeamThink(s); } }
+}
+function drillAiMineStep(f, dt) {   // 採礦（代理物件跑採礦員的流程）
+  const P = f.mineP; if (!P) { f.crystal = false; return; }
+  if (f.hp < f.maxHp * 0.5 || f.dgrp) { drillAiRelease(f); return; }
+  P.x = f.x; P.y = f.y; P.hp = f.hp; P.dead = false; const st0 = P.st;
+  drillMinerStep(P, f.dside, dt); f.crystal = !!P.crystal;
+  if (st0 === 'back' && P.st === 'pick') { f.mineP = null; f.crystal = false; f.mineCd = gameTime + 20; }
 }
 const drillAiItem = (f, R) => { let it = null, bd = R; for (const o of defCores) { const d = Math.hypot(o.x - f.x, o.y - f.y) * 0.7; if (d < bd) { bd = d; it = o; } } for (const o of parts) { const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < bd) { bd = d; it = o; } } return it; };   // 最近的零件／核心（核心優先一點）
 function drillCmdTask(f) {   // 指揮型：現在該做哪件提升整隊的事（沒有就 null）
@@ -10153,8 +10212,85 @@ function drillCmdWork(f, dt) {   // 指揮型：到定點就執行工作；採�
     if (st0 === 'back' && P.st === 'pick') { f.mineP = null; f.crystal = false; f.mineCd = gameTime + DAI.cmd.mineEvery; }   // 送到了：這趟結束
   } else f.crystal = false;
 }
+/* ── 演習 AI：資源優先、群體進攻（最多 5 人）、偵察、撤退 ──
+   ・每名作戰型 AI 先看自己「準備好了沒」：自己沒有擴編人形、核心 ≤ 5、或隊伍電池 < 500 → 先去蒐集資源（零件、核心，電池不夠時去採晶體）
+     擴編 ≥ 2 名也算準備好；整隊戰力夠（準備好的 ≥ 3 名，或我方人形＋擴編總數 ≥ 16）時，所有作戰型 AI 都會集結
+   ・集結：在某條路的基地出口會合，滿 3 人（或等 25 秒有 2 人）就出發；最多 5 人一群
+   ・進攻：帶頭者（擴編最多的）沿路推進、其他人跟在旁邊；3 人以上的群體派移速最快的一名往前 700 偵察，看到敵人就回報（隊伍情報），群體往情報位置打
+   ・撤退：群體平均生命 < 45%、只剩 1 人、或看到的敵人比群體多很多 → 撤回醫療帳篷，回到基地後解散重新蒐集
+   ・AI 跟玩家一樣只看得到 800 內的敵人（DAI.view），不會一開場就知道敵人在哪 */
+const DGRP = { max: 5, need: 3, wait: 25, give: 45, readyCores: 5, readyBatt: 500, teamReady: 3, teamUnits: 16, retreatHp: 0.45, scoutAhead: 700, intelLife: 20, follow: 120 };
+let drillTeam = { '-1': { groups: [], intel: null, t: 0 }, '1': { groups: [], intel: null, t: 0 } };
+const drillAiReady = (f) => f.clones.length >= 2 || (f.clones.length >= 1 && (f.dCores || 0) > DGRP.readyCores && drillBatt[f.dside] >= DGRP.readyBatt);
+function drillTeamUnits(s) { let n = 0; for (const f of drillAiOf(s)) if (!f.dead) n += 1 + f.clones.length; if (s === DRILL_SIDE && !vsDead()) n += 1 + myClones().length; return n; }
+function drillTeamThink(s) {   // 每秒：整隊的群體編組、群體狀態
+  const T = drillTeam[s], A = drillAiOf(s).filter((f) => !f.dead && !f.cmd);
+  if (T.intel && gameTime - T.intel.t > DGRP.intelLife) T.intel = null;
+  for (const G of T.groups) G.members = G.members.filter((f) => !f.dead && f.dgrp === G);
+  T.groups = T.groups.filter((G) => G.members.length && !G.done);
+  const power = A.filter(drillAiReady).length >= DGRP.teamReady || drillTeamUnits(s) >= DGRP.teamUnits;
+  for (const f of A) {   // 準備好的（或整隊戰力夠時所有人）加入集結中的群體
+    if (f.dgrp || f.goHeal || !(power || drillAiReady(f))) continue;
+    let G = T.groups.find((g) => g.st === 'muster' && g.members.length < DGRP.max);
+    if (!G) { const lane = T.intel ? Math.sign(T.intel.y) || 1 : Math.random() < 0.5 ? -1 : 1; G = { side: s, lane, st: 'muster', members: [], t0: gameTime, rally: drillLanePts(s, lane)[0] }; T.groups.push(G); }
+    G.members.push(f); f.dgrp = G; if (f.mineP) drillAiRelease(f);
+  }
+  for (const G of T.groups) {
+    const M = G.members, L = M.slice().sort((a, b) => b.clones.length - a.clones.length || b.hp - a.hp)[0]; G.leader = L;
+    if (G.st === 'muster') {
+      const here = M.filter((f) => Math.hypot(f.x - G.rally.x, f.y - G.rally.y) < 320).length;
+      if (here >= DGRP.need || (here >= 2 && gameTime - G.t0 > DGRP.wait)) { G.st = 'attack'; G.route = [...drillLanePts(s, G.lane), ...drillLanePts(-s, G.lane).reverse().slice(1, -2)]; G.wp = 0; floatText(L.x, L.y - 80, '群體進攻（' + M.length + ' 人）', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0'); }
+      else if (gameTime - G.t0 > DGRP.give && here < 2) { G.done = true; for (const f of M) f.dgrp = null; }   // 等太久湊不到人：解散
+    } else if (G.st === 'attack') {
+      const hp = M.reduce((a, f) => a + f.hp / f.maxHp, 0) / M.length;
+      const foes = (s === DRILL_SIDE ? enemies : [...(vsDead() ? [] : [player]), ...clones, ...drillAllyNpcs()]).filter((e) => e.hp > 0 && Math.hypot(e.x - L.x, e.y - L.y) < DAI.view);
+      const fp = foes.reduce((a, e) => a + (e.fighter || e === player || e.clone || e.drillAI ? 1 : 0.4), 0), mp = M.reduce((a, f) => a + 1 + f.clones.length * 0.6, 0);
+      if (hp < DGRP.retreatHp || (M.length <= 1 && G.maxN >= 2) || fp > mp * 1.6) { G.st = 'retreat'; floatText(L.x, L.y - 80, '群體撤退', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0'); }
+      G.maxN = Math.max(G.maxN || 0, M.length);
+      if (M.length >= 3 && !(G.scout && M.includes(G.scout))) G.scout = M.filter((f) => f !== L).sort((a, b) => b.def.speed - a.def.speed)[0];   // 偵察兵：移速最快的
+      if (M.length < 3) G.scout = null;
+    } else if (G.st === 'retreat') {
+      const m = drillPt(s, 'med'); if (M.every((f) => s * f.x > drillHW() - DRILL.baseW - 200 || Math.hypot(f.x - m.x, f.y - m.y) < 400)) { G.done = true; for (const f of M) { f.dgrp = null; if (f.hp < f.maxHp * 0.9) f.goHeal = true; } }   // 回到基地：解散
+    }
+  }
+}
+function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
+  const G = f.dgrp, s = f.dside, L = G.leader;
+  if (G.st === 'retreat') { const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 80, y: m.y + 30 }); }   // 撤退：邊退邊打
+  f.grpIntent = { mode: 'attack', until: gameTime + 1 };   // 附近的小兵小隊跟著進攻
+  if (G.st === 'muster') { if (tgt) return goal; return go({ x: G.rally.x + Math.sin(f.seed || 0) * 90, y: G.rally.y + Math.cos(f.seed || 0) * 70 }); }
+  const T = drillTeam[s];
+  if (f === G.scout && !tgt) {   // 偵察兵：往前 700，看到敵人回報後回到帶頭者身邊
+    if (f.scoutBack && Math.hypot(f.x - L.x, f.y - L.y) < 200) f.scoutBack = false;
+    if (!f.scoutBack) { const i = Math.min(G.route.length - 1, (G.wp || 0) + 2), P = G.route[i]; if (Math.hypot(P.x - L.x, P.y - L.y) < DGRP.scoutAhead + 200) return go(P); }
+    return go(L);
+  }
+  if (tgt) { if (vsLineClear(f.x, f.y, tgt.x, tgt.y)) T.intel = { x: tgt.x, y: tgt.y, t: gameTime }; if (f === G.scout) f.scoutBack = true; return goal; }   // 交戰：回報位置（打得到的才算）
+  if (f === L) {   // 帶頭者：有情報就往情報走（在自己這條路附近），否則沿路推進
+    const I = T.intel; if (I && Math.hypot(I.x - f.x, I.y - f.y) < 160) { T.intel = null; G.seenAt = gameTime; }   // 到了情報位置、沒看到人：情報作廢，繼續推進
+    else if (I && Math.hypot(I.x - f.x, I.y - f.y) < 1800 && Math.sign(I.y) === G.lane && gameTime - (G.seenAt || -99) > 4) return go(I);
+    { let bi = G.wp, bd = Infinity; G.route.forEach((q, i) => { const d = Math.hypot(q.x - f.x, q.y - f.y); if (d < bd) { bd = d; bi = i; } }); if (bi > G.wp) G.wp = bi; }
+    while (G.wp < G.route.length - 1 && Math.hypot(G.route[G.wp].x - f.x, G.route[G.wp].y - f.y) < DAI.wpR) G.wp++;
+    const lag = G.members.some((m) => m !== G.scout && Math.hypot(m.x - f.x, m.y - f.y) > 450);   // 等落後的隊友
+    if (lag) return { x: f.x, y: f.y };
+    const P = G.route[G.wp]; if (G.wp === G.route.length - 1 && Math.hypot(P.x - f.x, P.y - f.y) < DAI.wpR) { if (!f.wander || gameTime > f.wanderUntil) { f.wander = { x: P.x + rand(-250, 250), y: P.y + rand(-200, 200) }; f.wanderUntil = gameTime + rand(3, 6); } return go(f.wander); }
+    return go(P);
+  }
+  const k = G.members.indexOf(f), a = (k / G.members.length) * Math.PI * 2 + (f.seed || 0);   // 跟在帶頭者旁邊
+  return go({ x: L.x + Math.cos(a) * DGRP.follow, y: L.y + Math.sin(a) * DGRP.follow * 0.7 });
+}
+function drillCollectGoal(f, tgt, goal, go) {   // 沒有群體：蒐集資源（零件、核心；電池不夠時採晶體），遇到敵人就打
+  const s = f.dside;
+  if (tgt) return goal;
+  if (f.mineP) return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y };
+  const it = drillAiItem(f, 1600); if (it && s * it.x > -900) return go(it);   // 自己半場（含中線附近）的零件、核心
+  if (drillBatt[s] < DGRP.readyBatt && gameTime > (f.mineCd || 0) && drillAIs.filter((o) => o.dside === s && o.mineP).length < 2 && drillJars().some((o) => !o.gone)) { f.mineCd = gameTime + 10; f.mineP = { aiMine: true, st: 'pick', x: f.x, y: f.y, hp: f.hp, r: f.r, def: f.def, walkMul: 1 }; return { x: f.x, y: f.y }; }
+  if (!f.roam || gameTime > f.roamUntil || Math.hypot(f.roam.x - f.x, f.roam.y - f.y) < 60) { const HW = drillHW(), x = s * rand(300, HW - DRILL.baseW), lane = Math.random() < 0.5 ? -1 : 1; f.roam = { x, y: lane * drillLaneY(x, HW) + rand(-300, 300) }; f.roamUntil = gameTime + rand(5, 9); }
+  return go(f.roam);
+}
 function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人形自己的走位目標
   const s = f.dside, go = (D) => { if (Math.hypot(D.x - f.x, D.y - f.y) < 40) return { x: D.x, y: D.y }; drillNav(f, D); return { x: f.hx, y: f.hy }; };
+  if (tgt && !vsLineClear(f.x, f.y, tgt.x, tgt.y)) { if (f.blkTgt !== tgt) { f.blkTgt = tgt; f.blkAt = gameTime; } if (gameTime - f.blkAt > 1.5) { tgt = null; goal = null; } } else f.blkTgt = null;   // 目標被地形擋住打不到：1.5 秒後照原本的行動繼續走（不要卡在原地瞄）
   const C = f.cmd ? DAI.cmd : null, hl = C ? C.heal : DAI.heal;
   if (f.hp < f.maxHp * hl) f.goHeal = true;
   if (f.goHeal && f.hp >= f.maxHp * DAI.healed) { f.goHeal = false; f.route = null; }
@@ -10175,19 +10311,9 @@ function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人�
     }
     return go(f.roam);
   }
-  // ── 作戰型
-  f.grpIntent = { mode: 'attack', until: gameTime + 1 };   // 讓附近的小兵小隊跟著一起進攻
-  if (tgt) return goal;   // 交戰：照對戰 AI 的走位
-  const it = drillAiItem(f, DAI.itemR); if (it) return go(it);   // 順路撿零件、核心
-  if (!f.route) { f.lane = Math.random() < 0.5 ? -1 : 1; f.route = [...drillLanePts(s, f.lane), ...drillLanePts(-s, f.lane).reverse().slice(1, -2)]; f.wp = 0; }
-  { let bi = f.wp, bd = Infinity; f.route.forEach((q, i) => { const d = Math.hypot(q.x - f.x, q.y - f.y); if (d < bd) { bd = d; bi = i; } }); if (bi > f.wp) f.wp = bi; }   // 交戰中追過頭：從最近的路點接著走，不要回頭
-  while (f.wp < f.route.length - 1 && Math.hypot(f.route[f.wp].x - f.x, f.route[f.wp].y - f.y) < DAI.wpR) f.wp++;
-  const P = f.route[f.wp];
-  if (f.wp === f.route.length - 1 && Math.hypot(P.x - f.x, P.y - f.y) < DAI.wpR) {   // 推到底：在附近巡邏
-    if (!f.wander || gameTime > f.wanderUntil) { f.wander = { x: P.x + rand(-250, 250), y: P.y + rand(-200, 200) }; f.wanderUntil = gameTime + rand(3, 6); }
-    return go(f.wander);
-  }
-  return go(P);
+  // ── 作戰型：有群體照群體行動，沒有就去蒐集資源
+  if (f.dgrp) return drillGroupGoal(f, tgt, goal, go);
+  return drillCollectGoal(f, tgt, goal, go);
 }
 function drillNpcReset() { drillDownClones = []; if (player) { player.drillCap = 0; player.drillInv = []; } if ($('drillShop')) $('drillShop').hidden = true; drillObsT = {}; drillMinerT = {}; drillTentLv = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillMinerSpawn(s); for (const s of [-1, 1]) for (const lane of [-1, 1]) drillObsSpawn(s, lane, true); drillNpcs = []; drillSquads = []; drillNpcT = { '-1': 0, '1': 0 }; for (const s of [-1, 1]) drillNpcSpawn(s, DNPC.max); drillAiReset(); }
 function drillNpcSpawn(s, k, high = false) {   // high＝高級小兵；同一陣營場上不重複（兩邊可以有同一個）
@@ -10364,7 +10490,7 @@ function drillDrawStatusIcons() {   // 頭上的狀態圖示：醫療中（綠�
   const seers = drillSeers(), list = [player, ...clones, ...drillNpcs.filter((n) => n.hp > 0 && (n.side === DRILL_SIDE || drillSeen(n, seers))), ...drillAIs.filter((f) => !f.dead && !f.clone && drillSeen(f, seers))];
   for (const k of trainKids) if (k.recruit != null || k.calc != null) {   // 招募員（含帳篷等級）、砲擊演算員（狀態）的名牌
     const q = proj(k.x, k.y + (k.pose === 'sleep' ? 30 : -62)); if (!onScreen(q, 80)) continue; const sc = clamp(q.k, 0.7, 1.4);   // 睡著的演算員：名牌放在腳下（上面是帳篷屋頂）
-    const t = k.recruit != null ? '招募員 Lv' + (drillTentLv[k.recruit] || 0) : '砲擊演算員・' + (k.st === 'sleep' ? '睡覺中 Zzz' : k.st === 'go' ? '前往支援' : k.st === 'work' ? '演算中 ' + Math.max(0, Math.ceil(k.workUntil - gameTime)) + 's' : '返回帳篷');
+    const t = k.recruit != null ? '招募員 Lv' + (drillTentLv[k.recruit] || 0) : '砲擊演算員';
     ctx.font = '800 ' + Math.round(12 * sc) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(t).width + 12 * sc;
     ctx.fillStyle = 'rgba(14,22,30,0.8)'; ctx.fillRect(q.x - w / 2, q.y - 9 * sc, w, 18 * sc); ctx.strokeStyle = (k.recruit ?? k.calc) === DRILL_SIDE ? '#8fc4ff' : '#ff9a8a'; ctx.lineWidth = 1.5; ctx.strokeRect(q.x - w / 2, q.y - 9 * sc, w, 18 * sc);
     ctx.fillStyle = '#fff1cf'; ctx.fillText(t, q.x, q.y + 1);
@@ -11332,6 +11458,7 @@ function prefetch() {
   const list = teamIds().map((id) => packOf(CHARACTERS[id].assets));
   if (levelPhases()) list.push(...levelPhases()[0].packs);
   if (selectedLevel === 'versus') list.push(...vsLobbyPacks(), ...VS_GUARD_POOL.flatMap((id) => vsGuardPacks(id)));
+  if (selectedLevel === 'drill') list.push(...drillLobbyPacks());   // 模擬演習：名單上的 AI 人形
   for (const pid of new Set(list)) ensurePack(pid).catch(() => {});
 }
 function silhouette(im) {
@@ -11756,8 +11883,9 @@ function updatePick() {
     ensureClass(w.class).then(() => { if ((slot === 'main' ? selectedId : subId) === def.id) im.src = previewOf(def); }).catch(() => {});
   }
   $('teamNote').hidden = !team_;
-  $('vsLobby').hidden = !['versus', 'defense', 'collapse'].includes(selectedLevel); document.querySelector('#vsLobby .vs-map').hidden = selectedLevel !== 'versus';   /* 地圖選擇只有雲圖對戰有 */
-  if (selectedLevel === 'versus') buildLobby(); else if (selectedLevel === 'defense' || selectedLevel === 'collapse') buildDefLobby();
+  $('vsLobby').hidden = !['versus', 'defense', 'collapse', 'drill'].includes(selectedLevel); document.querySelector('#vsLobby .vs-map').hidden = selectedLevel !== 'versus';   /* 地圖選擇只有雲圖對戰有 */
+  document.querySelector('#vsLobby .vs-net').hidden = selectedLevel === 'drill';   // 模擬演習：只有隊伍名單（沒有連線）
+  if (selectedLevel === 'versus') buildLobby(); else if (selectedLevel === 'defense' || selectedLevel === 'collapse') buildDefLobby(); else if (selectedLevel === 'drill') buildDrillLobby();
   { const dz = selectedLevel === 'collapse' && !net;   // 塌縮之谷：代碼連線還在製作中（滅星行動已經可以連線合作）
     for (const id of ['vsHostBtn', 'vsJoinBtn', 'vsCode']) $(id).disabled = dz;
     if (dz) netStatus('塌縮之谷的代碼連線還在製作中，目前先加入 AI 隊友；連線遊玩請用雲圖對戰或滅星行動。'); else if (selectedLevel === 'defense' && !net && /製作中/.test($('vsNetStatus').textContent)) netStatus('建立房間會得到一組代碼，朋友輸入代碼就能一起防守（需要在網站版）。'); else if (selectedLevel === 'versus' && !net && /滅星行動/.test($('vsNetStatus').textContent)) netStatus('建立房間會得到一組代碼，朋友輸入代碼就能加入（需要在網站版）。'); }
@@ -17991,7 +18119,7 @@ function spawnPart() {
   parts.push({ x: pt.x, y: pt.y, ph: rand(0, 6) });
 }
 // 自己擴編出來的人形（不含友方人形、AI 重裝小隊、防禦人形、九頭蛇）
-const myClones = () => clones.filter((c) => !c.nightAlly && !c.aiSq && !c.defGuard && !c.mech);
+const myClones = () => clones.filter((c) => !c.nightAlly && !c.aiSq && !c.defGuard && !c.mech && !c.lead);   // c.lead：演習 AI 的擴編人形
 function updateParts() {
   if (phase && phase.infiniteParts) partCount = 99;   // 測試模式：零件無限
   $('partsNum').textContent = phase && phase.infiniteParts ? '∞' : partCount; if ($('defParts')) $('defParts').textContent = partCount;
@@ -18057,6 +18185,7 @@ function updateClones(dt) {
     if (c.defGuard) { defGuardTick(c, dt); continue; }   // 滅星行動：防禦人形只在基地裡巡邏
     if (c.aiSq) { aiSquadTick(c, dt); continue; }   // 訓練場營地的 AI 重裝小隊
     if (c.drillAI) { drillAiTick(c, dt); continue; }   // 演習：藍方的 AI 人形
+    if (c.lead && c.lead.drillAI) continue;   // 藍方 AI 的擴編人形：由 AI 自己更新（vsClonesTick）
     if (c.nightAlly) { nightFighterTick(c, dt); continue; }   // 夜戰的隊友：自己找敵人開火
     // 跟著玩家：站在自己的位置上，動作與玩家同步
     const [sa, sd] = c.slot, tx = player.x + Math.cos(sa) * (player.r + sd), ty = player.y + Math.sin(sa) * (player.r + sd) * 0.8;
@@ -18083,7 +18212,7 @@ function updateClones(dt) {
 // 分身跟著玩家一起開火：同樣的傷害、射程；方向往玩家的瞄準線偏 2 度，在遠處交會
 function clonesShoot(flags) {
   for (const c of clones) {
-    if (c.def !== cfg || c.defGuard || c.aiSq || c.stunT > 0) continue;
+    if (c.def !== cfg || c.defGuard || c.aiSq || c.lead || c.stunT > 0) continue;
     const wp = eqWp(c, cfg.weapon), mid = (wp.pellets - 1) / 2;   // 裝備改的彈丸數（鳥彈、獨頭彈）   // 被眩暈的不開火；不同人形的分身自己開火（cloneShootOwn）；防禦人形自己開火
     const mz = muzzleWorld(c);
     // 分身在瞄準線的哪一側：往另一側（主軸方向）轉 2 度
@@ -22806,6 +22935,7 @@ function drawBoss(e) {
 function killEnemy(e) {
   if (e.guard) { vsGuardDown(e); return; }
   if (e.drillAI) { drillAiDown(e); return; }   // 演習：紅方 AI 人形
+  if (e.isClone && e.lead && e.lead.drillAI) { const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); e.hp = 0; burst(e.x, e.y, '#ff8f83', 12); return; }   // 紅方 AI 的擴編人形
   if (e.fighter) { vsFighterDown(e, vsHitBy && vsHitBy.guard ? null : vsHitBy && vsHitBy.fighter ? (vsHitBy.lead || vsHitBy) : player); return; }
   const i = enemies.indexOf(e); if (i < 0) return;
   if (e.boss) {
@@ -23859,7 +23989,7 @@ function draw(t) {
     else if (k === 'm') {
       // 擴編分身
       ctx.save(); drawCharacter(it, false); ctx.restore(); drawSakura(it); drawRiot(it); drawFF(it); drawHuntAim(it);
-      if (it.eliteAI) { upright(q, it.x, it.y); ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd76a'; ctx.fillText('精銳', it.x, it.y - 60); }
+      if (it.eliteAI && !it.drillAI) { upright(q, it.x, it.y); ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd76a'; ctx.fillText('精銳', it.x, it.y - 60); }
       if (it.hp < it.maxHp || it.shield > 0 || goldSum(it) > 0 || it.hazmat > 0) {
         upright(q, it.x, it.y);
         ctx.fillStyle = '#d23b3b'; ctx.fillRect(it.x - 16, it.y - 44, 32, 4);
