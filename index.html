@@ -2023,9 +2023,10 @@ const CHARACTERS = {
       icon: 'skill_finisher',
       markTime: 3,         // 死亡標記持續 3 秒
       fix: 1000,           // 被 M1887 的子彈打中 → 消除標記，造成 1000 固定傷害
+      fixElite: 500,       // 目標是菁英敵人或人形時只造成 500
       kbTime: 4, kbMul: 3, // 按下後 4 秒內，子彈的擊退效果 3 倍
       cooldown: 16,
-      desc: '主動：對最靠近的敵方單位打上死亡標記，持續 3 秒。持有標記時如果被 M1887 的子彈打中，則消除標記並造成 1000 點固定傷害。技能按下後 4 秒內，子彈造成的擊退效果變成 3 倍。',
+      desc: '主動：對最靠近的敵方單位打上死亡標記，持續 3 秒。持有標記時如果被 M1887 的子彈打中，則消除標記並造成 1000 點固定傷害（菁英敵人與人形為 500 點）。技能按下後 4 秒內，子彈造成的擊退效果變成 3 倍。',
     },
     portrait: 'portrait_m1887',
     assets: ASSETS.m1887,
@@ -17496,7 +17497,7 @@ function finisherHit(b, u) {   // 子彈打中 u 之後呼叫
   if (!u || !(u.f87M > gameTime) || u.hp <= 0) return;
   const D = f87Def(b); if (!D || !D.skill || D.skill.id !== 'finisher') return;
   u.f87M = 0;
-  const fx = D.skill.fix;
+  const fx = (u === player || clones.includes(u) || u.fighter || u.boss) ? D.skill.fixElite : D.skill.fix;   // 菁英敵人、人形（玩家、擴編、AI）只吃 500
   floatText(u.x, u.y - 70, '終結！' + fx, '#ff3030'); burst(u.x, u.y - 20, '#ff3030', 22);
   rings.push({ x: u.x, y: u.y, r: 70, life: 0.5, max: 0.5, color: '#ff3030', inner: '#fff0f0', linear: true });
   if (u === player) { damage.pierceShield = true; damage(fx, true); damage.pierceShield = false; return; }
