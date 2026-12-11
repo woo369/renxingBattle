@@ -8818,7 +8818,7 @@ const BOSSES = {
     ai: 'unfit',                 // 專用行為（updateUnfit）
     weapon: '槍枝幻影、能量子彈',
     desc: '吞噬了妮莫金的心智並奪取其素體的異構體，擁有操控其他廢棄異構體的能力。以飛行的方式移動，身上有 1000 點護盾，打光後 15 秒恢復。普通攻擊會在身後召喚槍枝幻影，從手中以每秒 3 發連續射出 4 發能量子彈（每發 15 點電磁傷害），攻擊冷卻 3 秒。',
-    specialDesc: '每打完兩輪普通攻擊，隨機發動其中一個：\n精神鎖定：抬手鎖定正在攻擊的單位，使其眩暈 2 秒。眩暈成功後在身邊召喚一名幻影分身，以 250 的速度飛向被眩暈的目標並蓄力 1 秒自爆，產生距離 500、寬度 100 的十字坍塌衝擊波：造成 25 點電磁傷害，並使移動速度 −10%、射速 −10%，持續 10 秒。\n曇花幻影：高舉雙手，5 秒內每 0.25 秒在身後召喚一顆能量光球（身後最多同時 6 顆），出現 0.5 秒後帶著隨機散佈打向目標；擊中造成 10 點電磁傷害並陷入混亂 1 秒（可以疊加）。',
+    specialDesc: '每打完兩輪普通攻擊，隨機發動其中一個（場上還有自己的幻影分身時不發動，等幻影消失才會）：\n精神鎖定：抬手鎖定正在攻擊的單位，使其眩暈 2 秒（沒有眩暈成功也一樣會召喚幻影）。接著在身邊召喚一名幻影分身（200 點生命，可以被擊破），本體會等幻影行動 5 秒再開始動作。幻影分身以 250 的速度飛向目標，蓄力 0.5 秒後自爆（蓄力開始時會解除目標的眩暈），產生距離 500、寬度 100 的十字坍塌衝擊波：造成 25 點電磁傷害，並使移動速度 −10%、射速 −10%，持續 10 秒。\n曇花幻影：高舉雙手，5 秒內每 0.25 秒在身後召喚一顆能量光球（身後最多同時 6 顆），出現 0.5 秒後帶著隨機散佈打向目標；擊中造成 10 點電磁傷害並陷入混亂 1 秒（可以疊加）。',
     hp: 1500, armor: 0,
     shield: 1000, shieldRegen: 15,   // 護盾 1000，打光後 15 秒恢復
     evade: 0.15,                 // 迴避率 15%
@@ -8830,7 +8830,7 @@ const BOSSES = {
     near: 260,                   // 飛到 260 以內停下
     special: {
       afterAttacks: 2,           // 兩輪普通攻擊後
-      lock: { range: 350, stun: 2, ghostSpeed: 250, reach: 28, charge: 1, maxFly: 6,
+      lock: { range: 350, stun: 2, ghostSpeed: 250, reach: 28, charge: 0.5, maxFly: 6, wait: 5,
         wave: { len: 500, width: 100, grow: 0.35, fade: 0.45, dmg: 25, slow: 0.1, rateDown: 0.1, debuff: 10 } },   // 十字坍塌衝擊波：距離 500、寬 100；25 電磁＋移速 −10%、射速 −10%（10 秒）
       flower: { time: 5, every: 0.25, first: 0.3, max: 6,
         orb: { hold: 0.5, speed: 420, spread: 14, life: 1.4, r: 9, dmg: 10, confuse: 1 } },   // 能量光球：停 0.5 秒後飛出；10 電磁＋混亂 1 秒（疊加）
@@ -22264,7 +22264,30 @@ function drawNemo(e) {
 }
 /* ───────── 失格異構體（帕拉蒂斯，三階精英）：飛行；普通攻擊＝身後槍枝幻影＋手中四發能量子彈；
    每兩輪普通攻擊後隨機發動「精神鎖定」（眩暈＋幻影分身自爆的十字坍塌衝擊波）或「曇花幻影」（身後能量光球連射） ───────── */
-let sgFx = { ghosts: [], waves: [], orbs: [], gt: 0 };   // 幻影分身、十字衝擊波、能量光球（本體死了也會繼續完成）
+let sgFx = { waves: [], orbs: [], gt: 0 };   // 十字衝擊波、能量光球（本體死了也會繼續完成）
+// 幻影分身：場上的敵方單位（200 生命，可以被打掉）；飛到目標身邊 → 蓄力 0.5 秒（蓄力開始時解除目標的眩暈，留逃生窗口）→ 自爆
+const SG_GHOST = { ...ENEMY, name: '幻影分身', ai: 'sgghost', tier: 3, hp: 200, armor: 0, evade: 0, speed: 0, radius: 18, lockRange: 0, contactDmg: 0, magazine: 0, fireCooldown: 99, noSolo: true, barY: 94 };
+function updateSgGhost(e, dt) {
+  e.gT += dt; e.phase += dt; const L = e.L, us = friendlyUnits().filter((u) => u && !u.dead && u.hp > 0), tg = sgLive(e.tg, us);
+  e.kvx = e.kvy = 0;   // 幻影：不會被擊退
+  if (e.gst === 'fly') {
+    if (tg) { e.tx = tg.x; e.ty = tg.y; }
+    const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy);
+    if (Math.abs(dx) > 2) e.faceLeft = dx < 0;
+    if (d <= L.reach || e.gT > L.maxFly) {
+      e.gst = 'charge'; e.gct = 0;
+      if (tg && tg.stunT > 0) { tg.stunT = 0; floatText(tg.x, tg.y - 60, '眩暈解除', '#ffe0f4'); }   // 蓄力開始：解除目標的眩暈
+    } else { const st = Math.min(d, L.ghostSpeed * dt); e.x += dx / d * st; e.y += dy / d * st; }
+  } else {
+    e.gct += dt;
+    if (e.gct >= L.charge) {   // 自爆：十字坍塌衝擊波
+      sgFx.waves.push({ x: e.x, y: e.y, t: 0, W: L.wave, hit: new Set(), tg: e.tg }); burst(e.x, e.y - 30, '#d8ff6a', 26); burst(e.x, e.y - 30, '#ff7ad9', 14); shake = Math.max(shake, 7);
+      { const d = Math.hypot(e.x - cam.x, e.y - cam.y), v = ENEMY_SFX_VOL * 2.2 * clamp(1 - (d - 120) / 700, 0, 1); if (v > 0.03) playShot('ORB', v, 'ORB:boss'); }
+      const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1);
+    }
+  }
+}
+const sgGhostOf = (own) => enemies.some((x) => x.T === SG_GHOST && x.own === own && x.hp > 0);
 const sgLive = (G, us) => !G ? null : G === player ? (player.hp > 0 && !vsDead() ? player : null) : enemies.includes(G) || clones.includes(G) || us.includes(G) ? (G.hp > 0 && !G.dead ? G : null) : null;
 function sgConfuse(u, time) {   // 混亂可以疊加：時間累加
   if (u && u.ffT > 0) { ffBlock(u); return; }
@@ -22278,26 +22301,10 @@ function sgHitUnit(u, a, dmg, color) {   // 電磁傷害：無視護甲、不可
   burst(u.x, u.y - 20, color, 8);
 }
 function sgTick(dt) {
-  if (gameTime < sgFx.gt) sgFx = { ghosts: [], waves: [], orbs: [], gt: 0 };   // 新的一場：清掉
+  if (gameTime < sgFx.gt) sgFx = { waves: [], orbs: [], gt: 0 };   // 新的一場：清掉
   sgFx.gt = gameTime;
-  if (!sgFx.ghosts.length && !sgFx.waves.length && !sgFx.orbs.length) return;
+  if (!sgFx.waves.length && !sgFx.orbs.length) return;
   const us = friendlyUnits().filter((u) => u && !u.dead && u.hp > 0);
-  // 幻影分身：以 250 飛向被眩暈的目標 → 到了蓄力 1 秒 → 自爆（十字坍塌衝擊波）
-  for (const g of sgFx.ghosts) {
-    g.t += dt; g.phase += dt; const L = g.L, tg = sgLive(g.tg, us);
-    if (g.st === 'fly') {
-      if (tg) { g.tx = tg.x; g.ty = tg.y; }
-      const dx = g.tx - g.x, dy = g.ty - g.y, d = Math.hypot(dx, dy);
-      if (Math.abs(dx) > 2) g.faceLeft = dx < 0;
-      if (d <= L.reach || g.t > L.maxFly) { g.st = 'charge'; g.ct = 0; }
-      else { const s = Math.min(d, L.ghostSpeed * dt); g.x += dx / d * s; g.y += dy / d * s; }
-    } else {
-      g.ct += dt;
-      if (g.ct >= L.charge) { g.dead = true; sgFx.waves.push({ x: g.x, y: g.y, t: 0, W: L.wave, hit: new Set(), tg: g.tg }); burst(g.x, g.y - 30, '#d8ff6a', 26); burst(g.x, g.y - 30, '#ff7ad9', 14); shake = Math.max(shake, 7);
-        { const d = Math.hypot(g.x - cam.x, g.y - cam.y), v = ENEMY_SFX_VOL * 2.2 * clamp(1 - (d - 120) / 700, 0, 1); if (v > 0.03) playShot('ORB', v, 'ORB:boss'); } }
-    }
-  }
-  sgFx.ghosts = sgFx.ghosts.filter((g) => !g.dead);
   // 十字坍塌衝擊波：四條手臂從中心往外推到 500，寬 100；被掃到一次＝25 電磁傷害＋移速 −10%、射速 −10%（10 秒）
   for (const w of sgFx.waves) {
     w.t += dt; const W = w.W, front = Math.min(1, w.t / W.grow) * W.len, hw = W.width / 2;
@@ -22370,7 +22377,7 @@ function sgOutlineOf(key, im) {
 }
 function sgDrawGhost(g) {   // 幻影分身：同樣的飛行動畫，半透明＋粉色螢光外框（外框也是半透明）
   const m = ASSETS.unfit.meta, box = imgs['boss_unfit'] || {}, sc = m.scale, b = m.box, q = proj(g.x, g.y);
-  const key = pickFrame(m.move, (g.phase * (g.st === 'charge' ? 1.6 : 1)) % m.move.dur, 'm'), im = box[key]; if (!im || !im.width) return;
+  const key = pickFrame(m.move, (g.phase * (g.gst === 'charge' ? 1.6 : 1)) % m.move.dur, 'm'), im = box[key]; if (!im || !im.width) return;
   upright(q, g.x, g.y);
   ctx.save(); ctx.translate(g.x, g.y); if (!g.faceLeft) ctx.scale(-1, 1);
   const x0 = (b[0] - m.cx) * sc, y0 = (b[1] - m.cy) * sc, w = b[2] * sc, h = b[3] * sc, O = sgOutlineOf(key, im), k = w / im.width;
@@ -22378,15 +22385,14 @@ function sgDrawGhost(g) {   // 幻影分身：同樣的飛行動畫，半透明�
   ctx.globalAlpha = 0.55; ctx.shadowColor = '#ff3fc8'; ctx.shadowBlur = 8 * DPR;   // 外框：半透明＋螢光
   ctx.drawImage(O.c, x0 - O.P * k, y0 - O.P * k, O.c.width * k, O.c.height * k);
   ctx.restore();
-  if (g.st === 'charge') {   // 蓄力：身上越來越亮的黃綠光
-    const k2 = clamp(g.ct / g.L.charge, 0, 1), c = proj(g.x, g.y - 60);
+  if (g.gst === 'charge') {   // 蓄力：身上越來越亮的黃綠光
+    const k2 = clamp(g.gct / g.L.charge, 0, 1), c = proj(g.x, g.y - 60);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.save(); ctx.globalAlpha = 0.35 + 0.5 * k2; ctx.fillStyle = '#d8ff6a'; ctx.shadowColor = '#c8ff3a'; ctx.shadowBlur = 20;
     ctx.beginPath(); ctx.arc(c.x, c.y, (6 + 16 * k2) * c.k, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 function sgDrawOver() {   // 幻影分身、能量光球（飄在空中，畫在最上層）
-  for (const g of sgFx.ghosts) sgDrawGhost(g);
   for (const o of sgFx.orbs) { const q = proj(o.x, o.y - (o.st === 'hold' ? 0 : 30)), s = clamp(q.k, 0.6, 1.8); sgOrbSprite(q.x, q.y, o.O.r * s * (o.st === 'hold' ? clamp(0.4 + o.t / o.O.hold * 0.6, 0, 1) : 1), o.t + o.seed); }
 }
 function sgFireShot(e) {   // 普通攻擊：從手中射出能量子彈（電磁傷害）
@@ -22396,16 +22402,20 @@ function sgFireShot(e) {   // 普通攻擊：從手中射出能量子彈（電�
 }
 function sgLockCast(e) {   // 精神鎖定：眩暈目前正在攻擊的單位；成功 → 身邊召喚幻影分身
   const L = e.B.special.lock, t = player, m = e.B.assets.meta;
-  if (!t || t.hp <= 0 || t.dead || (t === player && vsDead()) || Math.hypot(t.x - e.x, t.y - e.y) > L.range) { floatText(e.x, e.y - 110, '鎖定失敗', '#ffb0e8'); return; }
+  if (!t || t.hp <= 0 || t.dead || (t === player && vsDead())) { floatText(e.x, e.y - 110, '鎖定失敗', '#ffb0e8'); return; }
   const before = t.stunT || 0, ok = !(t.invT > 0) && !(t.ffT > 0);
   if (ok) stunUnit(t, L.stun);
   const hand = spritePoint(e, m, m.hand);
   e.sgLine = { x0: hand.x, y0: hand.y, tg: t, t: 0.35 };   // 鎖定的光線（畫 0.35 秒）
-  if (!ok || !((t.stunT || 0) > before || (t.stunT || 0) >= L.stun - 0.01)) { floatText(t.x, t.y - 60, '鎖定失敗', '#ffb0e8'); return; }
-  floatText(t.x, t.y - 64, '精神鎖定', '#ff8fe0'); burst(t.x, t.y - 20, '#ff7ad9', 14);
-  const side = e.faceLeft ? 1 : -1;
-  sgFx.ghosts.push({ x: e.x + side * 46, y: e.y + 6, tg: t, tx: t.x, ty: t.y, t: 0, phase: 0, st: 'fly', faceLeft: e.faceLeft, L });
-  burst(e.x + side * 46, e.y - 40, '#ff7ad9', 16);
+  const stunned = ok && ((t.stunT || 0) > before || (t.stunT || 0) >= L.stun - 0.01);
+  if (stunned) { floatText(t.x, t.y - 64, '精神鎖定', '#ff8fe0'); burst(t.x, t.y - 20, '#ff7ad9', 14); }
+  else floatText(t.x, t.y - 60, '鎖定失敗', '#ffb0e8');
+  // 不論眩暈有沒有成功，都在身邊召喚幻影分身；本體等幻影行動 5 秒再開始動作
+  const side = e.faceLeft ? 1 : -1, gx = e.x + side * 46, gy = e.y + 6;
+  enemies.push({ T: SG_GHOST, noCount: true, x: gx, y: gy, r: SG_GHOST.radius, hp: SG_GHOST.hp, ammo: 0, angle: 0, cool: 99, touchCd: 0, shot: 0, moving: true, phase: 0,
+    own: e, tg: t, tx: t.x, ty: t.y, gT: 0, gst: 'fly', gct: 0, L, faceLeft: e.faceLeft, dGoal: 'hunt' });
+  burst(gx, gy - 40, '#ff7ad9', 16);
+  e.waitT = L.wait;
 }
 function updateUnfit(e, dt, toward, dist) {
   const B = e.B, m = B.assets.meta, sp = B.special; e.angle = toward; e.phase += dt;
@@ -22413,7 +22423,9 @@ function updateUnfit(e, dt, toward, dist) {
   if (e.shield <= 0 && e.shieldT > 0) { e.shieldT -= dt; if (e.shieldT <= 0) { e.shield = B.shield; floatText(e.x, e.y - 120, '護盾恢復', '#8fd0ff'); burst(e.x, e.y - 30, '#8fd0ff', 14); } }
   if (e.sgLine) { e.sgLine.t -= dt; if (e.sgLine.t <= 0) e.sgLine = null; }
   e.cool = (e.cool ?? 1) - dt;
-  if (e.special) {
+  if (e.waitT > 0 && !e.special) {   // 等幻影分身行動（5 秒）：原地飄著，不攻擊
+    e.waitT -= dt; e.vx *= Math.exp(-dt * 6); e.vy *= Math.exp(-dt * 6); e.faceLeft = Math.cos(toward) < 0;
+  } else if (e.special) {
     const S = e.special; S.t += dt; e.vx = e.vy = 0;
     if (S.kind === 'lock') {
       if (!S.done && S.t >= m.lock.at) { S.done = true; sgLockCast(e); }
@@ -22440,7 +22452,7 @@ function updateUnfit(e, dt, toward, dist) {
     while (A.n < B.shots.length && A.t >= B.shots[A.n]) { A.n++; sgFireShot(e); }
     if (A.t >= m.attack.dur) {
       e.atk = null; e.cool = B.attackCd; e.atkN = (e.atkN || 0) + 1;
-      if (e.atkN >= sp.afterAttacks) {   // 兩輪普通攻擊後：隨機一個特殊攻擊
+      if (e.atkN >= sp.afterAttacks && !sgGhostOf(e)) {   // 兩輪普通攻擊後：隨機一個特殊攻擊（場上還有自己的幻影分身就先不放，等它消失）
         e.atkN = 0;
         const kind = dist <= sp.lock.range && Math.random() < 0.5 ? 'lock' : 'flower';
         e.special = { kind, t: 0 }; e.faceLeft = Math.cos(toward) < 0;
@@ -24076,7 +24088,8 @@ function update(dt) {
     if (e.T?.ai === 'hydra') { if (dist > far) { enemies.splice(i, 1); continue; } updateHydra(e, dt, toward, dist); continue; }
     if (e.T?.ai === 'melee') { if (dist > far) { enemies.splice(i, 1); continue; } updateMelee(e, dt, toward, dist); continue; }
     if (e.T?.ai === 'defd') { updateDefd(e, dt); continue; }   // 捍衛者：部署的裝備，不會因為離太遠消失
-    if (e.T?.ai === 'pen') { updatePen(e, dt); continue; }   // 拔摩之筆：部署的裝置，不會因為離太遠消失
+    if (e.T?.ai === 'pen') { updatePen(e, dt); continue; }
+    if (e.T?.ai === 'sgghost') { updateSgGhost(e, dt); continue; }   // 失格異構體的幻影分身   // 拔摩之筆：部署的裝置，不會因為離太遠消失
     if (e.T?.ai === 'troy') { if (dist > far) { enemies.splice(i, 1); continue; } updateTroy(e, dt, toward, dist); continue; }
     if (e.T?.ai === 'engr') { if (dist > far) { enemies.splice(i, 1); continue; } updateEngr(e, dt, toward, dist); continue; }   // 機巧士
     if (e.T?.ai === 'cmdr') { if (dist > far) { enemies.splice(i, 1); continue; } updateCmdr(e, dt, toward, dist); continue; }
@@ -24781,7 +24794,7 @@ function draw(t) {
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       }
       if (it.trail && it.trail.length) for (const g of it.trail) { ctx.save(); ctx.globalAlpha = 0.3 * g.life / 0.25; drawSpriteEnemy({ ...it, x: g.x, y: g.y, trail: null, ghost: true }); ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 閃避殘影
-      if (it.T?.ai === 'drone') drawDrone(it); else if (it.T.sprite) drawSpriteEnemy(it); else drawCharacter(it, true);
+      if (it.T?.ai === 'drone') drawDrone(it); else if (it.T?.ai === 'sgghost') { ctx.save(); sgDrawGhost(it); ctx.restore(); } else if (it.T.sprite) drawSpriteEnemy(it); else drawCharacter(it, true);
       upright(q, it.x, it.y);
       if (it.debuffT > 0) {
         ctx.fillStyle = '#ff5d8f'; ctx.font = '800 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
