@@ -12695,6 +12695,11 @@ function enemyRows(it) {
       ['揮砍', W.dmg + ' 電磁傷害'], ['揮砍範圍', W.arc + '°／' + W.r], ['揮砍冷卻', fmt(W.cooldown) + ' 秒'], ['命中效果', '易傷 30%、移速 −50%（5 秒）'],
       ['立場盾牌', '+' + F.shield + ' 護盾、持續 ' + F.time + ' 秒'], ['子彈反彈', F.speedMul + ' 倍速度'], ['被動冷卻', F.cd + ' 秒']];
   }
+  if (it.B && it.B.ai === 'unfit') {   // 失格異構體：沒有彈匣／換彈（一般欄位會算不出來）
+    const B = it.B;
+    return [['生命', B.hp], ['護盾', B.shield + '（' + B.shieldRegen + ' 秒恢復）'], ['護甲', B.armor || '無'], ['迴避率', pct(B.evade)], ['移動速度', B.speed + '（飛行）'], ['鎖敵距離', B.lockRange],
+      ['每發傷害', B.bulletDmg + '（電磁）'], ['射速', '3 發／秒（每輪 4 發）'], ['攻擊冷卻', B.attackCd + ' 秒']];
+  }
   if (it.B && it.B.ai === 'paladin') {
     const B = it.B, W = B.swing, S = B.special;
     return [['生命', B.hp], ['護甲', B.armor], ['迴避率', pct(B.evade)], ['移動速度', B.speed],
