@@ -8846,7 +8846,7 @@ const BOSSES = {
     weapon: '能量長槍、雙聯火砲',
     desc: '機甲駕駛特化的涅托，搭載定制的機甲，有一門能量長槍跟兩門火砲；身上有 500 點護盾（打光後 15 秒恢復），機甲不會被擊退。普通攻擊會依序開火：長槍射出 2 倍速的能量子彈（10 點電磁傷害），接著外側、內側火炮各射出一發紅色能量砲彈（20 點電磁傷害），攻擊冷卻 3 秒。',
     passiveDesc: '偵測到自身 500 範圍內有敵方單位使用技能時，鎖定該目標，從兩門火炮後端輪流拋射帶隨機散佈的煙霧彈（每門 2 發、間隔 0.2 秒）。每團煙霧半徑 120，待在煙霧裡射速與命中率降低 30%，同時在幾團煙霧裡就疊幾層（最多 3 層）；離開後效果維持 4 秒，再進入會重設時間。被動冷卻 10 秒。',
-    specialDesc: '每打完兩輪普通攻擊，隨機發動其中一個：\n黑色哀悼曲：停下蓄力 1 秒，從長槍前端射出亮紅色激光，持續 4 秒，射程 600，每 0.5 秒造成 20 點必中的電磁傷害。激光會跟著目標轉動，但只能轉到正面左右 60°，繞到背後就打不到。\n火樹銀花：停下蓄力 2 秒並鎖定一個目標，從火炮砲口發射 2 發追蹤導彈（速度 200、追蹤 8 秒，爆炸範圍 25、傷害 30），再從火炮後段拋射 8 發帶隨機散佈的導彈（爆炸範圍 70、傷害 10，並附加 2 秒燃燒，可疊加）。',
+    specialDesc: '每打完兩輪普通攻擊，隨機發動其中一個：\n黑色哀悼曲：停下蓄力 1 秒，從長槍前端射出亮紅色激光，持續 4 秒，射程 600，每 0.5 秒造成 20 點必中的電磁傷害。激光會跟著目標轉動，但只能轉到正面左右 60°，繞到背後就打不到；發動時目標如果在死角，會先橫向移動到能射擊的位置再蓄力。\n火樹銀花：停下蓄力 2 秒並鎖定一個目標，從火炮砲口發射 2 發追蹤導彈（速度 200、追蹤 8 秒，爆炸範圍 25、傷害 30），再從火炮後段拋射 8 發帶隨機散佈的導彈（爆炸範圍 70、傷害 10，並附加 2 秒燃燒，可疊加）。',
     hp: 1800, armor: 25,
     shield: 500, shieldRegen: 15,   // 護盾 500，打光後 15 秒恢復
     evade: 0,
@@ -8863,7 +8863,7 @@ const BOSSES = {
     passive: { r: 500, cd: 10, n: 4, at: 0.45, gap: 0.2, spread: 90, flight: 0.85, peak: 110, smokeR: 120, life: 6, down: 0.3, maxStack: 3, debuff: 4 },
     special: {
       afterAttacks: 2,
-      laser: { charge: 1, time: 4, range: 600, every: 0.5, dmg: 20, width: 16, turn: 0.5, cone: 60 },   // 黑色哀悼曲
+      laser: { charge: 1, time: 4, range: 600, every: 0.5, dmg: 20, width: 16, turn: 0.5, cone: 60, minX: 90, posMax: 3 },   // minX：離目標橫向至少 90 才開火；posMax：最多移動 3 秒   // 黑色哀悼曲
       flower: { charge: 2,
         homing: { speed: 200, turn: 2.2, track: 8, life: 9.5, r: 25, dmg: 30 },   // 追蹤導彈
         lob: { n: 8, at: 0.2, gap: 0.15, spread: 110, tMin: 0.8, tMax: 1.3, peak: 130, r: 70, dmg: 10, burn: { time: 2, pct: 0.03, stack: true } } },   // 拋射導彈
@@ -22317,7 +22317,9 @@ function updateSgGhost(e, dt) {
     if (tg) { e.tx = tg.x; e.ty = tg.y; }
     const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy);
     if (Math.abs(dx) > 2) e.faceLeft = dx < 0;
-    if (d <= L.reach || e.gT > L.maxFly) {
+    // 到了：距離算上雙方的碰撞箱（大隻的目標例如廢棄角鬥士會把幻影推開）；或已經貼在旁邊 0.4 秒推不進去
+    if (d < (e.bestD ?? 1e9) - 2) { e.bestD = d; e.stuckT = 0; } else e.stuckT = (e.stuckT || 0) + dt;
+    if (d <= Math.max(L.reach, ((tg && tg.r) || 16) + e.r + 10) || (d < 140 && e.stuckT > 0.4) || e.gT > L.maxFly) {
       e.gst = 'charge'; e.gct = 0;
       if (tg && tg.stunT > 0) { tg.stunT = 0; floatText(tg.x, tg.y - 60, '眩暈解除', '#ffe0f4'); }   // 蓄力開始：解除目標的眩暈
     } else { const st = Math.min(d, L.ghostSpeed * dt); e.x += dx / d * st; e.y += dy / d * st; }
@@ -22633,7 +22635,7 @@ function sayeSmokeShot(e, S) {   // 被動：從火炮後端拋射煙霧彈（�
 function sayeStartSpecial(e, toward) {
   const kind = Math.random() < 0.5 ? 'laser' : 'flower';
   e.faceLeft = Math.cos(toward) < 0; const o = spritePoint(e, e.B.assets.meta, e.B.assets.meta.laserPt);
-  e.special = { kind, t: 0, tg: player, a: Math.atan2(player.y - o.y, player.x - o.x), fired: 0 };
+  e.special = { kind, t: 0, tg: player, a: Math.atan2(player.y - o.y, player.x - o.x), fired: 0, pos: kind === 'laser' };
   floatText(e.x, e.y - 120, kind === 'laser' ? '黑色哀悼曲' : '火樹銀花', '#ff8f8f');
 }
 function sayeLaserTick(e, S, dt) {   // 黑色哀悼曲：蓄力 1 秒 → 激光 4 秒（每 0.5 秒 20 必中電磁），跟著目標轉，轉不過正面 ±60°
@@ -22685,7 +22687,17 @@ function updateSaye(e, dt, toward, dist) {
     if (S.t >= m.smoke.dur) e.smk = null;
   } else if (e.special) {
     const S = e.special; S.t += dt;
-    if (S.kind === 'laser') { sayeLaserTick(e, S, dt); if (S.t >= sp.laser.charge + sp.laser.time) { e.special = null; e.cool = B.attackCd; } }
+    if (S.kind === 'laser' && S.pos) {   // 黑色哀悼曲：目標在死角（太偏上下或太近）→ 先橫向移動到射擊區域內再蓄力（跟提豐一樣）
+      S.t = 0; S.pt = (S.pt || 0) + dt;
+      const tg = sayeLive(S.tg, friendlyUnits()) || player, LZ = sp.laser, o = spritePoint(e, m, m.laserPt), dx = tg.x - o.x, dy = tg.y - o.y;
+      const rel = Math.atan2(Math.abs(dy), Math.abs(dx)), ok = rel <= LZ.cone * 0.8 * DEG && Math.abs(dx) >= LZ.minX;
+      if (ok || S.pt > LZ.posMax) { S.pos = false; e.faceLeft = dx < 0; S.a = Math.atan2(dy, dx); e.moving = false; }
+      else {
+        if (!S.side) S.side = Math.abs(e.x - tg.x) > 6 ? Math.sign(e.x - tg.x) : (Math.random() < 0.5 ? -1 : 1);
+        const x0 = e.x; moveWithCover(e, S.side * B.speed * dt, 0); e.moving = true; e.faceLeft = S.side > 0;
+        if (Math.abs(e.x - x0) < B.speed * dt * 0.3) S.side = -S.side;   // 被擋住：換邊
+      }
+    } else if (S.kind === 'laser') { sayeLaserTick(e, S, dt); if (S.t >= sp.laser.charge + sp.laser.time) { e.special = null; e.cool = B.attackCd; } }
     else {
       const F = sp.flower;
       if (!S.fired && S.t >= F.charge) { S.fired = 1; sayeFlowerFire(e, S); S.lobN = 0; }
@@ -22710,7 +22722,7 @@ function updateSaye(e, dt, toward, dist) {
 function sayeKey(e) {
   const m = e.B.assets.meta;
   if (e.smk) return pickFrame(m.smoke, Math.min(e.smk.t, m.smoke.dur - 0.01), 's');
-  if (e.special) {
+  if (e.special && !e.special.pos) {
     const S = e.special;
     if (S.kind === 'laser') {   // 動畫播完後在後段來回播（激光一直開著）
       const L = m.laser, d = L.dur; let t = S.t;
@@ -22720,7 +22732,7 @@ function sayeKey(e) {
     return pickFrame(m.flower, Math.min(S.t, m.flower.dur - 0.01), 'f');
   }
   if (e.atk) return pickFrame(m.attack, Math.min(e.atk.t, m.attack.dur - 0.01), 'a');
-  if (e.moving) return pickFrame(m.move, (gameTime + e.phase) % m.move.dur, 'm');
+  if (e.moving || (e.special && e.special.pos)) return pickFrame(m.move, ((gameTime + e.phase) * 0.65) % m.move.dur, 'm');   // 跑步動畫放慢
   return 'w01';
 }
 function drawSaye(e) {
@@ -22732,7 +22744,7 @@ function drawSaye(e) {
   const im = box[key]; if (im) ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc);
   ctx.restore();
   const S = e.special;
-  if (S && S.kind === 'laser') {   // 黑色哀悼曲：蓄力時細瞄準線、開火時亮紅激光
+  if (S && S.kind === 'laser' && !S.pos) {   // 黑色哀悼曲：蓄力時細瞄準線、開火時亮紅激光
     const LZ = B.special.laser, o = spritePoint(e, m, m.laserPt), p0 = proj(o.x, o.y), p1 = proj(o.x + Math.cos(S.a) * LZ.range, o.y + Math.sin(S.a) * LZ.range);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.save(); ctx.lineCap = 'round';
     if (S.t < LZ.charge) {
