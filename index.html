@@ -6619,7 +6619,7 @@ function vsFighterTick(f, dt) {
   // 移動
   let mv = null;
   if (f.evadeT > 0) { f.evadeT -= dt; mv = f.evadeDir; }
-  else if (f.goal) { const gx = f.goal.x - f.x, gy = f.goal.y - f.y, near = f.goal.item ? 6 : tgt ? 60 : 30; /* 要撿的東西：一定要走到上面 */ if (gx * gx + gy * gy > near * near) mv = Math.atan2(gy, gx); }
+  else if (f.goal) { const gx = f.goal.x - f.x, gy = f.goal.y - f.y, near = (f.goal.item ? 6 : tgt ? 60 : 30) + (f.moving ? 0 : f.goal.item ? 4 : 14); /* 要撿的東西：一定要走到上面；停下來之後要離開一點才再走（不會在終點邊緣一走一停） */ if (gx * gx + gy * gy > near * near) mv = Math.atan2(gy, gx); }
   f.moving = false;
   if (mv != null && wantMove) {
     const fighting = tgt && f.evadeT <= 0 && !(f.goal && (f.goal.flank || f.goal.rush));   // 交戰中調整站位：用 55% 速度走（趕路、躲子彈、繞側才全速）
@@ -6635,6 +6635,10 @@ function vsFighterTick(f, dt) {
       f.stuckT = 0; f.huntPt = null;
       const a = mv + (Math.random() < 0.5 ? 1 : -1) * rand(1.2, 2);
       f.detour = { x: clamp(f.x + Math.cos(a) * 280, -MAPGEN.hw + 80, MAPGEN.hw - 80), y: clamp(f.y + Math.sin(a) * 280, -MAPGEN.hh + 80, MAPGEN.hh - 80) }; f.detourUntil = gameTime + 1.2; f.goal = f.detour;
+      if (f.drillAI) {   // 演習 AI：走位目標每幀由 drillAiGoal 重算（會蓋掉繞路點）→ 改成強制重新尋路；找不到路才真的照繞路點走 1.2 秒
+        const N = f.nav; if (N) { N.path = navFind(f, N.x, N.y); N.chk = gameTime + 2.5; }
+        if (!N || !N.path || !N.path.length) f.drillDetour = gameTime + 1.2;
+      }
     }
   }
   f.rest = !f.moving && !tgt;
@@ -10667,17 +10671,31 @@ function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
   return go({ x: L.x + Math.cos(a) * DGRP.follow, y: L.y + Math.sin(a) * DGRP.follow * 0.7 });
 }
 function drillCollectGoal(f, tgt, goal, go) {   // 沒有群體：往中間蒐集資源（零件、核心；電池不夠時採晶體），不戀戰：遇到敵人邊打邊往自己這邊退
-  const s = f.dside;
-  if (tgt) { const d = Math.hypot(tgt.x - f.x, tgt.y - f.y) || 1; return go({ x: f.x + (f.x - tgt.x) / d * 260 + s * 160, y: f.y + (f.y - tgt.y) / d * 160 }); }
+  const s = f.dside, live = (o) => o && (parts.includes(o) || defCores.includes(o));
+  // 遇到敵人：決定一個撤退點，至少退 1.6 秒（敵人在視野邊緣忽隱忽現時不會在「撿零件」和「撤退」之間來回跳）
+  if (tgt) {
+    f.danger = { x: tgt.x, y: tgt.y, t: gameTime }; f.itemLock = null;
+    if (!(f.fleeUntil > gameTime) || !f.fleePt) { const d = Math.hypot(tgt.x - f.x, tgt.y - f.y) || 1; f.fleePt = { x: f.x + (f.x - tgt.x) / d * 260 + s * 160, y: f.y + (f.y - tgt.y) / d * 160 }; }
+    f.fleeUntil = gameTime + 1.6;
+  }
+  if (f.fleeUntil > gameTime && f.fleePt) return go(f.fleePt);
+  f.fleePt = null;
   if (f.mineP) return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y };
   const T = drillTeam[s]; if (T.intel && Math.hypot(T.intel.x - f.x, T.intel.y - f.y) < 600 && gameTime - T.intel.t < 8) { f.roam = null; }   // 附近剛看到敵人：避開
-  const it = drillAiItem(f, 1800); if (it && s * it.x > -1300 && !(T.intel && Math.hypot(T.intel.x - it.x, T.intel.y - it.y) < 500 && gameTime - T.intel.t < 8)) return go(it);   // 中間一帶（含對方半場靠中線）的零件、核心
+  const risky = (o) => (T.intel && Math.hypot(T.intel.x - o.x, T.intel.y - o.y) < 500 && gameTime - T.intel.t < 8) || (f.danger && gameTime - f.danger.t < 6 && Math.hypot(f.danger.x - o.x, f.danger.y - o.y) < 450);   // 剛有敵人出沒的零件先不撿
+  // 鎖定一個零件／核心走到底（被撿走、消失或 8 秒還沒拿到才換），不會在兩個差不多遠的零件之間來回換
+  if (!live(f.itemLock) || gameTime > f.itemUntil || risky(f.itemLock)) {
+    f.itemLock = null; const it = drillAiItem(f, 1800);
+    if (it && s * it.x > -1300 && !risky(it)) { f.itemLock = it; f.itemUntil = gameTime + 8; }
+  }
+  if (f.itemLock) { const g = go(f.itemLock); return { x: g.x, y: g.y, item: Math.hypot(f.itemLock.x - f.x, f.itemLock.y - f.y) < 60 }; }
   if (drillBatt[s] < DGRP.readyBatt && gameTime > (f.mineCd || 0) && drillAIs.filter((o) => o.dside === s && o.mineP).length < 2 && drillJars().some((o) => !o.gone)) { f.mineCd = gameTime + 10; f.mineP = { aiMine: true, st: 'pick', x: f.x, y: f.y, hp: f.hp, r: f.r, def: f.def, walkMul: 1 }; return { x: f.x, y: f.y }; }
   if (!f.roam || gameTime > f.roamUntil || Math.hypot(f.roam.x - f.x, f.roam.y - f.y) < 60) { const HW = drillHW(), x = s * rand(-500, 1600), lane = Math.random() < 0.5 ? -1 : 1; f.roam = { x, y: lane * drillLaneY(x, HW) + rand(-350, 350) }; f.roamUntil = gameTime + rand(5, 9); }   // 往中間一帶找東西
   return go(f.roam);
 }
 function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人形自己的走位目標
   const s = f.dside, go = (D) => { if (Math.hypot(D.x - f.x, D.y - f.y) < 40) return { x: D.x, y: D.y }; drillNav(f, D); return { x: f.hx, y: f.hy }; };
+  if (gameTime < (f.drillDetour || 0) && f.detour && !tgt) return f.detour;   // 卡住又找不到路：先照繞路點走開
   if (tgt && !vsLineClear(f.x, f.y, tgt.x, tgt.y)) { if (f.blkTgt !== tgt) { f.blkTgt = tgt; f.blkAt = gameTime; } if (gameTime - f.blkAt > 1.5) { tgt = null; goal = null; } } else f.blkTgt = null;   // 目標被地形擋住打不到：1.5 秒後照原本的行動繼續走（不要卡在原地瞄）
   const C = f.cmd ? DAI.cmd : null, hl = C ? C.heal : DAI.heal;
   if (f.hp < f.maxHp * hl) f.goHeal = true;
@@ -10915,6 +10933,7 @@ function drillCrystalIcon(u) {   // 頭上帶著的晶體（跟採礦員一樣�
 }
 function drillDrawOver() {   // 頭上：採集進度條、帶著的晶體
   if (!player) return;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1;   // 前面畫的東西可能留下地面變換（沒有爆炸的時候就沒人重設）→ 進度條、晶體會畫到別的地方
   try { drillDrawStatusIcons(); } catch (e) { console.warn(e); }   // 狀態圖示出錯也不要擋到採集進度條
   for (const f of drillAIs) if (!f.dead && f.crystal && (f.dside === DRILL_SIDE || drillSeen(f))) drillCrystalIcon(f);
   const q = proj(player.x, player.y - 92), s = clamp(q.k, 0.7, 1.6);
