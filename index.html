@@ -13529,9 +13529,9 @@ const VEH = {
   /* KV-2（原圖去背；第二張對照圖只拿來對下半部和車尾的外形，對照圖車頭上方多的砲塔、車頂武器不用）。引擎微震（車體）＋履帶轉動（主動輪在車尾、誘導輪在車頭、6 個負重輪都會轉）＋砲塔翻面＋主砲俯仰
      主砲之後再做（ammo 先空著、沒有機槍）；圖層同虎式（tg.pre＝圖片前綴 kv_） */
   kv2: { name: 'KV-2', sc: 0.30, ax: 294, ay: 284, r: 32, rx: 72, ry: 24, shadow: [88, 24], speed: 200, accel: 3.2, coast: 1.6, brake: 1.1, shk: 1.4, top: 282,
-    piv: [285, 150], bp: [424, 83.5], ell: [378, 83.5, 46, 64.5], muzzle: [600, 77], elev: 15, dep: 5, depRear: 0, flip: 0.5, hatch: [305, 14], doll: 1, cut: 0.6, recoil: 0, range: 0, reload: 0,   // 砲塔翻面中心；ell＝D 形砲盾外緣的半橢圓（中心 x, y、橫半軸、縱半軸）：凸出的方塊＋砲管沿著橢圓滑動、轉到跟橢圓法線同方向（bp＝方塊靜止時貼著橢圓的點）；仰角 15°、俯角 5°（朝車尾被火箭擋住，俯角 0°）
+    piv: [285, 150], bp: [431, 83.5], ell: [378, 83.5, 46, 64.5], muzzle: [600, 77], elev: 15, dep: 5, depRear: 0, flip: 0.5, hatch: [305, 14], doll: 1, cut: 0.6, recoil: 0, range: 0, reload: 0,   // 砲塔翻面中心；ell＝D 形砲盾外緣的半橢圓（中心 x, y、橫半軸、縱半軸）：凸出的方塊＋砲管沿著橢圓滑動、轉到跟橢圓法線同方向（bp＝方塊靜止時貼著橢圓的點；比圖上的位置再往後 7px，砲管組整個往砲盾裡縮，抬高時才不會露出縫）；仰角 15°、俯角 5°（朝車尾被火箭擋住，俯角 0°）
     trackEnd: [60, 262], ammo: [], hp: 1300, armor: 75, equipSlots: 1,
-    rk: { name: '火箭彈', pt: [92, 118], mag: 8, gap: 0.22, reload: 12, dmg: 220, ap: 20, blast: 70, range: 650, minR: 120, peak: 150, speed: 520, spread: 22 },   // 副武器：車尾火箭架（右鍵／Shift／閃避鍵）；只能朝車頭方向拋射、砲塔朝後不能發射；8 發、每 0.22 秒一發、填裝 12 秒、每發 220（範圍 70、穿甲值 20）
+    rk: { name: '火箭彈', pt: [92, 118], mag: 8, gap: 0.22, reload: 10, dmg: 100, ap: 10, blast: 70, range: 650, minR: 120, peak: 150, speed: 520, spread: 22 },   // 副武器：車尾火箭架（右鍵／Shift／閃避鍵）；只能朝車頭方向拋射、砲塔朝後不能發射；8 發、每 0.22 秒一發、填裝 10 秒、每發 100（範圍 70、穿甲值 10）；射擊死角（朝車尾／砲塔朝後）落點標示變灰
     tg: {"pre":"kv_","offs":{"gear":[61,183],"hull":[1,101],"tur":[128,1],"bar":[421,26],"trk":[57,173]},"spr":[94.0,220.0,30.0,31.0,31.0],"idl":[455.0,220.0,23.5,25.0,25.0],"whl":[[138.5,252.0,20.5,22.5,22.0],[187.5,252.5,20.5,21.5,22.5],[239.5,252.0,20.5,21.5,22.0],[293.25,254.5,20.5,22.25,22.5],[346.5,256.5,20.5,22.5,22.5],[405.0,255.5,20.5,22.0,21.5]],"per":15.2,"nf":8,"cap":0.45} },
 };
 let trainVeh = null;
@@ -13936,16 +13936,20 @@ function vehMgTick(V, dt) {
 }
 /* 火箭副武器（KV-2 車尾火箭架）：按住副武器鍵連發，拋物線打到瞄準點（最遠 range、最近 minR），落地爆炸（vehBlast，穿甲值抵護甲）
    只能朝車頭方向打（瞄準點在車頭那一側）；砲塔朝車尾（或正在翻面）不能發射 */
+function vehRkAim(V) {   // 火箭的落點（瞄準點夾在 minR～range）＋能不能發射（射擊死角：瞄著車尾那一側，或砲塔朝後／翻面中）
+  const R = V.T.rk, hs = V.faceLeft ? -1 : 1, aim = vehMgAim(V, V) || { x: V.x + hs * 300, y: V.y };
+  let dx = aim.x - V.x, dy = aim.y - V.y; const d = Math.hypot(dx, dy), dc = clamp(d, R.minR, R.range); dx *= dc / Math.max(1, d); dy *= dc / Math.max(1, d);
+  return { x: V.x + dx, y: V.y + dy, ok: V.tsx * hs >= 0.95 && dx * hs > 0 };
+}
 function vehRkTick(V, dt, ride) {
   const R = V.T.rk, T = V.T;
   if (V.rkAmmo == null) V.rkAmmo = R.mag;
   V.rkCool = Math.max(0, (V.rkCool || 0) - dt);
   if (V.rkReload > 0) { V.rkReload -= dt; if (V.rkReload <= 0) { V.rkReload = 0; V.rkAmmo = R.mag; sfx.reload(); } return; }
   if (!ride || !vehMgHeld() || V.rider !== player || V.rkCool > 0) return;
-  const hs = V.faceLeft ? -1 : 1, aim = vehMgAim(V, V) || { x: V.x + hs * 300, y: V.y };
-  let dx = aim.x - V.x, dy = aim.y - V.y;
-  if (V.tsx * hs < 0.95 || dx * hs <= 0) { if (!(V.rkWarn > gameTime)) { V.rkWarn = gameTime + 1.2; floatText(V.x, V.y - 100, V.tsx * hs < 0.95 ? '砲塔朝後，火箭無法發射' : '火箭只能朝前方發射', '#cfd8dc'); } return; }
-  const d = Math.hypot(dx, dy), dc = clamp(d, R.minR, R.range); dx *= dc / Math.max(1, d); dy *= dc / Math.max(1, d);
+  const hs = V.faceLeft ? -1 : 1, P = vehRkAim(V);
+  if (!P.ok) return;   // 射擊死角：不發射（落點標示是灰色）
+  const dx = P.x - V.x, dy = P.y - V.y;
   const ra = rand(0, Math.PI * 2), rr = rand(0, R.spread), tx = V.x + dx + Math.cos(ra) * rr, ty = V.y + dy + Math.sin(ra) * rr * 0.85;
   const hx = T.sc * hs * (R.pt[0] - T.ax), h0 = -T.sc * (R.pt[1] - T.ay);
   missiles.push({ team: 'p', sx: V.x, sy: V.y, h0, hx, tx, ty, t: 0, T: Math.max(0.5, Math.hypot(tx - V.x - hx, ty - V.y) / R.speed), r: R.blast, am: R, rocketLob: true, peak: R.peak });
@@ -14111,6 +14115,13 @@ function vehToggleFuze() {   // R：切換引信（只有破甲彈有）
 }
 function drawVehAim() {   // 主砲的瞄準線：砲口的高度沿著瞄準方向畫到射程；填裝中變淡、翻面時不畫
   const V = player && player.ride; if (V && V.T.lo && state === 'play') { drawLosatAim(V); return; }
+  if (V && V.T.rk && state === 'play') {   // 火箭的落點：可以發射＝橘色虛線圈；射擊死角＝灰色（填裝中變淡）
+    const P = vehRkAim(V), R = V.T.rk, ok = P.ok && !(V.rkReload > 0), q = proj(P.x, P.y); ground(q, P.x, P.y);
+    ctx.setLineDash([8, 6]); ctx.lineDashOffset = -gameTime * 30; ctx.lineWidth = ok ? 2 : 1.4; ctx.strokeStyle = ok ? 'rgba(255,140,70,0.85)' : 'rgba(210,210,210,0.4)';
+    ctx.beginPath(); ctx.arc(P.x, P.y, R.blast + R.spread, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(P.x - 7, P.y); ctx.lineTo(P.x + 7, P.y); ctx.moveTo(P.x, P.y - 7); ctx.lineTo(P.x, P.y + 7); ctx.stroke();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
   if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !V.T.ammo.length) return;
   const m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m)), R = V.T.ammo[V.ammo || 0].range, ready = !(V.reload > 0) && vehArcOk(V, A).ok;   // 跟實際彈道同一個方向（卡在射界邊緣）
   ctx.save(); ctx.setLineDash([10, 7]); ctx.lineDashOffset = -gameTime * 40; ctx.lineWidth = ready ? 2 : 1.4; ctx.strokeStyle = ready ? 'rgba(255,110,70,0.8)' : 'rgba(210,210,210,0.35)';
