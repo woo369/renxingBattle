@@ -12001,7 +12001,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"9e6395f281","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"5ef358aecc","codexf_paradeus":"e1f0fab58e","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"ed538b2fd5","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"5ef358aecc","codexf_paradeus":"e1f0fab58e","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -13529,8 +13529,9 @@ const VEH = {
   /* KV-2（原圖去背；第二張對照圖只拿來對下半部和車尾的外形，對照圖車頭上方多的砲塔、車頂武器不用）。引擎微震（車體）＋履帶轉動（主動輪在車尾、誘導輪在車頭、6 個負重輪都會轉）＋砲塔翻面＋主砲俯仰
      主砲之後再做（ammo 先空著、沒有機槍）；圖層同虎式（tg.pre＝圖片前綴 kv_） */
   kv2: { name: 'KV-2', sc: 0.30, ax: 294, ay: 284, r: 32, rx: 72, ry: 24, shadow: [88, 24], speed: 200, accel: 3.2, coast: 1.6, brake: 1.1, shk: 1.4, top: 282,
-    piv: [285, 150], bp: [303, 85], muzzle: [600, 77], elev: 15, dep: 3, depRear: 0, flip: 0.5, hatch: [305, 14], doll: 1, cut: 0.6, recoil: 0, range: 0, reload: 0,   // 砲塔翻面中心；bp＝D 形砲盾圓弧的圓心（半徑 119）：凸出的方塊＋砲管繞它轉 → 方塊沿著圓弧上下；仰角 15°、俯角 3°（朝車尾被火箭擋住，俯角 0°）
+    piv: [285, 150], bp: [424, 83.5], ell: [378, 83.5, 46, 64.5], muzzle: [600, 77], elev: 15, dep: 5, depRear: 0, flip: 0.5, hatch: [305, 14], doll: 1, cut: 0.6, recoil: 0, range: 0, reload: 0,   // 砲塔翻面中心；ell＝D 形砲盾外緣的半橢圓（中心 x, y、橫半軸、縱半軸）：凸出的方塊＋砲管沿著橢圓滑動、轉到跟橢圓法線同方向（bp＝方塊靜止時貼著橢圓的點）；仰角 15°、俯角 5°（朝車尾被火箭擋住，俯角 0°）
     trackEnd: [60, 262], ammo: [], hp: 1300, armor: 75, equipSlots: 1,
+    rk: { name: '火箭彈', pt: [92, 118], mag: 8, gap: 0.22, reload: 12, dmg: 220, ap: 20, blast: 70, range: 650, minR: 120, peak: 150, speed: 520, spread: 22 },   // 副武器：車尾火箭架（右鍵／Shift／閃避鍵）；只能朝車頭方向拋射、砲塔朝後不能發射；8 發、每 0.22 秒一發、填裝 12 秒、每發 220（範圍 70、穿甲值 20）
     tg: {"pre":"kv_","offs":{"gear":[61,183],"hull":[1,101],"tur":[128,1],"bar":[421,26],"trk":[57,173]},"spr":[94.0,220.0,30.0,31.0,31.0],"idl":[455.0,220.0,23.5,25.0,25.0],"whl":[[138.5,252.0,20.5,22.5,22.0],[187.5,252.5,20.5,21.5,22.5],[239.5,252.0,20.5,21.5,22.0],[293.25,254.5,20.5,22.25,22.5],[346.5,256.5,20.5,22.5,22.5],[405.0,255.5,20.5,22.0,21.5]],"per":15.2,"nf":8,"cap":0.45} },
 };
 let trainVeh = null;
@@ -13751,6 +13752,7 @@ function vehTick(dt) {
     if (ride) { const p = vehMgPoint(V), am = vehMgAim(V, p), sm = Math.atan2((am.y - p.y) * VIEW3D.squash, am.x - p.x); const mf = M.hull ? hs : face; ml = mf > 0 ? sm : Math.atan2(Math.sin(sm), -Math.cos(sm)); }
     const wm = ride ? clamp(ml, -M.elev * DEG, M.dep * DEG) : 0; V.mgEl = (V.mgEl || 0) + (wm - (V.mgEl || 0)) * (1 - Math.exp(-dt * 16)); }
   if (ride && T.mg) vehMgTick(V, dt);
+  if (T.rk) vehRkTick(V, dt, ride);
   if (T.lo && crewDrive && ctg && !V.moving) V.faceLeft = ctg.x < V.x;   // LOSAT 發射器不能轉：停下來時車頭轉向目標
   const arcC = ctg ? (T.lo ? losatArc(V, ctg) : vehArcOk(V, Ag, ctg)) : null; V.arcDeadT = arcC && !arcC.ok && arcC.why === '射擊死角' ? (V.arcDeadT || 0) + dt : 0; V.crewTgt = ctg;
   if (T.lo) { if (ctg && V.reload <= 0 && arcC.ok && !V.fireQ && losatAmmo(V) > 0 && !V.refilling) V.fireQ = { tgt: ctg, A: Math.atan2(ctg.y - V.y, ctg.x - V.x) }; }
@@ -13912,7 +13914,7 @@ function vehMgPoint(V) {   // 機槍槍口：畫面上的位置（子彈跟一�
 }
 // 機槍的瞄準點：機槍在車頂很高，要從槍口瞄向目標（不然子彈會從敵人頭上飛過去）
 function vehMgAim(V, p) {
-  const M = V.T.mg; let aim = null;
+  const M = V.T.mg || V.T.rk; let aim = null;
   if (!isTouch() && mouse.seen) { const mw = mouseWorld(); let bd = 1e9; for (const e of enemies) { if (!e || e.hp <= 0) continue; const d = Math.hypot(e.x - mw.x, e.y - mw.y); if (d < e.r + 50 && d < bd) { bd = d; aim = e; } } if (!aim) aim = mw; }
   else { let bd = 0.35; for (const e of enemies) { if (!e || e.hp <= 0) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d > M.range) continue; let df = Math.atan2(e.y - V.y, e.x - V.x) - player.angle; df = Math.abs(Math.atan2(Math.sin(df), Math.cos(df))); if (df < bd) { bd = df; aim = e; } } if (!aim) aim = { x: V.x + Math.cos(player.angle) * M.range, y: V.y + Math.sin(player.angle) * M.range }; }
   return aim;
@@ -13932,13 +13934,39 @@ function vehMgTick(V, dt) {
   if (Math.random() < 0.5) vehFx.push({ kind: 'smoke', gx: p.x, gy: p.y, h: 0, vx: Math.cos(A) * rand(40, 90), vy: Math.sin(A) * rand(40, 90), vh: rand(6, 16), r: 2.5, gr: 10, life: 0.5, max: 0.5, drag: 3, noFloor: true });
   if (V.mgAmmo <= 0) { V.mgReload = M.reload; floatText(V.x, V.y - 80, '機槍填裝中', '#ffd27a'); }
 }
+/* 火箭副武器（KV-2 車尾火箭架）：按住副武器鍵連發，拋物線打到瞄準點（最遠 range、最近 minR），落地爆炸（vehBlast，穿甲值抵護甲）
+   只能朝車頭方向打（瞄準點在車頭那一側）；砲塔朝車尾（或正在翻面）不能發射 */
+function vehRkTick(V, dt, ride) {
+  const R = V.T.rk, T = V.T;
+  if (V.rkAmmo == null) V.rkAmmo = R.mag;
+  V.rkCool = Math.max(0, (V.rkCool || 0) - dt);
+  if (V.rkReload > 0) { V.rkReload -= dt; if (V.rkReload <= 0) { V.rkReload = 0; V.rkAmmo = R.mag; sfx.reload(); } return; }
+  if (!ride || !vehMgHeld() || V.rider !== player || V.rkCool > 0) return;
+  const hs = V.faceLeft ? -1 : 1, aim = vehMgAim(V, V) || { x: V.x + hs * 300, y: V.y };
+  let dx = aim.x - V.x, dy = aim.y - V.y;
+  if (V.tsx * hs < 0.95 || dx * hs <= 0) { if (!(V.rkWarn > gameTime)) { V.rkWarn = gameTime + 1.2; floatText(V.x, V.y - 100, V.tsx * hs < 0.95 ? '砲塔朝後，火箭無法發射' : '火箭只能朝前方發射', '#cfd8dc'); } return; }
+  const d = Math.hypot(dx, dy), dc = clamp(d, R.minR, R.range); dx *= dc / Math.max(1, d); dy *= dc / Math.max(1, d);
+  const ra = rand(0, Math.PI * 2), rr = rand(0, R.spread), tx = V.x + dx + Math.cos(ra) * rr, ty = V.y + dy + Math.sin(ra) * rr * 0.85;
+  const hx = T.sc * hs * (R.pt[0] - T.ax), h0 = -T.sc * (R.pt[1] - T.ay);
+  missiles.push({ team: 'p', sx: V.x, sy: V.y, h0, hx, tx, ty, t: 0, T: Math.max(0.5, Math.hypot(tx - V.x - hx, ty - V.y) / R.speed), r: R.blast, am: R, rocketLob: true, peak: R.peak });
+  V.rkAmmo--; V.rkCool = R.gap; sfx.shot('rocket', 'RL');
+  const q = { x: V.x + hx, y: V.y }; vehFx.push({ kind: 'smoke', gx: q.x, gy: q.y, h: h0, vx: -hs * rand(30, 70), vy: rand(-10, 10), vh: rand(10, 30), r: 5, gr: 16, life: 0.8, max: 0.8, drag: 2.5 });
+  if (V.rkAmmo <= 0) { V.rkReload = R.reload; floatText(V.x, V.y - 80, '火箭填裝中', '#ffd27a'); }
+}
 function vehEquip() {   // 技能鍵：使用坦克攜帶的裝備（最多 1 個）
   const V = player.ride; if (!V) return;
   if (!V.equip) { floatText(V.x, V.y - 90, '坦克沒有攜帶裝備', '#cfd8dc'); return; }
 }
+/* 砲管組的變換（圖片座標）：一般坦克繞耳軸 bp 轉；KV-2（ell）凸出的方塊沿著 D 形砲盾的半橢圓滑動：
+   方塊轉到角度 el，貼著橢圓上「法線方向＝el」的那一點（橢圓參數 t：tan t＝(b/a)·tan el）→ 回傳那一點（cx, cy），圖要先移到 bp 再轉 */
+function vehBarPt(T, el) {
+  if (!T.ell) return [T.bp[0], T.bp[1]];
+  const [ex, ey, ea, eb] = T.ell, t = Math.atan2(eb * Math.sin(el), ea * Math.cos(el));
+  return [ex + ea * Math.cos(t), ey + eb * Math.sin(t)];
+}
 function vehMuzzle(V) {   // 砲口：地面位置＋離地高度（世界座標）
-  const T = V.T, hs = V.faceLeft ? -1 : 1, c = Math.cos(V.el), sn = Math.sin(V.el);
-  const lx = T.muzzle[0] - T.bp[0], ly = T.muzzle[1] - T.bp[1], px = T.bp[0] + lx * c - ly * sn, py = T.bp[1] + lx * sn + ly * c;
+  const T = V.T, hs = V.faceLeft ? -1 : 1, c = Math.cos(V.el), sn = Math.sin(V.el), C = vehBarPt(T, V.el);
+  const lx = T.muzzle[0] - T.bp[0], ly = T.muzzle[1] - T.bp[1], px = C[0] + lx * c - ly * sn, py = C[1] + lx * sn + ly * c;
   return { x: V.x + T.sc * (hs * (T.piv[0] - T.ax) + V.tsx * (px - T.piv[0])), y: V.y, h: -T.sc * (py - T.ay) };
 }
 /* 主砲的瞄準方向：砲彈在砲口的高度 h 飛，畫面上的彈道＝瞄準線。
@@ -14244,7 +14272,7 @@ function drawTiger(V) {
   ctx.translate(hs * (T.piv[0] - T.ax) + hx, T.piv[1] - T.ay + hy); ctx.scale(V.tsx, 1); ctx.translate(-T.piv[0], -T.piv[1]);
   vehDoll(V, T);
   { const TU = I('tur'); if (TU) ctx.drawImage(TU, of.tur[0], of.tur[1]); }
-  { const BA = I('bar'); if (BA) { ctx.save(); ctx.translate(T.bp[0], T.bp[1]); ctx.rotate(V.el || 0); ctx.translate(-T.bp[0], -T.bp[1]); ctx.drawImage(BA, of.bar[0], of.bar[1]); ctx.restore(); } }
+  { const BA = I('bar'); if (BA) { const C = vehBarPt(T, V.el || 0); ctx.save(); ctx.translate(C[0], C[1]); ctx.rotate(V.el || 0); ctx.translate(-T.bp[0], -T.bp[1]); ctx.drawImage(BA, of.bar[0], of.bar[1]); ctx.restore(); } }
   }
   ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   vehRing(V, true);
@@ -23632,6 +23660,7 @@ function updateMissiles(dt) {
       ms.tx = ms.x; ms.ty = ms.y;
     } else if (ms.t < ms.T) continue;
     missiles.splice(i, 1);
+    if (ms.team === 'p') { vehBlast(ms.tx, ms.ty, ms.am); continue; }   // 我方火箭（KV-2）：炸敵人
     if (ms.sayeSmoke) { const P = ms.sayeSmoke; sayeFx.smokes.push({ x: ms.tx, y: ms.ty, r: P.smokeR, life: P.life, t: 0, seed: Math.random() * 6 }); burst(ms.tx, ms.ty, '#cfd8dc', 16); continue; }   // 紗耶的煙霧彈
     if (ms.smoke) { smokes.push({ x: ms.tx, y: ms.ty, r: ms.smoke.r, life: ms.smoke.life, t: 0, eff: ms.smoke.eff, seed: Math.random() * 6 }); burst(ms.tx, ms.ty, '#cfd8dc', 14); continue; }   // 干擾煙霧彈
     // 落地爆炸：碰撞箱與爆炸範圍重疊就受傷（爆炸不能迴避，閃避無敵可以躲）
@@ -23839,6 +23868,11 @@ function drawMissiles() {
       const k = ms.t / ms.T, gq = proj(ms.tx, ms.ty); ground(gq, ms.tx, ms.ty);
       ctx.strokeStyle = 'rgba(205,214,220,' + (0.35 + 0.35 * k) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(ms.tx, ms.ty, ms.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0); drawLob(ms, k, BULLET_SPR.shell, 22, 10); continue;
+    }
+    if (ms.team === 'p') {   // 我方火箭：黃色虛線落點
+      const k = ms.t / ms.T, gq = proj(ms.tx, ms.ty); ground(gq, ms.tx, ms.ty);
+      ctx.strokeStyle = 'rgba(255,214,120,' + (0.35 + 0.4 * k) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(ms.tx, ms.ty, ms.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); drawLob(ms, k, BULLET_SPR.rocket, 30, 11); continue;
     }
     // 落點：逐漸縮小的圈＋高拋物線導彈
     const k = ms.t / ms.T, gq = proj(ms.tx, ms.ty); ground(gq, ms.tx, ms.ty);
