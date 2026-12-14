@@ -10669,8 +10669,6 @@ function drillTeamThink(s) {   // 每秒：整隊的群體編組、群體狀態
    能不能走射：開火前要趴下／蹲下的（角色有 mg 設定）＝不能走射。 */
 const PERSONA = {
   fast: 185,
-  cap: { guerrilla: 2, harass: 1, raider: 2, strategist: 1 },
-  share: 0.5,   // 有特殊性格的最多佔作戰型 AI 的一半（其餘一般型，主要群體才湊得到人）
   heal: { harass: 0.6, raider: 0.5 },
   rest: 40,
   stratMine: 300,   // 策略型：電池低於 300 優先挖晶體   // 群體撤退回到基地後：先回去蒐集 40 秒再開打
@@ -10678,29 +10676,15 @@ const PERSONA = {
 };
 const canRunGun = (D) => !(D && D.mg);   // 開火前要趴下／蹲下的不算
 const drillDoll = (u) => u && (u === player || u.fighter || u.drillAI || u.isClone || (u.clone && !u.dsq));
-function drillPersonaAssign(s) {   // 開局：每個作戰型 AI 抽一個性格（整場不變）；條件不符或名額滿了 → 一般型
-  const A = drillAiOf(s).filter((f) => !f.cmd && !f.persona).sort(() => Math.random() - 0.5);
+function drillPersonaAssign(s) {   // 開局：每個作戰型 AI 從五種性格（含一般型）隨機抽一個（整場不變、不限名額）；條件不符就變成一般型
+  const A = drillAiOf(s).filter((f) => !f.cmd && !f.persona);
   if (!A.length) return;
-  const have = (k) => drillAiOf(s).filter((f) => f.persona === k).length;
-  const ok = { guerrilla: (D) => D.speed >= PERSONA.fast && canRunGun(D), harass: (D) => D.speed >= PERSONA.fast && canRunGun(D), raider: (D) => ['AR', 'RF'].includes(D.weapon.class), strategist: () => true };
-  // 游擊至少要 2 人才成組：先看夠不夠
-  const gPool = A.filter((f) => ok.guerrilla(f.def));
-  for (const f of A) {
-    const order = ['raider', 'harass', 'guerrilla', 'strategist'].sort(() => Math.random() - 0.5);
-    let pick = 'general';
-    const nonCmd = drillAiOf(s).filter((o) => !o.cmd).length, special = drillAiOf(s).filter((o) => o.persona && o.persona !== 'general').length;
-    if (special >= Math.floor(nonCmd * PERSONA.share)) { f.persona = 'general'; continue; }
-    for (const k of order) {
-      if (Math.random() < 0.35) continue;   // 不是每個人都有強烈的性格
-      if (!ok[k](f.def) || have(k) >= PERSONA.cap[k]) continue;
-      if (k === 'guerrilla' && gPool.length < 2) continue;
-      pick = k; break;
-    }
-    f.persona = pick;
-  }
-  // 游擊只有 1 人 → 改成一般（不能單獨成組）
+  const ok = { guerrilla: (D) => D.speed >= PERSONA.fast && canRunGun(D), harass: (D) => D.speed >= PERSONA.fast && canRunGun(D), raider: (D) => ['AR', 'RF'].includes(D.weapon.class), strategist: () => true, general: () => true };
+  const K = ['raider', 'harass', 'guerrilla', 'strategist', 'general'];
+  for (const f of A) { const k = K[Math.floor(Math.random() * K.length)]; f.persona = ok[k](f.def) ? k : 'general'; }
+  // 游擊至少要 2 人才能成組：只有 1 人 → 一般型
   const g = drillAiOf(s).filter((f) => f.persona === 'guerrilla');
-  if (g.length === 1) { const f2 = A.find((f) => f.persona !== 'guerrilla' && ok.guerrilla(f.def) && f.persona === 'general'); if (f2) f2.persona = 'guerrilla'; else g[0].persona = 'general'; }
+  if (g.length === 1) g[0].persona = 'general';
 }
 const drillMainGroup = (s) => { const G = drillTeam[s].groups.filter((g) => !g.done && g.members.length); return G.filter((g) => g.st === 'attack').sort((a, b) => b.members.length - a.members.length)[0] || G.filter((g) => g.st === 'retreat')[0] || G.filter((g) => g.st === 'muster').sort((a, b) => b.members.length - a.members.length)[0] || null; };
 function drillVisDolls(f) { return vsFoesOf(f).filter((u) => u && u.hp > 0 && !u.dead && drillDoll(u) && !(u === player && vsDead()) && Math.hypot(u.x - f.x, u.y - f.y) < DAI.view && !losBlocked(f.x, f.y, u.x, u.y)); }
@@ -12016,7 +12000,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"508e038b10","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"5ef358aecc","codexf_paradeus":"e1f0fab58e","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"62fb1aa155","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"5ef358aecc","codexf_paradeus":"e1f0fab58e","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -13533,6 +13517,13 @@ const VEH = {
     hp: 800, armor: 40,
     mg: { name: '車頂機槍', piv: [287.6, 198.8], muzzle: [381.4, 182.2], dmg: 30, mag: 40, rate: 7.2, reload: 8, range: 600, speed: 720, elev: 30, dep: 10, recoil: 2, jitter: 0.035 },
     equipSlots: 1, lo: {"offs":{"gear":[29,397],"hull":[12,303],"tur_c":[142,13],"tur_o":[142,13],"cup":[188,189],"mg":[236,167]},"wheels":[[140.3,492.8],[203.9,493.2],[267.1,493.7],[330.2,494.2],[393.4,494.7],[456.6,495.1]],"wr":40.4,"ratio":0.664,"hub":37,"trackT":8.2,"spr":[91.1,453.4,78,37.5],"idl":[544.9,450.6,61,29.2],"track":[[31.1,440.6],[31.9,433.5],[32.6,426.4],[33.4,419.2],[34.1,412.1],[34.9,405.0],[37.9,404.2],[45.4,402.9],[52.9,401.6],[59.2,401.0],[65.6,400.4],[72.0,399.8],[78.4,399.2],[84.8,398.6],[90.8,398.7],[96.9,398.7],[102.9,398.7],[109.0,398.7],[115.1,398.8],[121.1,398.8],[127.2,398.8],[133.2,398.9],[139.3,398.9],[145.4,398.9],[151.4,399.0],[157.5,399.0],[163.5,399.0],[169.6,399.1],[175.7,399.1],[181.7,399.1],[187.8,399.1],[193.8,399.2],[199.9,399.2],[206.0,399.2],[212.0,399.3],[218.1,399.3],[224.1,399.3],[230.2,399.4],[236.3,399.4],[242.3,399.4],[248.4,399.4],[254.5,399.5],[260.5,399.5],[266.6,399.5],[272.6,399.6],[278.7,399.6],[284.8,399.6],[290.8,399.7],[296.9,399.7],[302.9,399.7],[309.0,399.8],[315.1,399.8],[321.1,399.8],[327.2,399.8],[333.2,399.9],[339.3,399.9],[345.4,399.9],[351.4,400.0],[357.5,400.0],[363.5,400.0],[369.6,400.1],[375.7,400.1],[381.7,400.1],[387.8,400.1],[393.9,400.2],[399.9,400.2],[406.0,400.2],[412.0,400.3],[418.1,400.3],[424.2,400.3],[430.2,400.4],[436.3,400.4],[442.3,400.4],[448.4,400.4],[454.5,400.5],[460.5,400.5],[466.6,400.5],[472.6,400.6],[478.7,400.6],[484.8,400.6],[490.8,400.7],[496.9,400.7],[502.9,400.7],[509.0,400.8],[515.1,400.8],[521.1,400.8],[527.2,400.8],[533.2,400.9],[540.3,401.3],[547.3,401.8],[554.4,402.2],[561.5,402.7],[568.5,403.1],[573.4,407.4],[578.2,411.8],[579.4,413.2],[580.1,415.9],[579.8,422.5],[579.6,429.2],[579.3,435.8],[579.0,442.5],[578.6,449.6],[575.9,455.1],[573.2,460.5],[570.5,465.9],[567.8,471.4],[565.9,474.8],[562.9,480.0],[561.0,482.2],[555.4,487.1],[551.2,490.5],[549.8,491.6],[544.8,495.3],[539.9,498.9],[535.0,502.6],[530.1,506.2],[525.1,509.9],[520.2,513.6],[515.3,517.2],[510.4,520.9],[504.6,525.2],[498.8,529.5],[496.1,531.4],[488.6,536.2],[486.8,537.0],[485.6,537.4],[483.0,538.1],[480.0,538.9],[471.6,540.8],[463.1,542.6],[457.1,543.8],[451.0,543.8],[444.9,543.8],[438.7,543.8],[432.6,543.8],[426.4,543.8],[420.3,543.8],[414.2,543.8],[408.0,543.8],[401.9,543.8],[395.8,543.8],[389.6,543.8],[383.5,543.7],[377.4,543.6],[371.2,543.6],[365.1,543.5],[359.0,543.5],[352.9,543.4],[346.8,543.4],[340.6,543.3],[334.5,543.3],[328.4,543.2],[322.2,543.2],[316.1,543.1],[310.0,543.1],[303.9,543.0],[297.8,543.0],[291.6,542.9],[285.5,542.9],[279.4,542.8],[273.2,542.8],[267.1,542.7],[261.0,542.7],[254.9,542.6],[248.7,542.6],[242.6,542.5],[236.5,542.4],[230.4,542.4],[224.2,542.3],[218.1,542.3],[212.0,542.2],[205.9,542.2],[199.8,542.1],[193.6,542.1],[187.5,542.0],[181.4,542.0],[175.2,541.9],[169.1,541.9],[161.9,541.8],[154.7,541.7],[147.5,541.6],[140.2,541.5],[137.6,541.1],[133.9,540.4],[128.6,538.1],[124.1,535.9],[118.2,532.6],[112.3,529.2],[106.4,525.9],[100.6,522.6],[94.7,519.3],[88.8,515.9],[82.9,512.6],[76.2,508.9],[69.6,505.1],[63.0,501.4],[57.8,498.4],[52.9,495.0],[51.4,493.9],[50.2,492.8],[47.2,489.0],[45.0,485.6],[41.6,479.6],[38.2,473.6],[34.9,467.6],[31.5,461.6],[31.1,460.5],[31.1,453.9],[31.1,447.2]]} },     // 人形：跟平常站著一樣大（用待機圖量出人物高度），露出頭頂往下 60%
+  /* 虎式E型（原圖去背；第二張只拿來對照下緣輪廓）。目前只做：引擎微震（車體）＋履帶轉動。砲塔、主砲之後再做（ammo 先空著、沒有機槍）
+     圖層（由下到上）：底盤（負重輪、履帶以外的部分）→ 履帶（tg_trk0～7：沿履帶方向位移一個履帶節距的 8 格循環）→ 主動輪／誘導輪（轉動）→ 人形 → 車體（震動）
+     tg.per＝履帶節距（圖片像素）；tg.cap＝每幀最多捲動半個節距左右（太快會像倒轉），spr／idl＝[中心 x, y, 半徑, 圖裡的中心 x, y] */
+  tiger: { name: '虎式E型', sc: 0.30, ax: 275, ay: 271, r: 32, rx: 72, ry: 24, shadow: [88, 24], speed: 240, accel: 3.6, coast: 1.6, brake: 1.1, shk: 1.4, top: 269,
+    piv: [250, 70], bp: [430, 118], muzzle: [630, 118], elev: 0, dep: 0, depRear: 0, flip: 0.4, hatch: [252, 12], doll: 1, cut: 0.6, recoil: 0, range: 0, reload: 0,
+    trackEnd: [24, 262], ammo: [], hp: 1200, armor: 100, equipSlots: 1,
+    tg: {"offs":{"hull":[1,1],"gear":[30,181],"trk":[17,188]},"spr":[413.8,223.5,25.5,26.8,26.5],"idl":[62.5,228,26.5,28.5,28],"per":15.2,"nf":8,"cap":0.45} },
 };
 let trainVeh = null;
 function vehSummon(kind) {   // 在車庫門口召喚（已經有一台：換掉／召回，每台保留原本的血量）
@@ -13543,7 +13534,7 @@ function vehSummon(kind) {   // 在車庫門口召喚（已經有一台：換掉
   trainVeh = { kind, T, x: d.x, y: d.y + 60, r: T.r, rx: T.rx, ry: T.ry, speed: T.speed, faceLeft: false, moving: false, shake: 0, rider: null, thr: 0, dir: 0, dist: 0, tsx: 1, el: 0, hp: hp0, maxHp: T.hp };
   burst(trainVeh.x, trainVeh.y, '#ffd76a', 18); floatText(trainVeh.x, trainVeh.y - 90, T.name, '#ffd76a');
 }
-const VEH_KINDS = ['abrams', 'losat'], vehHp = {};   // 車庫可以召喚的載具（按一次換下一台；每台各自保留血量）
+const VEH_KINDS = ['abrams', 'losat', 'tiger'], vehHp = {};   // 車庫可以召喚的載具（按一次換下一台；每台各自保留血量）
 const vehNextKind = () => (trainVeh ? VEH_KINDS[(VEH_KINDS.indexOf(trainVeh.kind) + 1) % VEH_KINDS.length] : 'abrams');
 const vehDoor = () => ({ x: VEH.garage.x, y: VEH.garage.y + VEH.garage.h / 2 + 40 });
 function vehAction() {   // 現在按 T（手機：按鈕）會做什麼
@@ -13682,7 +13673,7 @@ function vehDestroy(V) {
 }
 function vehHud(V) {
   const T = V.T, am = T.ammo[V.ammo || 0];
-  if (!am) return;
+  if (!am) { if (V._hud !== 'none') { V._hud = 'none'; $('ammoLabel').textContent = '主砲（尚未裝設）'; $('ammoNum').textContent = '—'; $('ammoNum').style.color = ''; $('reloadBar').style.width = '0'; } return; }
   if (am.kem) {   // LOSAT：彈艙剩幾發；開火間隔／逐發補充的進度
     const n = losatAmmo(V), key = n + (V.refilling ? 'r' : '');
     if (V._hud !== key) { V._hud = key; $('ammoLabel').innerHTML = '<img src="' + ASSETS.ui[am.icon] + '" alt="" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;border-radius:3px">' + am.name + '　' + n + ' / ' + T.mag + (V.refilling ? '（補充中）' : ''); }
@@ -13748,10 +13739,10 @@ function vehTick(dt) {
   const la = face > 0 ? sa : Math.atan2(Math.sin(sa), -Math.cos(sa));
   const want = ride || ctg ? clamp(la, -T.elev * DEG, (face !== hs ? T.depRear : T.dep) * DEG) : 0;   // 砲塔朝車尾：俯角變小，仰角不變
   V.el += (want - V.el) * (1 - Math.exp(-dt * 10));
-  { const M = T.mg; let ml = 0;   // 車頂機槍：跟它的子彈在畫面上的方向平行（子彈的 y 已經含高度，畫面角度＝atan2(dy·squash, dx)）
+  if (T.mg) { const M = T.mg; let ml = 0;   // 車頂機槍：跟它的子彈在畫面上的方向平行（子彈的 y 已經含高度，畫面角度＝atan2(dy·squash, dx)）
     if (ride) { const p = vehMgPoint(V), am = vehMgAim(V, p), sm = Math.atan2((am.y - p.y) * VIEW3D.squash, am.x - p.x); ml = face > 0 ? sm : Math.atan2(Math.sin(sm), -Math.cos(sm)); }
     const wm = ride ? clamp(ml, -M.elev * DEG, M.dep * DEG) : 0; V.mgEl = (V.mgEl || 0) + (wm - (V.mgEl || 0)) * (1 - Math.exp(-dt * 16)); }
-  if (ride) vehMgTick(V, dt);
+  if (ride && T.mg) vehMgTick(V, dt);
   if (T.lo && crewDrive && ctg && !V.moving) V.faceLeft = ctg.x < V.x;   // LOSAT 發射器不能轉：停下來時車頭轉向目標
   const arcC = ctg ? (T.lo ? losatArc(V, ctg) : vehArcOk(V, Ag, ctg)) : null; V.arcDeadT = arcC && !arcC.ok && arcC.why === '射擊死角' ? (V.arcDeadT || 0) + dt : 0; V.crewTgt = ctg;
   if (T.lo) { if (ctg && V.reload <= 0 && arcC.ok && !V.fireQ && losatAmmo(V) > 0 && !V.refilling) V.fireQ = { tgt: ctg, A: Math.atan2(ctg.y - V.y, ctg.x - V.x) }; }
@@ -13977,7 +13968,8 @@ function vehAimA(V, m) {
   return Math.atan2(p.y + (m.h - z) / sq - m.y, p.x - m.x);
 }
 function vehFire() {
-  const V = player.ride, T = V.T; if (V && T.lo) return losatPlayerFire(V);   // LOSAT：導彈（發射器跟著車身，不看車長塔方向）
+  const V = player.ride, T = V.T; if (V && T.lo) return losatPlayerFire(V);
+  if (!T.ammo.length) { if (!(V.noGunT > gameTime)) { V.noGunT = gameTime + 1.5; floatText(V.x, V.y - 100, '主砲尚未裝設', '#cfd8dc'); } return false; }   // LOSAT：導彈（發射器跟著車身，不看車長塔方向）
   if (!V || V.reload > 0 || Math.abs(V.tsx) < 0.95) return false;
   const am = T.ammo[V.ammo || 0], m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m));
   if (!vehArcOk(V, A).ok) return false;   // 砲管還沒轉到位：先不開火（瞄準方向已經卡在射界內）
@@ -14165,6 +14157,7 @@ function vehDoll(V, T) {   // 砲塔艙口（LOSAT：車長塔）的人形立繪
 }
 function drawVehicle(V) {
   if (V.T.lo) { drawLosat(V); return; }
+  if (V.T.tg) { drawTiger(V); return; }
   const T = V.T, G = vehImg('veh_gear'), HU = vehImg('veh_hull'), TU = vehImg('veh_turret'), BA = vehImg('veh_barrel');
   if (!G || !HU || !TU || !BA) return;
   const q = proj(V.x, V.y);
@@ -14206,6 +14199,38 @@ function drawVehicle(V) {
   ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   vehRing(V, true);
   if (V.hp < V.maxHp) { const qb = proj(V.x, V.y); upright(qb, V.x, V.y); const w = 70, yb = -(T.top || 228) * T.sc - 8;   // 坦克的血條（受傷後顯示）
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(V.x - w / 2 - 1, V.y + yb - 1, w + 2, 6); ctx.fillStyle = '#d23b3b'; ctx.fillRect(V.x - w / 2, V.y + yb, w, 4); ctx.fillStyle = '#4fd36a'; ctx.fillRect(V.x - w / 2, V.y + yb, w * Math.max(0, V.hp) / V.maxHp, 4);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+}
+/* 虎式E型：引擎震動跟艾布蘭同一套（shk：圖比較小，震幅放大回同樣的畫面大小），只有車體震、底盤／履帶不動
+   履帶：V.tph＝履帶捲動的距離（圖片像素）；每幀最多捲 cap×節距，車速快時不會因為取樣變成倒轉 */
+function drawTiger(V) {
+  const T = V.T, O = T.tg, I = (k) => vehImg('tg_' + k), G = I('gear'), HU = I('hull');
+  if (!G || !HU) return;
+  const q = proj(V.x, V.y);
+  ground(q, V.x, V.y); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(V.x, V.y, T.shadow[0], T.shadow[1], 0, 0, Math.PI * 2); ctx.fill();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  vehRing(V, false);
+  upright(q, V.x, V.y);
+  const t = gameTime, P2 = Math.PI * 2, K = T.shk || 1, a = (1.3 + 3.0 * V.shake + 7 * (V.jolt || 0)) * K;
+  const hy = a * (0.62 * Math.sin(t * P2 * 9.1) + 0.38 * Math.sin(t * P2 * 13.7 + 0.7)) + V.shake * 1.8 * K * Math.sin(t * P2 * 2.3);
+  const hx = a * 0.25 * Math.sin(t * P2 * 7.3 + 1.3);
+  { const dd = Math.max(0, (V.dist - (V._tgD ?? V.dist)) / T.sc), dt = Math.max(0, t - (V._tgT ?? t)); V._tgD = V.dist; V._tgT = t;   // 履帶捲動距離（有上限）
+    V.tph = ((V.tph || 0) + Math.min(dd, O.cap * O.per * Math.max(1, dt * 60))) % (O.per * 1e4); }
+  const hs = V.faceLeft ? -1 : 1, of = O.offs, ph = V.tph || 0;
+  ctx.save(); ctx.translate(V.x, V.y); ctx.scale(T.sc, T.sc);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.save(); ctx.scale(hs, 1); ctx.translate(-T.ax, -T.ay);
+  ctx.drawImage(G, of.gear[0], of.gear[1]);
+  { const TR = I('trk' + (Math.floor((ph % O.per) / O.per * O.nf) % O.nf)); if (TR) ctx.drawImage(TR, of.trk[0], of.trk[1]); }   // 履帶：一個節距 8 格
+  for (const k of ['spr', 'idl']) { const W_ = I(k), w = O[k]; if (!W_) continue;   // 前主動輪、後誘導輪：轉動（輪緣跟履帶同速）
+    ctx.save(); ctx.translate(w[0], w[1]); ctx.rotate(ph / w[2]); ctx.drawImage(W_, -w[3], -w[4]); ctx.restore(); }
+  vehDoll(V, T);   // 人形：從艙口探出來（下半身被車體蓋住）
+  ctx.drawImage(HU, of.hull[0] + hx, of.hull[1] + hy);
+  ctx.restore();
+  ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  vehRing(V, true);
+  if (V.hp < V.maxHp) { const qb = proj(V.x, V.y); upright(qb, V.x, V.y); const w = 70, yb = -T.top * T.sc - 8;   // 血條（受傷後顯示）
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(V.x - w / 2 - 1, V.y + yb - 1, w + 2, 6); ctx.fillStyle = '#d23b3b'; ctx.fillRect(V.x - w / 2, V.y + yb, w, 4); ctx.fillStyle = '#4fd36a'; ctx.fillRect(V.x - w / 2, V.y + yb, w * Math.max(0, V.hp) / V.maxHp, 4);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 }
