@@ -2728,9 +2728,10 @@ const CHARACTERS = {
       sound: 'rifle',
     },
     // 手槍單手持槍：只有持槍的那隻手（手＋槍）會轉向準星；跑步由兩段影片串成一個循環
-    anim: { scale: ASSETS.wb.scale, kick: 6, recoil: 0.22, runCycle: 0.4, backCycle: 0.5, bob: 0 },
+    anim: { scale: ASSETS.wb.scale, kick: 6, recoil: 0.22, runCycle: 0.34, backCycle: 0.5, bob: 0 },
     frames: {
       carry: Array.from({ length: 21 }, (_, i) => 'mv' + String(i + 1).padStart(2, '0')),
+      carryT: [0, 0.0449, 0.0805, 0.1145, 0.1464, 0.1763, 0.2035, 0.2315, 0.2667, 0.3099, 0.3587, 0.411, 0.4635, 0.5176, 0.5735, 0.6245, 0.6729, 0.728, 0.794, 0.866, 0.9377],   // 每一格開始的時間（循環的比例）：原本兩段影片的動作快慢不一樣（前段慢、後段快），照每格的動作量分配時間，跑起來才等速
       body: { idle: 'body_idle', run: Array.from({ length: 6 }, (_, i) => 'body_run' + (i + 1)) },
       rigKeys: Object.fromEntries([['body_idle', 'idle'], ...Array.from({ length: 6 }, (_, i) => ['body_run' + (i + 1), 'run' + (i + 1)])]),
     },
@@ -10676,12 +10677,12 @@ const PERSONA = {
 };
 const canRunGun = (D) => !(D && D.mg);   // 開火前要趴下／蹲下的不算
 const drillDoll = (u) => u && (u === player || u.fighter || u.drillAI || u.isClone || (u.clone && !u.dsq));
-function drillPersonaAssign(s) {   // 開局：每個作戰型 AI 從五種性格（含一般型）隨機抽一個（整場不變、不限名額）；條件不符就變成一般型
+function drillPersonaAssign(s) {   // 開局：每個作戰型 AI 抽一個性格（一般型 50%、其他四種各 12.5%；整場不變、不限名額）；條件不符就變成一般型
   const A = drillAiOf(s).filter((f) => !f.cmd && !f.persona);
   if (!A.length) return;
   const ok = { guerrilla: (D) => D.speed >= PERSONA.fast && canRunGun(D), harass: (D) => D.speed >= PERSONA.fast && canRunGun(D), raider: (D) => ['AR', 'RF'].includes(D.weapon.class), strategist: () => true, general: () => true };
-  const K = ['raider', 'harass', 'guerrilla', 'strategist', 'general'];
-  for (const f of A) { const k = K[Math.floor(Math.random() * K.length)]; f.persona = ok[k](f.def) ? k : 'general'; }
+  const K = ['raider', 'harass', 'guerrilla', 'strategist'];   // 一般型 50%，其他四種平分剩下的 50%（各 12.5%）
+  for (const f of A) { const k = Math.random() < 0.5 ? 'general' : K[Math.floor(Math.random() * K.length)]; f.persona = ok[k](f.def) ? k : 'general'; }
   // 游擊至少要 2 人才能成組：只有 1 人 → 一般型
   const g = drillAiOf(s).filter((f) => f.persona === 'guerrilla');
   if (g.length === 1) g[0].persona = 'general';
@@ -12000,7 +12001,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"62fb1aa155","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"5ef358aecc","codexf_paradeus":"e1f0fab58e","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"7942716606","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"c5491c3825","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"5ef358aecc","codexf_paradeus":"e1f0fab58e","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -13523,7 +13524,7 @@ const VEH = {
   tiger: { name: '虎式E型', sc: 0.30, ax: 275, ay: 271, r: 32, rx: 72, ry: 24, shadow: [88, 24], speed: 240, accel: 3.6, coast: 1.6, brake: 1.1, shk: 1.4, top: 269,
     piv: [250, 70], bp: [430, 118], muzzle: [630, 118], elev: 0, dep: 0, depRear: 0, flip: 0.4, hatch: [252, 12], doll: 1, cut: 0.6, recoil: 0, range: 0, reload: 0,
     trackEnd: [24, 262], ammo: [], hp: 1200, armor: 100, equipSlots: 1,
-    tg: {"offs":{"hull":[1,1],"gear":[30,181],"trk":[17,188]},"spr":[413.8,223.5,25.5,26.8,26.5],"idl":[62.5,228,26.5,28.5,28],"per":15.2,"nf":8,"cap":0.45} },
+    tg: {"offs":{"hull":[2,2],"gear":[30,181],"trk":[17,188]},"spr":[413.05,221.5,27,28.05,27.5],"idl":[63.5,231.25,26.3,27.5,28.25],"per":15.2,"nf":8,"cap":0.45} },
 };
 let trainVeh = null;
 function vehSummon(kind) {   // 在車庫門口召喚（已經有一台：換掉／召回，每台保留原本的血量）
@@ -24951,6 +24952,12 @@ function update(dt) {
 /* ───────── 繪圖 ───────── */
 /* 角色姿勢：選身體幀、計算槍的旋轉（繪圖與槍口位置共用同一套計算） */
 const DEG = Math.PI / 180;
+// 提槍奔跑（整張原圖）的格數：有 carryT（每格開始的時間比例）就照它，不然等分
+function carryIdx(fk, an) {
+  const n = fk.carry.length, ph = ((gameTime / an.runCycle) % 1 + 1) % 1, T = fk.carryT;
+  if (!T) return Math.floor(ph * n) % n;
+  let i = n - 1; while (i > 0 && T[i] > ph) i--; return i;
+}
 function pose(en, isEnemy, forceAim, ang) {
   const A = ang === undefined ? en.angle : ang;
   const D = en.def || cfg, ar = en.arForm && D.arFrames, an = ar ? { ...D.anim, ...D.arAnim } : D.anim, fk = ar ? D.arFrames : D.frames, m = D.assets.meta, sc = an.scale;   // RPK-16：突擊步槍模式用站射／跑射動畫
@@ -24971,20 +24978,20 @@ function pose(en, isEnemy, forceAim, ang) {
         const seq = en.flyUp ? fk.takeoff : fk.land, n = seq.length, i = clamp(Math.floor((en.flyUp ? 1 - pr : pr) * n), 0, n - 1);
         return { full: true, bodyKey: seq[i], left, sc, by: 0, sy: 1 };
       }
-      const n = fk.carry.length, i = ((Math.floor(gameTime / an.runCycle * n) % n) + n) % n;   // 飛行（停在空中也一樣）
+      const i = carryIdx(fk, an);   // 飛行（停在空中也一樣）
       return { full: true, bodyKey: fk.carry[i], left, sc, by: 0, sy: 1 };
     }
   } else if (mgOn(en) && !forceAim) {
     const pr = en.prone || 0;
     if (pr < 0.6) {
       const left = (en.aiming || pr > 0) ? Math.cos(A) < 0 : !!en.faceLeft;
-      if (en.moving) { const n = fk.carry.length, i = ((Math.floor(gameTime / an.runCycle * n) % n) + n) % n; return { full: true, bodyKey: fk.carry[i], left, sc, by: 0, sy: 1 }; }
+      if (en.moving) { const i = carryIdx(fk, an); return { full: true, bodyKey: fk.carry[i], left, sc, by: 0, sy: 1 }; }
       return { full: true, bodyKey: fk.preview, left, sc, by: 0, sy: 1 - 0.35 * pr / 0.6 };
     }
   }
   // 奔跑且不瞄準：整張原圖（提槍奔跑），面向跟著移動方向
   if (en.moving && !en.aiming && !forceAim) {
-    const n = fk.carry.length, i = ((Math.floor(gameTime / an.runCycle * n) % n) + n) % n;
+    const i = carryIdx(fk, an);
     return { full: true, bodyKey: fk.carry[i], left: !!en.faceLeft, sc, by: 0 };
   }
   if (en.rest && !forceAim) {
