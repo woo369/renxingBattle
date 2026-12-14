@@ -6965,6 +6965,7 @@ function vsThink(f) {
   if (E && E.lowHpFirst) for (const u of vis) { const d = Math.hypot(u.x - f.x, u.y - f.y); if (d <= range * 1.25 && u.hp < best) { best = u.hp; tgt = u; } }
   if (E && E.lostHpFirst) { best = -1; for (const u of vis) { const d = Math.hypot(u.x - f.x, u.y - f.y), lost = 1 - u.hp / (u.maxHp || u.hp || 1); if (d <= range * 1.25 && lost - d / 1e5 > best) { best = lost - d / 1e5; tgt = u; } } }   // 損失生命比例最高的
   if (!tgt) { best = Infinity; for (const u of vis) { const d = Math.hypot(u.x - f.x, u.y - f.y) - (u.isClone || u.clone ? 0 : 40); if (d < best) { best = d; tgt = u; } } }
+  if (f.prefTgt && vis.includes(f.prefTgt)) tgt = f.prefTgt;   // 演習性格：指定要打的目標（偷襲、騷擾、清兵）
   f.target = tgt;
   if (vis.some((u) => !u.guard)) { const u = vis.find((u) => !u.guard); (vs.intel || (vs.intel = {}))[f.vsTeam] = { x: u.x, y: u.y, t: gameTime }; }   // 隊伍情報：最後看到敵人的位置
   if (f.parts >= expandCost(f.def) && f.clones.length < CLONE.maxCount) vsExpand(f);
@@ -10620,8 +10621,17 @@ function drillTeamThink(s) {   // 每秒：整隊的群體編組、群體狀態
   for (const G of T.groups) G.members = G.members.filter((f) => !f.dead && f.dgrp === G);
   T.groups = T.groups.filter((G) => G.members.length && !G.done);
   const power = A.filter(drillAiReady).length >= DGRP.teamReady || drillTeamUnits(s) >= DGRP.teamUnits;
-  for (const f of A) {   // 準備好的（或整隊戰力夠時所有人）加入集結中的群體
-    if (f.dgrp || f.goHeal || !(power || drillAiReady(f))) continue;
+  drillPersonaAssign(s);   // 性格（新加入的 AI 也會抽）
+  const war = power && gameTime >= (T.restUntil || 0); T.phase = war ? 'war' : 'collect';   // 開打階段／蒐集階段（群體撤退回來後先蒐集一陣子，可以重複出現）
+  {   // 基地被攻擊：所有人回防（進攻中的群體改成撤退）
+    const HW = drillHW(), inBase = (s === DRILL_SIDE ? enemies : [...(vsDead() ? [] : [player]), ...clones, ...drillAllyNpcs()]).filter((e) => e && e.hp > 0 && !e.dead && !e.guard && s * e.x > HW - DRILL.baseW - 150);
+    if (inBase.length) { const e = inBase[0]; if (!T.defend) floatText(e.x, e.y - 80, '基地遭到攻擊', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0'); T.defend = { x: e.x, y: e.y, t: gameTime }; for (const G of T.groups) if (G.st === 'attack') G.st = 'retreat'; }
+    else if (T.defend && gameTime - T.defend.t > 4) T.defend = null;
+  }
+  const solo = (f) => ['raider', 'harass', 'strategist'].includes(f.persona) || (f.persona === 'guerrilla' && drillAiOf(s).filter((o) => o.persona === 'guerrilla' && !o.dead && o.hp > 0 && !o.goHeal).length >= 2);
+  if (war) for (const G of T.groups) if (G.st === 'muster') for (const f of G.members.filter(solo)) { f.dgrp = null; G.members = G.members.filter((m) => m !== f); }   // 開打：有自己工作的性格離開集結
+  for (const f of A) {   // 準備好的（或開打階段的所有人）加入集結中的群體
+    if (f.dgrp || f.goHeal || !(war || drillAiReady(f)) || (war && solo(f))) continue;
     let G = T.groups.find((g) => g.st === 'muster' && g.members.length < DGRP.max);
     if (!G) { const lane = T.intel ? Math.sign(T.intel.y) || 1 : Math.random() < 0.5 ? -1 : 1; G = { side: s, lane, st: 'muster', members: [], t0: gameTime, rally: drillLanePts(s, lane)[0] }; T.groups.push(G); }
     G.members.push(f); f.dgrp = G; if (f.mineP) drillAiRelease(f);
@@ -10641,9 +10651,177 @@ function drillTeamThink(s) {   // 每秒：整隊的群體編組、群體狀態
       if (M.length >= 3 && !(G.scout && M.includes(G.scout))) G.scout = M.filter((f) => f !== L).sort((a, b) => b.def.speed - a.def.speed)[0];   // 偵察兵：移速最快的
       if (M.length < 3) G.scout = null;
     } else if (G.st === 'retreat') {
-      const m = drillPt(s, 'med'); if (M.every((f) => s * f.x > drillHW() - DRILL.baseW - 200 || Math.hypot(f.x - m.x, f.y - m.y) < 400)) { G.done = true; for (const f of M) { f.dgrp = null; if (f.hp < f.maxHp * 0.9) f.goHeal = true; } }   // 回到基地：解散
+      const m = drillPt(s, 'med'); if (M.every((f) => s * f.x > drillHW() - DRILL.baseW - 200 || Math.hypot(f.x - m.x, f.y - m.y) < 400)) { G.done = true; T.restUntil = gameTime + PERSONA.rest; for (const f of M) { f.dgrp = null; if (f.hp < f.maxHp * 0.9) f.goHeal = true; } }   // 回到基地：解散，回到蒐集階段一陣子
     }
   }
+}
+/* ───────── 演習 AI 性格（個性化的操作） ─────────
+   只在「開打階段」發揮；蒐集階段大家照原本的方式蒐集資源。基地被攻擊時不管什麼性格都回防。
+   ・游擊 guerrilla：2～3 人一組（跑速 ≥185、能走射）。主要群體進攻時走在側翼，交戰時繞到敵人側面夾擊；群體撤退時斷後 4 秒。
+                     組員不足 2 人就併回主要群體。主要群體還沒出發時，去打落單的小群敵人（≤2 名人形）。
+   ・騷擾 harass：1 人（跑速 ≥185、能走射）。主要群體進攻時跟著；群體集結中或沒有群體時主動找敵人，優先打不能走射的人形，
+                 繞到它的側面（射擊死角）開火，一被反擊（掉血或被盯上）就往旁邊跑開，冷卻 8 秒再來。生命 60% 以下回去補。
+   ・偷襲 raider：最多 2 人（AR、RF）。目標優先序：採礦員（含正在採礦的 AI）→ 移動中的重裝小隊 → 觀察員 → 落單殘血的人形；
+                 目標旁邊有 2 名以上人形護衛就換目標；偷襲中掉超過 30% 生命或看到 3 名以上人形 → 撤 6 秒再找下一個。生命 50% 以下回去補。
+   ・策略 strategist：最多 2 人（只有演習）。電池不夠先採晶體；否則去清最深入我方的敵方小兵，沒有就跟在自己最前面的小兵後面推進；
+                     主要群體正在交戰、而且在 1300 內 → 過去支援。
+   ・一般 general：照原本的群體行為（有空蒐集零件）。
+   能不能走射：開火前要趴下／蹲下的（角色有 mg 設定）＝不能走射。 */
+const PERSONA = {
+  fast: 185,
+  cap: { guerrilla: 2, harass: 1, raider: 2, strategist: 1 },
+  share: 0.5,   // 有特殊性格的最多佔作戰型 AI 的一半（其餘一般型，主要群體才湊得到人）
+  heal: { harass: 0.6, raider: 0.5 },
+  rest: 40,
+  stratMine: 300,   // 策略型：電池低於 300 優先挖晶體   // 群體撤退回到基地後：先回去蒐集 40 秒再開打
+  name: { guerrilla: '游擊', harass: '騷擾', raider: '偷襲', strategist: '策略', general: '一般' },
+};
+const canRunGun = (D) => !(D && D.mg);   // 開火前要趴下／蹲下的不算
+const drillDoll = (u) => u && (u === player || u.fighter || u.drillAI || u.isClone || (u.clone && !u.dsq));
+function drillPersonaAssign(s) {   // 開局：每個作戰型 AI 抽一個性格（整場不變）；條件不符或名額滿了 → 一般型
+  const A = drillAiOf(s).filter((f) => !f.cmd && !f.persona).sort(() => Math.random() - 0.5);
+  if (!A.length) return;
+  const have = (k) => drillAiOf(s).filter((f) => f.persona === k).length;
+  const ok = { guerrilla: (D) => D.speed >= PERSONA.fast && canRunGun(D), harass: (D) => D.speed >= PERSONA.fast && canRunGun(D), raider: (D) => ['AR', 'RF'].includes(D.weapon.class), strategist: () => true };
+  // 游擊至少要 2 人才成組：先看夠不夠
+  const gPool = A.filter((f) => ok.guerrilla(f.def));
+  for (const f of A) {
+    const order = ['raider', 'harass', 'guerrilla', 'strategist'].sort(() => Math.random() - 0.5);
+    let pick = 'general';
+    const nonCmd = drillAiOf(s).filter((o) => !o.cmd).length, special = drillAiOf(s).filter((o) => o.persona && o.persona !== 'general').length;
+    if (special >= Math.floor(nonCmd * PERSONA.share)) { f.persona = 'general'; continue; }
+    for (const k of order) {
+      if (Math.random() < 0.35) continue;   // 不是每個人都有強烈的性格
+      if (!ok[k](f.def) || have(k) >= PERSONA.cap[k]) continue;
+      if (k === 'guerrilla' && gPool.length < 2) continue;
+      pick = k; break;
+    }
+    f.persona = pick;
+  }
+  // 游擊只有 1 人 → 改成一般（不能單獨成組）
+  const g = drillAiOf(s).filter((f) => f.persona === 'guerrilla');
+  if (g.length === 1) { const f2 = A.find((f) => f.persona !== 'guerrilla' && ok.guerrilla(f.def) && f.persona === 'general'); if (f2) f2.persona = 'guerrilla'; else g[0].persona = 'general'; }
+}
+const drillMainGroup = (s) => { const G = drillTeam[s].groups.filter((g) => !g.done && g.members.length); return G.filter((g) => g.st === 'attack').sort((a, b) => b.members.length - a.members.length)[0] || G.filter((g) => g.st === 'retreat')[0] || G.filter((g) => g.st === 'muster').sort((a, b) => b.members.length - a.members.length)[0] || null; };
+function drillVisDolls(f) { return vsFoesOf(f).filter((u) => u && u.hp > 0 && !u.dead && drillDoll(u) && !(u === player && vsDead()) && Math.hypot(u.x - f.x, u.y - f.y) < DAI.view && !losBlocked(f.x, f.y, u.x, u.y)); }
+function drillPersonaGoal(f, tgt, goal, go) {   // 開打階段：照性格決定走位；回傳 null＝照原本的群體／蒐集行為
+  const s = f.dside, P = f.persona, MG = drillMainGroup(s);
+  f.prefTgt = null;
+  if (f.mineP && P !== 'strategist') { if (f.mineP.st === 'harv' || f.mineP.st === 'back') return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y }; drillAiRelease(f); }   // 開打：還沒採到的礦先放掉（採到的送回去）
+  if (P === 'strategist') return drillStratGoal(f, tgt, goal, go, MG);
+  if (P === 'raider') return drillRaidGoal(f, tgt, goal, go);
+  if (P === 'harass') return drillHarassGoal(f, tgt, goal, go, MG);
+  if (P === 'guerrilla') return drillGuerGoal(f, tgt, goal, go, MG);
+  return null;
+}
+function drillStratGoal(f, tgt, goal, go, MG) {
+  const s = f.dside;
+  if (MG && MG.st === 'attack' && MG.engagedAt && gameTime - MG.engagedAt < 4 && MG.leader && Math.hypot(MG.leader.x - f.x, MG.leader.y - f.y) < 1300) {   // 主要群體在交戰：過去支援
+    if (tgt) return goal; const F = MG.fightAt || MG.leader; return go({ x: F.x + s * 160, y: F.y });
+  }
+  if (f.mineP) return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y };
+  if (drillBatt[s] < PERSONA.stratMine && drillAIs.filter((o) => o.dside === s && o.mineP).length < 2 && drillJars().some((o) => !o.gone)) { f.mineP = { aiMine: true, st: 'pick', x: f.x, y: f.y, hp: f.hp, r: f.r, def: f.def, walkMul: 1 }; return { x: f.x, y: f.y }; }   // 電池很少才去挖（不然清兵線）
+  if (tgt) return goal;
+  // 清兵線：最深入我方的敵方小兵
+  let best = null, bv = -Infinity;
+  for (const S of drillSquads) { if (S.side === s) continue; const m = (S.members || []).find((x) => !x.gone && x.hp > 0); if (!m) continue; const v = s * m.x; if (v > bv) { bv = v; best = m; } }
+  if (best) { f.prefTgt = best; return go({ x: best.x + s * 140, y: best.y }); }
+  // 沒有敵方小兵：跟在自己最前面的小兵後面推進
+  let own = null, ov = Infinity;
+  for (const S of drillSquads) { if (S.side !== s) continue; const m = (S.members || []).find((x) => !x.gone && x.hp > 0); if (!m) continue; const v = s * m.x; if (v < ov) { ov = v; own = m; } }
+  if (own) return go({ x: own.x + s * 130, y: own.y + Math.sin(f.seed || 0) * 60 });
+  return null;
+}
+function drillRaidTargets(f) {   // 偷襲目標（依優先序）
+  const s = f.dside, o = -s, out = [];
+  const mn = drillMinerOf(o); if (mn) out.push({ u: mn, pr: 0 });
+  for (const a of drillAiOf(o)) if (!a.dead && a.hp > 0 && a.mineP) out.push({ u: a, pr: 0 });
+  for (const h of drillHsqOf(o)) if (!h.arrived) out.push({ u: h, pr: 1 });
+  for (const ln of [-1, 1]) { const ob = drillObsOf(o, ln); if (ob) out.push({ u: ob, pr: 2 }); }
+  for (const u of drillVisDolls(f)) if (u.hp < (u.maxHp || 100) * 0.4 && !vsFoesOf(f).some((v) => v !== u && v.hp > 0 && drillDoll(v) && Math.hypot(v.x - u.x, v.y - u.y) < 500)) out.push({ u, pr: 3 });   // 落單殘血
+  return out.filter((t) => !(f.raidSkip && f.raidSkip.get(t.u) > gameTime));
+}
+function drillRaidGoal(f, tgt, goal, go) {
+  const s = f.dside, home = drillPt(s, 'med');
+  const back = () => go({ x: home.x - s * 900, y: home.y + Math.sin(f.seed || 0) * 300 });
+  if (f.raidBack > gameTime) { f.raid = null; return back(); }
+  const dolls = drillVisDolls(f);
+  if (f.raid && (dolls.filter((u) => Math.hypot(u.x - f.x, u.y - f.y) < 600).length >= 3 || f.hp < f.raid.hp0 - f.maxHp * 0.3)) {   // 打不下來：不戀戰
+    f.raidBack = gameTime + 6; f.raid = null; return back();
+  }
+  const alive = (u) => u && u.hp > 0 && !u.dead && !(u.gone);
+  if (f.raid && (!alive(f.raid.u) || gameTime > f.raid.until)) f.raid = null;
+  if (!f.raid) {
+    const T = drillRaidTargets(f).sort((a, b) => a.pr - b.pr || Math.hypot(a.u.x - f.x, a.u.y - f.y) - Math.hypot(b.u.x - f.x, b.u.y - f.y))[0];
+    if (!T) return null;   // 沒有目標：照原本的行為
+    f.raid = { u: T.u, hp0: f.hp, until: gameTime + 45, checked: false };
+  }
+  const R = f.raid, u = R.u, d = Math.hypot(u.x - f.x, u.y - f.y);
+  if (!R.checked && d < 700) {   // 先看一下：目標旁邊有 2 名以上人形護衛 → 換目標
+    R.checked = true; const guards = vsFoesOf(f).filter((v) => v !== u && v.hp > 0 && drillDoll(v) && Math.hypot(v.x - u.x, v.y - u.y) < 450).length;
+    if (guards >= 2) { (f.raidSkip || (f.raidSkip = new Map())).set(u, gameTime + 25); f.raid = null; return back(); }
+    R.hp0 = f.hp;
+  }
+  f.prefTgt = u;
+  if (tgt === u) return goal;
+  if (tgt && d > 500) return goal;   // 路上被纏上：先還手
+  return go(u);
+}
+function drillHarassGoal(f, tgt, goal, go, MG) {
+  const s = f.dside;
+  if (MG && MG.st === 'attack' && MG.leader) { f.har = null; if (tgt) return goal; const L = MG.leader; return go({ x: L.x + s * 90, y: L.y + Math.cos(f.seed || 0) * 120 }); }   // 主要群體進攻：跟著一起
+  const H = f.har || (f.har = { st: 'seek', t: 0 });
+  // 被反擊（1.5 秒內掉 8% 以上生命，或被看得到的人形盯上）→ 跑開
+  f.harHp = f.harHp || []; f.harHp.push([gameTime, f.hp]); while (f.harHp.length && gameTime - f.harHp[0][0] > 1.5) f.harHp.shift();
+  const dolls = drillVisDolls(f), lost = f.harHp.length ? f.harHp[0][1] - f.hp : 0;
+  if (H.st === 'poke' && (lost > f.maxHp * 0.08 || dolls.some((u) => u.target === f || u.aiTgt === f))) {
+    const c = dolls.reduce((a, u) => ({ x: a.x + u.x / dolls.length, y: a.y + u.y / dolls.length }), { x: 0, y: 0 }), src = dolls.length ? c : (tgt || f);
+    const dx = f.x - src.x, dy = f.y - src.y, d = Math.hypot(dx, dy) || 1, side = Math.sign(Math.sin(f.seed || 1)) || 1;
+    H.st = 'run'; H.until = gameTime + 3.5; H.pt = { x: f.x + dx / d * 380 - dy / d * 220 * side, y: f.y + dy / d * 380 + dx / d * 220 * side };   // 往後＋往旁邊跑（把對方拉開）
+    floatText(f.x, f.y - 70, '撤！', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0');
+  }
+  if (H.st === 'run') { if (gameTime < H.until) return go(H.pt); H.st = 'cool'; H.until = gameTime + 8; }
+  if (H.st === 'cool') { if (gameTime < H.until) { if (tgt) return goal; return go({ x: f.x + s * 40, y: f.y }); } H.st = 'seek'; }
+  // 找目標：看得到的人形裡優先打不能走射的
+  const pick = dolls.filter((u) => !canRunGun(vsUnitDef(u))).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] || dolls.sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
+  if (pick) {
+    H.st = 'poke'; f.prefTgt = pick;
+    const fa = pick === player ? player.angle : (pick.angle ?? Math.atan2(f.y - pick.y, f.x - pick.x)), side = Math.sin((f.seed || 0) * 3) >= 0 ? 1 : -1, R = vsRange(f.def) * 0.85;
+    return go({ x: pick.x + Math.cos(fa + side * Math.PI / 2) * R, y: pick.y + Math.sin(fa + side * Math.PI / 2) * R });   // 繞到它的側面（射擊死角）
+  }
+  H.st = 'seek';
+  if (tgt) return goal;
+  const T = drillTeam[s]; if (T.intel) return go(T.intel);
+  if (!f.harRoam || Math.hypot(f.harRoam.x - f.x, f.harRoam.y - f.y) < 120 || gameTime > f.harRoamT) { const HW = drillHW(), x = -s * rand(200, 1400), lane = Math.random() < 0.5 ? -1 : 1; f.harRoam = { x, y: lane * drillLaneY(x, HW) + rand(-250, 250) }; f.harRoamT = gameTime + 12; }   // 往對方半場找人
+  return go(f.harRoam);
+}
+function drillGuerGoal(f, tgt, goal, go, MG) {
+  const s = f.dside, cell = drillAiOf(s).filter((o) => o.persona === 'guerrilla' && !o.dead && o.hp > 0 && !o.goHeal);
+  if (cell.length < 2) return null;   // 組員不足：併回主要群體
+  const lead = cell[0], k = cell.indexOf(f), T = drillTeam[s];
+  const off = (p) => ({ x: p.x + Math.cos((f.seed || 0) + k) * 50, y: p.y + Math.sin((f.seed || 0) + k) * 40 });
+  T.gSide = T.gSide || (Math.random() < 0.5 ? -1 : 1);
+  if (MG && MG.st === 'retreat') { f.gCover = f.gCover || gameTime + 4; if (gameTime < f.gCover) return tgt ? goal : null; return null; }   // 斷後 4 秒
+  f.gCover = 0;
+  if (MG && MG.st === 'attack' && MG.leader) {
+    const L = MG.leader;
+    if (MG.engagedAt && gameTime - MG.engagedAt < 4 && MG.fightAt) {   // 主要群體交戰中：繞到敵人側面夾擊
+      const F = MG.fightAt, dx = F.x - L.x, dy = F.y - L.y, d = Math.hypot(dx, dy) || 1, R = vsRange(f.def) * 0.8;
+      const pt = { x: F.x - dy / d * R * T.gSide, y: F.y + dx / d * R * T.gSide * 0.8 };
+      if (tgt && Math.hypot(pt.x - f.x, pt.y - f.y) < 140) return goal;
+      return go(off(pt));
+    }
+    // 跟著群體走在側翼
+    const R = MG.route && MG.route[Math.min(MG.route.length - 1, (MG.wp || 0) + 1)] || { x: L.x - s * 100, y: L.y }, dx = R.x - L.x, dy = R.y - L.y, d = Math.hypot(dx, dy) || 1;
+    if (tgt) return goal;
+    return go(off({ x: L.x + dx / d * 150 - dy / d * 380 * T.gSide, y: L.y + dy / d * 150 + dx / d * 380 * T.gSide }));
+  }
+  // 主要群體還沒出發：找落單的小群敵人（看得到的人形 ≤ 2）
+  const vis = drillVisDolls(lead);
+  if (vis.length && vis.length <= 2) { const u = vis[0]; f.prefTgt = u; if (tgt) return goal; return go(off(u)); }
+  if (tgt) return goal;
+  if (MG && MG.rally) return go(off({ x: MG.rally.x - s * 200, y: MG.rally.y + T.gSide * 250 }));
+  return null;
 }
 function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
   const G = f.dgrp, s = f.dside, L = G.leader;
@@ -10656,7 +10834,7 @@ function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
     if (!f.scoutBack) { const i = Math.min(G.route.length - 1, (G.wp || 0) + 2), P = G.route[i]; if (Math.hypot(P.x - L.x, P.y - L.y) < DGRP.scoutAhead + 200) return go(P); }
     return go(L);
   }
-  if (tgt) { if (vsLineClear(f.x, f.y, tgt.x, tgt.y)) T.intel = { x: tgt.x, y: tgt.y, t: gameTime }; if (f === G.scout) f.scoutBack = true; return goal; }   // 交戰：回報位置（打得到的才算）
+  if (tgt) { if (vsLineClear(f.x, f.y, tgt.x, tgt.y)) { T.intel = { x: tgt.x, y: tgt.y, t: gameTime }; G.engagedAt = gameTime; G.fightAt = { x: tgt.x, y: tgt.y }; } if (f === G.scout) f.scoutBack = true; return goal; }   // 交戰：回報位置（打得到的才算）
   if (f === L && !G.minion || (G.minion && !(G.minion.members || []).some((m) => !m.gone))) G.minion = drillSquads.find((S) => S.side === s && S.lane === G.lane && S.members.some((m) => !m.gone) && Math.hypot(S.members.find((m) => !m.gone).x - f.x, S.members.find((m) => !m.gone).y - f.y) < 1400) || null;   // 跟著同一條路上的我方小兵小隊推進
   if (f === L && G.minion) { const m = G.minion.members.find((x) => !x.gone); const lag = G.members.some((x) => x !== G.scout && Math.hypot(x.x - f.x, x.y - f.y) > 450); if (lag) return { x: f.x, y: f.y }; return go({ x: m.x - s * 120, y: m.y }); }   // 走在小兵後面（沿著泥土路）
   if (f === L) {   // 帶頭者：有情報就往情報走（在自己這條路附近），否則沿路推進
@@ -10699,10 +10877,11 @@ function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人�
   const s = f.dside, go = (D) => { if (Math.hypot(D.x - f.x, D.y - f.y) < 40) return { x: D.x, y: D.y }; drillNav(f, D); return { x: f.hx, y: f.hy }; };
   if (gameTime < (f.drillDetour || 0) && f.detour && !tgt) return f.detour;   // 卡住又找不到路：先照繞路點走開
   if (tgt && !vsLineClear(f.x, f.y, tgt.x, tgt.y)) { if (f.blkTgt !== tgt) { f.blkTgt = tgt; f.blkAt = gameTime; } if (gameTime - f.blkAt > 1.5) { tgt = null; goal = null; } } else f.blkTgt = null;   // 目標被地形擋住打不到：1.5 秒後照原本的行動繼續走（不要卡在原地瞄）
-  const C = f.cmd ? DAI.cmd : null, hl = C ? C.heal : DAI.heal;
+  const C = f.cmd ? DAI.cmd : null, TM = drillTeam[s], hl = C ? C.heal : (TM.phase === 'war' && PERSONA.heal[f.persona]) || DAI.heal;   // 騷擾、偷襲：開打時比較早回去補
   if (f.hp < f.maxHp * hl) f.goHeal = true;
   if (f.goHeal && f.hp >= f.maxHp * DAI.healed) { f.goHeal = false; f.route = null; }
   if (f.goHeal) { if (f.mineP) drillAiRelease(f); const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 60, y: m.y + 20 }); }   // 回醫療帳篷（路上被打還是會還手）
+  if (TM.defend) { f.prefTgt = null; if (f.mineP && f.mineP.st !== 'back') drillAiRelease(f); if (tgt) return goal; return go({ x: TM.defend.x + Math.sin(f.seed || 0) * 90, y: TM.defend.y + Math.cos(f.seed || 0) * 70 }); }   // 基地被攻擊：不管什麼性格都回防
   if (C) {   // ── 指揮型
     if (tgt && (f.hp < f.maxHp * C.flee || s * f.x < 0)) { if (f.mineP) drillAiRelease(f); return go(drillPt(s, 'camp')); }   // 不戀戰：受傷或在對方半場被打 → 撤回營區（邊退邊還擊）
     if (!tgt && !f.mineP && drillAiWantGear(f)) {   // 指揮型也會買裝備
@@ -10727,6 +10906,8 @@ function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人�
     const id = f.gearPick || (f.gearPick = drillAiGearPick(f)), B = drillBank(s);
     if (id && B && (f.dParts || 0) >= drillPrice(EQUIPMENT[id])) { const P = { x: B.x, y: B.gy + 60 }; if (Math.hypot(f.x - P.x, f.y - P.y) < 110) drillAiBuy(f); return go(P); }
   }
+  // ── 開打階段：照性格行動（回傳 null 的照原本的群體／蒐集行為）
+  if (TM.phase === 'war' && f.persona && f.persona !== 'general' && !f.dgrp) { const r = drillPersonaGoal(f, tgt, goal, go); if (r) return r; } else f.prefTgt = null;
   // ── 作戰型：有群體照群體行動，沒有就去蒐集資源
   if (f.dgrp) return drillGroupGoal(f, tgt, goal, go);
   return drillCollectGoal(f, tgt, goal, go);
