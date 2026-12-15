@@ -14989,7 +14989,8 @@ function beginGame() {
   $('phaseBlock').hidden = !phase || !!phase.bigmap;   // 戰局：時間照算但不顯示
   drillMode = false;
   MAPGEN = phase && phase.collapse ? genCollapseMap1() /* 每場重新產生：深坑、彈坑會動態加進地圖 */ : phase && phase.drill ? (DRILL_MAP || (DRILL_MAP = genDrillMap())) : phase && phase.versus ? (VS_MAPS[vsMapId()] || (VS_MAPS[vsMapId()] = genVersusMap(vsMapId()))) : phase && phase.train ? TRAIN_MAP : phase && phase.night ? NIGHT_MAP : BATTLE_MAP; miniCanvas = null;
-  if (phase && phase.night) capPoints = [];
+  if (!(phase && phase.bigmap) || (phase && phase.night)) capPoints = [];   // 不是大地圖：不留上一場戰局的佔領點（之前去別的模式還會看到旗子）
+  document.body.classList.remove('rts'); rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null;   // 離開戰局（RTS）：清掉框選、隱藏 HUD 的狀態
   if (phase && phase.drill) drillKidsReset();   // 演習地圖會重複使用：小將每場重新載入、重新抽
   nightReset();   // 依模式換地圖
   vs = null; aiAllies = []; vsNades = []; vsShells = [];
@@ -16695,7 +16696,7 @@ function tapBtn(el, fn) {
 }
 tapBtn($('expandBtn'), expandEchelon);
 $('retryBtn').addEventListener('click', startGame);
-function backToMenu() { bgmStop(true); showBest(); setState('menu'); releaseUnused(openingPacks()); prefetch(); }
+function backToMenu() { document.body.classList.remove('rts'); bgmStop(true); showBest(); setState('menu'); releaseUnused(openingPacks()); prefetch(); }
 $('menuBtn').addEventListener('click', backToMenu);
 $('resumeBtn').addEventListener('click', resumeGame);
 $('defHelpBtn').addEventListener('click', () => { $('defHelp').hidden = false; });   // 滅星行動：暫停選單的作戰說明
