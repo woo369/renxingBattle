@@ -16442,7 +16442,7 @@ function rtsBegin() {
       const c = drillMakeClone(D, x, y); Object.assign(c, { rts: true, hp: D.maxHp, maxHp: D.maxHp, faceLeft: false, angle: 0, invT: 0, path: null });
     }).catch(() => {});
   });
-  player.invT = 1e9;
+  player.invT = 1e9; player.effects = []; aegisT = 0; renderEffects(true);   // 錨點不是人形：清掉身上的效果
 }
 // 粗格：能不能站（快取）
 function rtsFree(gx, gy) {
@@ -24577,7 +24577,8 @@ function update(dt) {
   if (boardOpen) { boardT += dt; if (boardT > 0.5) showBoard(true); }
   if (netGuest() && (vs || isDef())) { netGuestUpdate(dt); return; }   // 加入的玩家：畫面由房主的快照決定（雲圖對戰、滅星行動）
   gameTime += dt;
-  if (player) { painPassive(player); if (player.castT > 0) player.castT = Math.max(0, player.castT - dt); }
+  const rtsCam = rtsOn();   // 戰局（RTS）：player 只是鏡頭錨點，不跑人形的被動／技能（之前 SP9 的被動會跟著鏡頭觸發）
+  if (player && !rtsCam) { painPassive(player); if (player.castT > 0) player.castT = Math.max(0, player.castT - dt); }
   let dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
   let dy = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
   dx += stick.x; dy += stick.y;
@@ -24625,7 +24626,7 @@ function update(dt) {
   }
   if (player.skillCd > 0) { player.skillCd = Math.max(0, player.skillCd - dt * cdRate(player)); updateSkill(); }
   // 解構入侵（被動）：每秒 1 層解析，最多 10 層；技能期間不累積
-  if (cfg.skill && cfg.skill.id === 'deconstruct' && !(player.buffT > 0)) {
+  if (!rtsCam && cfg.skill && cfg.skill.id === 'deconstruct' && !(player.buffT > 0)) {
     const sk = cfg.skill;
     player.analysisT = (player.analysisT || 0) + dt;
     if (player.analysisT >= sk.analysisEvery && (player.analysis || 0) < sk.analysisMax) {
@@ -24640,7 +24641,7 @@ function update(dt) {
   syncModeEffect();
   // 埃癸斯之盾（被動）：SP9 在場上或在隊伍裡（沒倒下）時都有效。
   // 擴編人形（不分是誰的分身）加起來 ≥ 2 才計時，不滿 2 就歸零；每 10 秒給半徑 300 內的所有友方 30 點護盾
-  const aegisOn = cfg.id === 'sp9' || (team && team.ids.includes('sp9') && !team.down[team.ids.indexOf('sp9')]);
+  const aegisOn = !rtsCam && (cfg.id === 'sp9' || (team && team.ids.includes('sp9') && !team.down[team.ids.indexOf('sp9')]));
   if (aegisOn) {
     const sk = CHARACTERS.sp9.skill;
     const aegN = clones.filter((c) => !c.nightAlly && !c.mech && !c.defGuard).length + guardCount() + enhHeads(cfg.id === 'sp9' ? player : (nightAllies().find((u) => u.def.id === 'sp9') || player));   // 擴編人數＋防禦人形＋強化段數
@@ -24663,11 +24664,11 @@ function update(dt) {
       ex.t = Math.max(0.05, sk.shieldEvery - aegisT); ex.max = sk.shieldEvery;   // 效果列：距離下一次護盾的秒數
     } else if (ex) { player.effects = player.effects.filter((x) => x !== ex); renderEffects(true); }
   } else aegisT = 0;
-  if (cfg.skill && cfg.skill.id === 'popular') popularTick(player, cfg.skill, dt);   // TPS：人氣值的光環
+  if (!rtsCam && cfg.skill && cfg.skill.id === 'popular') popularTick(player, cfg.skill, dt);   // TPS：人氣值的光環
   if (player.stunT > 0) player.stunT = Math.max(0, player.stunT - dt);   // 眩暈倒數
-  if (cfg.skill && cfg.skill.id === 'forbidden') { const b = player.fbn; forbiddenTick(player, cfg.skill, dt); if (player.fbn !== b) burst(player.x, player.y - 30, '#c9a6ff', 6); updateSkill(); }   // P10C：充能
+  if (!rtsCam && cfg.skill && cfg.skill.id === 'forbidden') { const b = player.fbn; forbiddenTick(player, cfg.skill, dt); if (player.fbn !== b) burst(player.x, player.y - 30, '#c9a6ff', 6); updateSkill(); }   // P10C：充能
   // 蜂鳥共鳴（被動）：每 4 秒獲得 1 隻蜂鳥，最多 3 隻
-  if (cfg.skill && cfg.skill.id === 'resonance') {
+  if (!rtsCam && cfg.skill && cfg.skill.id === 'resonance') {
     const sk = cfg.skill;
     if (player.birds < sk.maxBirds) {
       player.birdT -= dt;
