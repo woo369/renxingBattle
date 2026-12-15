@@ -13225,7 +13225,7 @@ $('ecodexBtn').addEventListener('click', () => {
 $('ecodexClose').addEventListener('click', () => { $('ecodex').hidden = true; $('ecodexTabs').textContent = ''; $('ecodexDetail').textContent = ''; releaseMenuCache(); });
 function showBest() { $('bestLine').textContent = best ? '最高分 ' + best.toLocaleString('zh-TW') : ''; }
 
-function syncGodBtn() { const g = $('godBtn'); if (!g) return; const h = !(state === 'play' && phase && phase.collapse && !cine && !opening); if (g.hidden !== h) g.hidden = h; }   // 動畫播放中不顯示
+function syncGodBtn() { const g = $('godBtn'); if (!g) return; if (!g.hidden) g.hidden = true; colGod = false; }   // 塌縮之谷的測試用無敵按鈕：已取消（一律隱藏、無敵關閉）
 function setState(s) {
   if (s !== 'play') typStopAll();   // 離開遊戲畫面／暫停：激光音效停止
   state = s; syncGodBtn();
