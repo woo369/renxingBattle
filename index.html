@@ -14190,7 +14190,7 @@ function vehDoll(V, T) {   // 砲塔艙口（LOSAT：車長塔）的人形立繪
     const D = u === player ? cfg : u.def, im = D && vehImg(D.portrait), nm = D && D.codexCls === 'NPC' && ASSETS[D.sprite] && ASSETS[D.sprite].meta, pv = D && !nm && D.frames ? (imgs[D.id] || {})[D.frames.preview] : null;
     if (im && nm && nm.rects && nm.rects.w01) {   // NPC 駕駛（雲圖對戰的格里芬步戰協同組）：人物高度＝待機圖裡從頭頂到腳底
       const r = nm.rects.w01, k = Math.max(20, nm.cy - r[1]) * nm.scale * T.doll / T.sc / im.naturalHeight, ch = im.naturalHeight * T.cut;
-      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k);
+      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k); V._dollTop = T.hatch[1] - ch * k;
     } else if (im && pv && pv.complete && pv.naturalWidth) {
       if (!pv._fh) {   // 待機圖裡人物的實際高度（素材像素）
         const c = document.createElement('canvas'); c.width = pv.naturalWidth; c.height = pv.naturalHeight; const g = c.getContext('2d'); g.drawImage(pv, 0, 0);
@@ -14200,7 +14200,7 @@ function vehDoll(V, T) {   // 砲塔艙口（LOSAT：車長塔）的人形立繪
       }
       const k = pv._fh * D.anim.scale * T.doll / T.sc / im.naturalHeight, ch = im.naturalHeight * T.cut;   // 人形跟平常站著一樣高
       if (u.invT > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.abs(Math.sin(gameTime * 18));
-      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k);
+      ctx.drawImage(im, 0, 0, im.naturalWidth, ch, T.hatch[0] - im.naturalWidth * k / 2, T.hatch[1] - ch * k, im.naturalWidth * k, ch * k); V._dollTop = T.hatch[1] - ch * k;   // 人形頭頂（圖片座標）：血條放在它上面
       ctx.globalAlpha = 1;
     }
   }
@@ -14291,7 +14291,7 @@ function drawTiger(V) {
   }
   ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   vehRing(V, true);
-  if (V.hp < V.maxHp) { const qb = proj(V.x, V.y); upright(qb, V.x, V.y); const w = 70, yb = -T.top * T.sc - 8;   // 血條（受傷後顯示）
+  if (V.hp < V.maxHp) { const qb = proj(V.x, V.y); upright(qb, V.x, V.y); const w = 70, yb = Math.min(-T.top * T.sc, V.rider && V._dollTop != null ? (V._dollTop - T.ay) * T.sc : 0) - 8;   // 血條（受傷後顯示）：在車頂和駕駛員頭頂的上面
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(V.x - w / 2 - 1, V.y + yb - 1, w + 2, 6); ctx.fillStyle = '#d23b3b'; ctx.fillRect(V.x - w / 2, V.y + yb, w, 4); ctx.fillStyle = '#4fd36a'; ctx.fillRect(V.x - w / 2, V.y + yb, w * Math.max(0, V.hp) / V.maxHp, 4);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 }
