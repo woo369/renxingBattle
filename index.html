@@ -12237,8 +12237,8 @@ function playShot(cls, vol = 1, key = cls, gap) {
    炮聲：車上＝艙內＋艙外合體、車外＝艙外（依距離變小聲）；之後接裝彈機的聲音，在填裝結束時剛好放完
    引擎：怠速／行進兩段無縫循環，依油門（V.thr）交叉淡化，行進越快音高稍微拉高；上車淡入、下車／暫停淡出
    引擎檔存「循環兩遍」：mp3 前後的編碼補白會讓開頭位移，所以用中間那一段當循環區 */
-const VEH_SFX = {"abr_shot_in":"assets/sfx_abr_shot_in.mp3","abr_shot_out":"assets/sfx_abr_shot_out.mp3","abr_load_in":"assets/sfx_abr_load_in.mp3","abr_load_out":"assets/sfx_abr_load_out.mp3","abr_eng_idle":"assets/sfx_abr_eng_idle.mp3","abr_eng_drive":"assets/sfx_abr_eng_drive.mp3","lo_kem_launch":"assets/sfx_lo_kem_launch.mp3","lo_kem_hit":"assets/sfx_lo_kem_hit.mp3","lo_eng_idle":"assets/sfx_lo_eng_idle.mp3","lo_eng_drive":"assets/sfx_lo_eng_drive.mp3"};
-const VEH_LOOP = { abr_eng_idle: 2.3, abr_eng_drive: 4.4, lo_eng_idle: 3.6, lo_eng_drive: 3.7 };   // 每段循環的實際長度（秒）
+const VEH_SFX = {"abr_shot_in":"assets/sfx_abr_shot_in.mp3","abr_shot_out":"assets/sfx_abr_shot_out.mp3","abr_load_in":"assets/sfx_abr_load_in.mp3","abr_load_out":"assets/sfx_abr_load_out.mp3","abr_eng_idle":"assets/sfx_abr_eng_idle.mp3","abr_eng_drive":"assets/sfx_abr_eng_drive.mp3","lo_kem_launch":"assets/sfx_lo_kem_launch.mp3","lo_kem_hit":"assets/sfx_lo_kem_hit.mp3","lo_eng_idle":"assets/sfx_lo_eng_idle.mp3","lo_eng_drive":"assets/sfx_lo_eng_drive.mp3","tg_shot_in":"assets/sfx_tg_shot_in.mp3","tg_shot_out":"assets/sfx_tg_shot_out.mp3","tg_load_in":"assets/sfx_tg_load_in.mp3","tg_eng_idle":"assets/sfx_tg_eng_idle.mp3","tg_eng_drive":"assets/sfx_tg_eng_drive.mp3"};
+const VEH_LOOP = { abr_eng_idle: 2.3, abr_eng_drive: 4.4, tg_eng_idle: 2.6, tg_eng_drive: 4.4, lo_eng_idle: 3.6, lo_eng_drive: 3.7 };   // 每段循環的實際長度（秒）
 const vehBuf = {};
 function loadVehSfx(a) {
   if (loadVehSfx.done || !a) return; loadVehSfx.done = true;
@@ -12253,16 +12253,17 @@ function playVeh(k, vol, delay = 0) {
   return src;
 }
 // 艾布蘭開炮：inside＝玩家在這台車上；src＝開炮位置（車外用來算距離）；reload＝填裝秒數（裝彈機聲在填裝結束時放完）
-function abramsShotSfx(inside, src, reload = 5) {
+// p＝音效前綴（abr＝艾布蘭、tg＝虎式：車內開炮＋人工填裝、車外開炮；虎式沒有車外的填裝聲）
+function abramsShotSfx(inside, src, reload = 5, p = 'abr') {
   if (inside) {
-    if (!playVeh('abr_shot_in', 1)) { sfx.boom(); return; }
-    const L = vehBuf.abr_load_in ? vehBuf.abr_load_in.duration : 4.6; playVeh('abr_load_in', 0.55, Math.max(0.35, reload - L));
+    if (!playVeh(p + '_shot_in', 1)) { sfx.boom(); return; }
+    const B = vehBuf[p + '_load_in']; if (B) playVeh(p + '_load_in', 0.55, Math.max(0.35, reload - B.duration));
     return;
   }
   const d = src ? Math.hypot(src.x - player.x, src.y - player.y) : 0, v = clamp(1 - d / 1500, 0, 1) ** 1.3;
   if (v <= 0.02) return;
-  if (!playVeh('abr_shot_out', 0.95 * v)) { sfx.boom(); return; }
-  if (d < 700) { const L = vehBuf.abr_load_out ? vehBuf.abr_load_out.duration : 4.2; playVeh('abr_load_out', 0.4 * v, Math.max(0.35, reload - L)); }
+  if (!playVeh(p + '_shot_out', 0.95 * v)) { sfx.boom(); return; }
+  const B = vehBuf[p + '_load_out']; if (d < 700 && B) playVeh(p + '_load_out', 0.4 * v, Math.max(0.35, reload - B.duration));
 }
 // 引擎聲：有人形在駕駛的艾布蘭才播（玩家、坦克駕駛員、雲圖對戰格里芬的主戰坦克）；只發一個聲音，跟著最近那台
 // 玩家坐在車上＝全音量；在車外依距離變小聲（1300 外聽不到）
@@ -13523,7 +13524,7 @@ const VEH = {
      tg.per＝履帶節距（圖片像素）；tg.cap＝每幀最多捲動半個節距左右（太快會像倒轉），spr／idl＝[中心 x, y, 半徑, 圖裡的中心 x, y] */
   tiger: { name: '虎式E型', sc: 0.30, ax: 275, ay: 271, r: 32, rx: 72, ry: 24, shadow: [88, 24], speed: 240, accel: 2.6, coast: 1.6, brake: 1.1, shk: 1.4, top: 269,
     piv: [250, 110], bp: [374, 84], muzzle: [630, 80], elev: 22, dep: 9, depRear: 1, flip: 0.5, hatch: [240, 26], doll: 1, cut: 0.6, recoil: 10, range: 700, reload: 6.5,   // 砲塔翻面中心；耳軸在砲塔正面（砲盾露在外面）；最大仰角 22°、俯角 9°，砲塔朝車尾時被排煙管擋住，俯角只剩 1°；人形艙口比砲塔頂再低、再靠後一點；翻面 0.5 秒
-    trackEnd: [24, 262], hp: 1200,
+    trackEnd: [24, 262], hp: 1200, snd: 'tg', eng: ['tg_eng_idle', 'tg_eng_drive'],   // 虎式自己的音效（實車錄音：怠速／行進引擎、車內開炮＋填裝、車外開炮）
     ammo: [{ id: 'pzgr39', name: 'Pzgr.39 GF', full: '被帽穿甲高爆彈 Pzgr.39 GF', icon: 'ammo_pzgr39', sprite: 'veh_pzgr39', len: 20, wid: 1.6, dmg: 500, ap: 50, blast: 125, speed: 1500, range: 700 },   // 預設：撞到目標爆炸，範圍 125、傷害 500、穿甲值 50
       { id: 'pzgr40', name: 'Pzgr.40 GF', full: '硬芯穿甲彈 Pzgr.40 GF', icon: 'ammo_pzgr40', sprite: 'veh_pzgr40', len: 15, wid: 1.6, dmg: 400, ap: 100, speed: 2000, range: 700 }],   // 只打直接命中的目標；主砲填裝 6.5 秒、射程 700（沒有彈托） armor: 80, equipSlots: 1,
     mg: { name: '車身機槍', hull: true, piv: [452, 154.5], muzzle: [485, 154.5], dmg: 25, mag: 50, rate: 9, reload: 7, range: 600, speed: 720, elev: 15, dep: 10, recoil: 2.5, jitter: 0.04, arc: 0.35 },   // 車身球型槍座的機槍：裝在車身上（不跟砲塔翻面），只能朝車頭方向打（瞄準方向跟車頭的 cos > arc）；每發 25、50 發、每秒 9 發、填裝 7 秒
@@ -13657,7 +13658,7 @@ function crewFire(V, Ag, m, tgt) {   // 駕駛員開炮：精英用穿甲彈、�
   const T = V.T, am = T.ammo[tgt.boss ? 0 : 1];
   vehShots.push({ am, gx: m.x, gy: m.y, h: m.h, dx: Math.cos(Ag), dy: Math.sin(Ag), t: 0, d: 0, sabot: !!am.sabotT, prox: false });
   V.reload = T.reload; V.recoil = 1; V.jolt = 1; if (Math.hypot(V.x - player.x, V.y - player.y) < 600) shake = Math.max(shake, 3);
-  abramsShotSfx(false, V, T.reload);
+  abramsShotSfx(false, V, T.reload, T.snd);
   vehFx.push({ kind: 'flash', gx: m.x + Math.cos(Ag) * 10, gy: m.y + Math.sin(Ag) * 10, h: m.h, r: 16, life: 0.09, max: 0.09 });
   for (let i = 0; i < 10; i++) { const sp = rand(60, 380), a = Ag + rand(-0.35, 0.35); vehFx.push({ kind: 'smoke', gx: m.x, gy: m.y, h: m.h + rand(-2, 2), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vh: rand(4, 30), r: rand(5, 9), gr: rand(18, 34), life: rand(1.0, 1.6), max: 1.6, drag: 3.2 }); }
 }
@@ -14018,7 +14019,7 @@ function vehFire() {
   if (!vehArcOk(V, A).ok) return false;   // 砲管還沒轉到位：先不開火（瞄準方向已經卡在射界內）
   vehShots.push({ am, gx: m.x, gy: m.y, h: m.h, dx: Math.cos(A), dy: Math.sin(A), t: 0, d: 0, sabot: !!am.sabotT, prox: !!am.fuze && V.fuze === 'prox' });   // 有彈托的砲彈（艾布蘭）才會脫彈托
   const RL = T.reload * (cfg.squad ? SQUAD_CREW.reload : 1); V.reloadMax = RL;   // 重裝小隊搭乘：填裝 −20%
-  V.reload = RL; V.recoil = 1; V.jolt = 1; shake = Math.max(shake, 7); abramsShotSfx(true, null, RL);   // 艾布蘭炮聲：艙內＋艙外合體＋裝彈機
+  V.reload = RL; V.recoil = 1; V.jolt = 1; shake = Math.max(shake, 7); abramsShotSfx(true, null, RL, T.snd);   // 艾布蘭炮聲：艙內＋艙外合體＋裝彈機
   vehFx.push({ kind: 'flash', gx: m.x + Math.cos(A) * 10, gy: m.y + Math.sin(A) * 10, h: m.h, r: 16, life: 0.09, max: 0.09 });
   for (let i = 0; i < 14; i++) { const sp = rand(60, 420) * (i < 9 ? 1 : 0.35), a = A + rand(-0.35, 0.35) + (i >= 9 ? rand(-1.6, 1.6) : 0);
     vehFx.push({ kind: 'smoke', gx: m.x, gy: m.y, h: m.h + rand(-2, 2), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vh: rand(4, 30), r: rand(5, 9), gr: rand(18, 34), life: rand(1.0, 1.8), max: 1.8, drag: 3.2 }); }
