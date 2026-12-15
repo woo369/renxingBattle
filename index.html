@@ -12253,7 +12253,7 @@ function playVeh(k, vol, delay = 0) {
   return src;
 }
 // 艾布蘭開炮：inside＝玩家在這台車上；src＝開炮位置（車外用來算距離）；reload＝填裝秒數（裝彈機聲在填裝結束時放完）
-// p＝音效前綴（abr＝艾布蘭、tg＝虎式：車內開炮＋人工填裝、車外開炮；虎式沒有車外的填裝聲）
+// p＝音效前綴（abr＝艾布蘭、tg＝虎式）：車上＝開炮＋填裝聲；車外只聽得到開炮聲（填裝聲在車外聽不到）
 function abramsShotSfx(inside, src, reload = 5, p = 'abr') {
   if (inside) {
     if (!playVeh(p + '_shot_in', 1)) { sfx.boom(); return; }
@@ -12263,7 +12263,6 @@ function abramsShotSfx(inside, src, reload = 5, p = 'abr') {
   const d = src ? Math.hypot(src.x - player.x, src.y - player.y) : 0, v = clamp(1 - d / 1500, 0, 1) ** 1.3;
   if (v <= 0.02) return;
   if (!playVeh(p + '_shot_out', 0.95 * v)) { sfx.boom(); return; }
-  const B = vehBuf[p + '_load_out']; if (d < 700 && B) playVeh(p + '_load_out', 0.4 * v, Math.max(0.35, reload - B.duration));
 }
 // 引擎聲：有人形在駕駛的艾布蘭才播（玩家、坦克駕駛員、雲圖對戰格里芬的主戰坦克）；只發一個聲音，跟著最近那台
 // 玩家坐在車上＝全音量；在車外依距離變小聲（1300 外聽不到）
