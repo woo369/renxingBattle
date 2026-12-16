@@ -14054,7 +14054,7 @@ function vehRkTick(V, dt, ride) {
   const ra = rand(0, Math.PI * 2), rr = rand(0, R.spread), tx = V.x + dx + Math.cos(ra) * rr, ty = V.y + dy + Math.sin(ra) * rr * 0.85;
   const hx = T.sc * hs * (R.pt[0] - T.ax), h0 = -T.sc * (R.pt[1] - T.ay);
   missiles.push({ team: 'p', sx: V.x, sy: V.y, h0, hx, tx, ty, t: 0, T: Math.max(0.5, Math.hypot(tx - V.x - hx, ty - V.y) / R.speed), r: R.blast, am: R, rocketLob: true, peak: R.peak });
-  V.rkAmmo--; V.rkCool = R.gap; sfx.shot('rocket', 'RL');
+  V.rkAmmo--; V.rkCool = R.gap; if (!playShot('RKT', 1.1, 'kvRk', 0.05)) sfx.shot('rocket', 'RL');   // 火箭發射聲：用既有的火箭齊射實錄素材 RKT（牛頭人、巨劍士、槍騎兵的火箭同一個）
   const q = { x: V.x + hx, y: V.y }; vehFx.push({ kind: 'smoke', gx: q.x, gy: q.y, h: h0, vx: -hs * rand(30, 70), vy: rand(-10, 10), vh: rand(10, 30), r: 5, gr: 16, life: 0.8, max: 0.8, drag: 2.5 });
   if (V.rkAmmo <= 0) { V.rkReload = R.reload; floatText(V.x, V.y - 80, '火箭填裝中', '#ffd27a'); }
 }
