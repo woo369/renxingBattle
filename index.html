@@ -12139,6 +12139,7 @@ function packsFor(charId, level) {
   if (list.some((pid) => pid === 'witch') && teamIds().some((id) => CHARACTERS[id].proto === 'witch')) list.push('dino');   // 協議同歸的魔女：召喚兵蟻
   if (level === 'collapse') list.push(packOf(BOSSES.typhon.assets));   // 塌縮之谷：開場動畫裡的提豐
   if (level === 'defense' || level === 'collapse') list.push(...(defLobby || (defLobby = defDefaultLobby())).slots.slice(0, level === 'collapse' ? 3 : 4).map((x) => packOf(CHARACTERS[x.id].assets)));   // 滅星行動：大廳裡的 AI 隊友
+  if (level === 'battle') list.push(...rtsPickRoster().map((D) => packOf(D.assets)));   // 戰局：開局前抽好我方 7 個單位，素材一律在開始前載入
   if (level === 'versus') { vsGuardId = VS_GUARD_POOL[Math.floor(Math.random() * VS_GUARD_POOL.length)]; list.push(...vsLobbyPacks(), ...vsGuardPacks(vsGuardId)); }   // 雲圖對戰：大廳裡所有 AI 的角色＋這場抽到的守衛
   return [...new Set(list)];
 }
@@ -13503,7 +13504,8 @@ function startGame() {
   gameLoading = true; btns.forEach((b) => { b.disabled = true; b.textContent = '載入素材中…'; });
   if (need.some((pid) => !packReady[pid])) setLoadingTips(true);
   const prep = selectedLevel === 'defense' ? defIntroOpen() : null;   // 滅星行動：先載入轉場動畫要用的素材（地圖、木星砲、九頭蛇、隊員待機圖）
-  const loadAll = prep ? prep.then(() => Promise.all(need.map(ensurePack))) : Promise.all(need.map(ensurePack));
+  const more = selectedLevel === 'battle' ? rtsLoad() : [];   // 戰局：單位的槍種資料也在開始前載好
+  const loadAll = prep ? prep.then(() => Promise.all(need.map(ensurePack))) : Promise.all([...need.map(ensurePack), ...more]);
   const intro = prep ? prep.then(() => defIntroPlay(loadAll)) : Promise.resolve();   // 動畫播放時再載入其他素材   // 滅星行動：播放劇情轉場，同時在背景載入素材
   Promise.all([loadAll, intro]).then(() => {
     defIntroClose();
@@ -16468,23 +16470,28 @@ function setZoom(v) { userZoom = clamp(v, ZOOM_MIN, ZOOM_MAX); store.set('rxxlc-
    交戰：用 AI 人形的戰鬥（vsFighterTick，走位由 rtsLeash 決定）；技能自動（c.rtsAuto，預設開）關掉就不放技能
    左上小地圖下面：單位面板（參考鐵鏽戰爭）——取消選擇所有、各人形 ×數量、生命等狀態、技能自動、擴編（要花零件，先設 0、還沒開放）
    移動：粗格 A*（RTS.cell）＋看得到就直走（navLine）；卡住 1 秒重新尋路 */
-const RTS = { units: 7, cell: 80, maxNodes: 60000, panKey: 900, drag: 6, tapR: 26, dbl: 320, dblR: 40, atkPlus: 50, keep: 150, patrolR: 250, patrolAlert: 150, patrolSpd: 100, idleLeash: 160, expandCost: 0, panelEvery: 0.2 };
+const RTS = { units: 7, cell: 80, maxNodes: 60000, panKey: 900, drag: 6, tapR: 26, dbl: 320, dblR: 40, atkPlus: 50, keep: 150, patrolR: 250, patrolAlert: 150, patrolSpd: 100, idleLeash: 160, cloneHp: 1, expandCost: 0, panelEvery: 0.2 };
 const rtsOn = () => state === 'play' && bigMap() && selectedLevel === 'battle' && !drillMode;
 let rtsPatrolPick = false, rtsSel = [], rtsBox = null, rtsMarks = [], rtsPtr = new Map(), rtsPan = null, rtsGrid = null, rtsLastTap = null, rtsPanT = 0, rtsPanKey = '';
 const rtsUnits = () => clones.filter((c) => c.rts && c.hp > 0);
+// 開局前先抽好名單（選的人形＋隨機 6 個），素材在 startGame 的載入階段一起下載（packsFor／rtsLoad），進場後不再載入任何東西
+let rtsRoster = [];
+function rtsPickRoster() {
+  const me = CHARACTERS[selectedId], pool = Object.values(CHARACTERS).filter((d) => d !== me && !d.proto && !d.squad && !d.npc && d.codexCls !== 'NPC' && d.weapon && d.assets);
+  rtsRoster = [me]; while (rtsRoster.length < RTS.units && pool.length) rtsRoster.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return rtsRoster;
+}
+const rtsLoad = () => [...new Set(rtsRoster.map((D) => D.weapon.class))].map((c) => ensureClass(c));   // 槍種資料（素材包另外放在 packsFor）
+// 戰局的單位（擴編人形也用這個）：生命跟原本 1：1（RTS.cloneHp＝1，不像一般擴編打折）
+function rtsMakeUnit(D, x, y, i) {
+  const c = makePlayer(D); c.x = x; c.y = y; c.hp = c.maxHp = Math.round(D.maxHp * RTS.cloneHp);
+  Object.assign(c, { clone: true, rts: true, rtsAuto: true, slot: CLONE_SLOTS[i % CLONE_SLOTS.length], faceLeft: false, angle: 0, invT: 0, path: null, hold: { x, y }, trail: [] });
+  clones.push(c); return c;
+}
 function rtsBegin() {
   rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null; rtsGrid = new Map();
-  const b = MAPGEN.bases[0], pool = Object.values(CHARACTERS).filter((d) => d !== cfg && !d.proto && !d.squad && !d.npc && d.codexCls !== 'NPC' && d.weapon && d.assets);
-  const list = [cfg]; while (list.length < RTS.units && pool.length) list.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  list.forEach((D, i) => {
-    const a = (i / list.length) * Math.PI * 2, x = b.x + Math.cos(a) * 160, y = b.y + Math.sin(a) * 120;
-    Promise.all([ensurePack(packOf(D.assets)), ensureClass(D.weapon.class).catch(() => {})]).then(() => {
-      if (!rtsOn()) return;
-      const c = makePlayer(D); c.x = x; c.y = y;   // 跟 AI 隊友一樣的完整人形（交戰時用 AI 的戰鬥）
-      Object.assign(c, { clone: true, rts: true, rtsAuto: true, slot: CLONE_SLOTS[i % CLONE_SLOTS.length], faceLeft: false, angle: 0, invT: 0, path: null, hold: { x, y }, trail: [] });
-      clones.push(c);
-    }).catch(() => {});
-  });
+  const b = MAPGEN.bases[0], list = rtsRoster.length ? rtsRoster : rtsPickRoster();
+  list.forEach((D, i) => { const a = (i / list.length) * Math.PI * 2; rtsMakeUnit(D, b.x + Math.cos(a) * 160, b.y + Math.sin(a) * 120, i); });   // 素材都已經載好：直接放
   player.invT = 1e9; player.effects = []; aegisT = 0; renderEffects(true);   // 錨點不是人形：清掉身上的效果
 }
 // 粗格：能不能站（快取）
@@ -16787,7 +16794,7 @@ function rtsPanel() {
       const u = sel[0], D = u.def, sk = D.skill;
       rows.push(['護甲', D.armor ? D.armor.value : 0, null, 1], ['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['射程', Math.round(vsRange(D)), null, 1]);
       rows.push(['彈藥', u.reload > 0 ? '換彈中 ' + u.reload.toFixed(1) + ' 秒' : (u.ammo ?? D.weapon.magazine) + ' / ' + magOf(u)]);
-      if (sk) rows.push(['技能', (sk.name || '') + '・' + (u.buffT > 0 ? '生效中' : u.skillCd > 0 ? '冷卻 ' + Math.ceil(u.skillCd) + ' 秒' : '就緒')]);
+      if (sk) rows.push(['冷卻', u.skillCd > 0 ? Math.ceil(u.skillCd) + ' / ' + sk.cooldown + ' 秒' : sk.cooldown + ' 秒']);   // 技能：只顯示冷卻時間（冷卻中＝剩餘／總長）
     }
     const st = (u) => u.atk ? '攻擊' : u.engaged || (u.rtsFoe && u.target) ? '交戰' : u.patrol ? '巡邏' : u.path && u.path.length ? (u.amove ? '攻擊移動' : '移動') : '待命', cnt = {};
     for (const u of sel) cnt[st(u)] = (cnt[st(u)] || 0) + 1;
