@@ -165,6 +165,30 @@ body:not(.touch) .only-touch{display:none}
 
 /* Touch controls */
 #touchui{position:fixed;inset:0;z-index:6;pointer-events:none}
+#rtsPanel{position:fixed;z-index:7;width:172px;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:10px;background:#0a1418e0;border:1px solid #2e4a3c;overflow:auto;font:600 12px system-ui,sans-serif;color:#d6f5dc;user-select:none;-webkit-user-select:none}   /* 戰局（RTS）：單位面板（參考鐵鏽戰爭） */
+#rtsPanel button{font:inherit;color:#8dff9f;background:#1a2622;border:1px solid #3a5446;border-radius:6px;padding:6px 6px;cursor:pointer;touch-action:manipulation}
+#rtsPanel button:disabled{color:#6d7d74;cursor:default;opacity:.75}
+#rtsCount{text-align:center;color:#a9c9b2;font-size:11px}
+#rtsGroups{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#rtsGroups:empty{display:none}
+#rtsPanel .rts-grp{position:relative;display:flex;flex-direction:column;align-items:center;gap:0;padding:2px 2px 1px;color:#e6ffe9;min-width:0}
+#rtsPanel .rts-grp img{width:38px;height:38px;object-fit:contain}
+#rtsPanel .rts-grp em{position:absolute;right:3px;top:1px;font-style:normal;font-size:11px;color:#8dff9f;text-shadow:0 0 3px #000,0 0 3px #000}
+#rtsPanel .rts-grp span{max-width:100%;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rtsInfo{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;padding:2px 2px}
+.rts-row{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;line-height:1.35}
+.rts-row.half{grid-column:auto}
+.rts-row b{color:#7fae8c;font-weight:600;flex:none}
+.rts-row span{min-width:0;color:#e8fff0}
+.rts-row i{flex:1 0 100%;height:4px;border-radius:2px;background:linear-gradient(90deg,#55e07a calc(var(--f)*100%),#253a2e 0)}
+.rts-row i.low{background:linear-gradient(90deg,#ff7a6a calc(var(--f)*100%),#3a2a26 0)}
+.rts-btns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#rtsPanel .rts-btns button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px}
+#rtsPanel .rts-btns small{font-size:10px;color:#a9c9b2}
+#rtsAuto b{color:#8a958f}
+#rtsAuto.on b{color:#8dff9f}
+#rtsAuto.mix b{color:#ffd76a}
+@media (max-height:460px){#rtsPanel{width:150px;font-size:11px;gap:4px;padding:5px}#rtsPanel .rts-grp img{width:28px;height:28px}#rtsPanel .rts-grp span{display:none}#rtsPanel button{padding:4px 5px}#rtsCount{font-size:10px}}
 body.rts canvas{cursor:default!important}
 body.rts #touchui,body.rts #hudHp,body.rts #dodgeBlock,body.rts #ammoBlock,body.rts #skillBtn,body.rts #subBtn,body.rts #effects,body.rts #swapBtn,body.rts #expandBtn{display:none!important}   /* 戰局（RTS）：沒有操控的人形，藏起人形的 HUD 和觸控按鈕 */
 body:not(.touch) #touchui{display:none}
@@ -444,6 +468,16 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
 
 <div id="stage"><canvas id="game" aria-label="人形訓練場遊戲畫面"></canvas></div>
 
+<div id="rtsPanel" hidden>
+  <div id="rtsCount">已選取 0 / 0</div>
+  <button id="rtsDesel" type="button">取消選擇所有</button>
+  <div id="rtsGroups"></div>
+  <div id="rtsInfo"></div>
+  <div class="rts-btns">
+    <button id="rtsAuto" type="button" title="選取的單位交戰時會不會自己放技能">技能自動<b id="rtsAutoV">開</b></button>
+    <button id="rtsExp" type="button" disabled title="尚未開放">擴編<small id="rtsExpV">零件 0</small></button>
+  </div>
+</div>
 <div id="hud" hidden>
   <div id="effects" aria-label="身上的效果"></div>
   <div id="testPanel" hidden><b>測試工具</b><div id="testBtns"></div></div>
@@ -6587,8 +6621,8 @@ function vsFighterTick(f, dt) {
   if (f.debuffT > 0) f.debuffT = Math.max(0, f.debuffT - dt);
   if (f.castT > 0) f.castT = Math.max(0, f.castT - dt);
   painPassive(f);
-  if (!f.nightAlly) { tickEffects(f, dt); for (const c of f.clones) tickEffects(c, dt); }   // 夜戰隊友的效果由主迴圈處理
-  if (!f.nightAlly) { tickSakura(f, dt); for (const c of f.clones) tickSakura(c, dt); }
+  if (!f.nightAlly && !f.rts) { tickEffects(f, dt); for (const c of f.clones) tickEffects(c, dt); }   // 夜戰隊友的效果由主迴圈處理
+  if (!f.nightAlly && !f.rts) { tickSakura(f, dt); for (const c of f.clones) tickSakura(c, dt); }
   tickHunt(f, dt); for (const c of f.clones) tickHuntClone(c, dt);
   if (f.vsTeam !== vs.myTeam) for (const u of [f, ...f.clones]) if (u.gold && u.gold.length) { for (const g of u.gold) g.t -= dt; u.gold = u.gold.filter((g) => g.t > 0); }   // 敵隊的金盾（友隊由 tickGold 處理）
   if (f.reloadT > 0) {
@@ -7130,7 +7164,7 @@ function vsThink(f) {
   }
   if (push && plan.scout === f) goal = vsScoutGoal(f, plan, vis, dirX, med);   // 偵察兵：搜索／回報／撤回（壓過其他走位）
   if (gameTime < (f.detourUntil || 0)) goal = f.detour;   // 卡住時的繞路點
-  if (vs.night) goal = nightLeash(f, tgt, goal);   // 夜戰隊友：跟著玩家
+  if (vs.night) goal = f.rts ? rtsLeash(f, tgt, goal) : nightLeash(f, tgt, goal);   // 戰局（RTS）：走位照玩家的指令   // 夜戰隊友：跟著玩家
   if (goal) { goal.x = clamp(goal.x, -MAPGEN.hw + 60, MAPGEN.hw - 60); goal.y = clamp(goal.y, -MAPGEN.hh + 60, MAPGEN.hh - 60); }
   f.goal = goal;
   if (!tgt && f.ammo < magOf(f)) vsReload(f);   // 沒有敵人時先把彈匣補滿
@@ -7289,6 +7323,7 @@ function vsClonesTick(f, dt) {
 function vsMaybeSkill(f, tgt, vis, force) {
   const D = f.def, sk = D.skill;
   if (!sk || f.buffT > 0 || f.skillCd > 0 || f.armed) return;
+  if (f.rts && f.rtsAuto === false && !force) return;   // 戰局（RTS）：技能自動關掉
   if (force && !tgt) { const R = sk.throwRange || 200; tgt = { x: f.x + Math.cos(f.angle) * R, y: f.y + Math.sin(f.angle) * R, T: { armor: 0 } }; }   // 玩家操控：朝瞄準方向
   const E = f.level === 'elite' ? (VS_ELITE[D.id] || VS_ELITE_DEFAULT) : null, mag = D.weapon.magazine;
   const dist = tgt ? Math.hypot(tgt.x - f.x, tgt.y - f.y) : Infinity, inRange = force || dist <= vsRange(D);
@@ -13229,6 +13264,7 @@ function syncGodBtn() { const g = $('godBtn'); if (!g) return; if (!g.hidden) g.
 function setState(s) {
   if (s !== 'play') typStopAll();   // 離開遊戲畫面／暫停：激光音效停止
   state = s; syncGodBtn();
+  if (s !== 'play' && s !== 'pause') $('rtsPanel').hidden = true;   // 戰局（RTS）的單位面板
   menu.hidden = s !== 'menu'; pauseEl.hidden = s !== 'pause'; overEl.hidden = s !== 'over';
   hud.hidden = !(s === 'play' || s === 'pause'); touchui.hidden = !(s === 'play');
   canvas.style.cursor = (s === 'play' && !isTouch()) ? 'none' : 'default';
@@ -14990,7 +15026,7 @@ function beginGame() {
   drillMode = false;
   MAPGEN = phase && phase.collapse ? genCollapseMap1() /* 每場重新產生：深坑、彈坑會動態加進地圖 */ : phase && phase.drill ? (DRILL_MAP || (DRILL_MAP = genDrillMap())) : phase && phase.versus ? (VS_MAPS[vsMapId()] || (VS_MAPS[vsMapId()] = genVersusMap(vsMapId()))) : phase && phase.train ? TRAIN_MAP : phase && phase.night ? NIGHT_MAP : BATTLE_MAP; miniCanvas = null;
   if (!(phase && phase.bigmap) || (phase && phase.night)) capPoints = [];   // 不是大地圖：不留上一場戰局的佔領點（之前去別的模式還會看到旗子）
-  document.body.classList.remove('rts'); rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null;   // 離開戰局（RTS）：清掉框選、隱藏 HUD 的狀態
+  document.body.classList.remove('rts'); rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null; rtsPanKey = ''; rtsLastTap = null; $('rtsPanel').hidden = true;   // 離開戰局（RTS）：清掉框選、隱藏 HUD 的狀態
   if (phase && phase.drill) drillKidsReset();   // 演習地圖會重複使用：小將每場重新載入、重新抽
   nightReset();   // 依模式換地圖
   vs = null; aiAllies = []; vsNades = []; vsShells = [];
@@ -16424,13 +16460,15 @@ function setZoom(v) { userZoom = clamp(v, ZOOM_MIN, ZOOM_MAX); store.set('rxxlc-
 
 /* ───────── 戰局：RTS 上帝視角 ─────────
    不操控人形：本人（player）只當鏡頭的錨點（不畫、不開火、不佔領）。我方 7 個人形單位（rtsUnits，放在 clones 裡、c.rts）。
-   電腦：左鍵點單位＝選它；左鍵按住拖曳＝框選（框到空的＝取消選取）；有選取時左鍵點地面＝移動過去（排成小隊形）；右鍵拖曳＝移動畫面；WASD／方向鍵也能移動畫面；滾輪縮放
+   電腦：左鍵點單位＝選它；左鍵按住拖曳＝框選（框到空的＝取消選取）；有選取時左鍵點地面＝移動過去（排成小隊形）；右鍵拖曳／WASD＝移動畫面；滾輪縮放
    手機：點單位＝選它；有選取時點地面＝移動；單指拖曳＝移動畫面；兩指按住＝以兩個按壓點為對角框選（放開時選定）
-   雙擊左鍵：先空著
+   快速雙擊地面＝攻擊移動（黃色路徑）：路上「鎖敵範圍＋50」內有敵人就先去打，打完再繼續走；一般移動（綠色）邊走邊打、不改道；待命時打鎖敵範圍內的敵人（離待命點最多 160）
+   交戰：用 AI 人形的戰鬥（vsFighterTick，走位由 rtsLeash 決定）；技能自動（c.rtsAuto，預設開）關掉就不放技能
+   左上小地圖下面：單位面板（參考鐵鏽戰爭）——取消選擇所有、各人形 ×數量、生命等狀態、技能自動、擴編（要花零件，先設 0、還沒開放）
    移動：粗格 A*（RTS.cell）＋看得到就直走（navLine）；卡住 1 秒重新尋路 */
-const RTS = { units: 7, cell: 80, maxNodes: 60000, panKey: 900, drag: 6, tapR: 26 };
+const RTS = { units: 7, cell: 80, maxNodes: 60000, panKey: 900, drag: 6, tapR: 26, dbl: 320, dblR: 40, atkPlus: 50, keep: 150, idleLeash: 160, expandCost: 0, panelEvery: 0.2 };
 const rtsOn = () => state === 'play' && bigMap() && selectedLevel === 'battle' && !drillMode;
-let rtsSel = [], rtsBox = null, rtsMarks = [], rtsPtr = new Map(), rtsPan = null, rtsGrid = null;
+let rtsSel = [], rtsBox = null, rtsMarks = [], rtsPtr = new Map(), rtsPan = null, rtsGrid = null, rtsLastTap = null, rtsPanT = 0, rtsPanKey = '';
 const rtsUnits = () => clones.filter((c) => c.rts && c.hp > 0);
 function rtsBegin() {
   rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null; rtsGrid = new Map();
@@ -16438,9 +16476,11 @@ function rtsBegin() {
   const list = [cfg]; while (list.length < RTS.units && pool.length) list.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   list.forEach((D, i) => {
     const a = (i / list.length) * Math.PI * 2, x = b.x + Math.cos(a) * 160, y = b.y + Math.sin(a) * 120;
-    ensurePack(packOf(D.assets)).then(() => {
+    Promise.all([ensurePack(packOf(D.assets)), ensureClass(D.weapon.class).catch(() => {})]).then(() => {
       if (!rtsOn()) return;
-      const c = drillMakeClone(D, x, y); Object.assign(c, { rts: true, hp: D.maxHp, maxHp: D.maxHp, faceLeft: false, angle: 0, invT: 0, path: null });
+      const c = makePlayer(D); c.x = x; c.y = y;   // 跟 AI 隊友一樣的完整人形（交戰時用 AI 的戰鬥）
+      Object.assign(c, { clone: true, rts: true, rtsAuto: true, slot: CLONE_SLOTS[i % CLONE_SLOTS.length], faceLeft: false, angle: 0, invT: 0, path: null, hold: { x, y }, trail: [] });
+      clones.push(c);
     }).catch(() => {});
   });
   player.invT = 1e9; player.effects = []; aegisT = 0; renderEffects(true);   // 錨點不是人形：清掉身上的效果
@@ -16479,25 +16519,66 @@ function rtsPath(u, tx, ty) {
   while (i < pts.length) { let j = i; for (let k = pts.length - 1; k > i; k--) if (navLine(ax, ay, pts[k].x, pts[k].y, rc)) { j = k; break; } out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1; }
   return out;
 }
-function rtsOrder(units, x, y) {   // 移動指令：排成小方陣（每排最多 4 人、間距 70），各自尋路
+function rtsOrder(units, x, y, atk) {   // 移動指令：排成小方陣（每排最多 4 人、間距 70），各自尋路；atk＝攻擊移動（黃色）
   const n = units.length, cols = Math.min(4, n), sp = 70;
   units.forEach((u, i) => {
     const r = Math.floor(i / cols), c = i % cols, w = Math.min(cols, n - r * cols);
     const tx = x + (c - (w - 1) / 2) * sp, ty = y + r * sp * 0.8;
-    u.goal = { x: tx, y: ty }; u.path = rtsPath(u, tx, ty); u.stuckT = 0; u.lastD = 1e9;
+    Object.assign(u, { dest: { x: tx, y: ty }, path: rtsPath(u, tx, ty), stuckT: 0, repath: 0, amove: !!atk, engaged: false, hold: null });
   });
-  rtsMarks.push({ x, y, t: 0.7 });
+  rtsMarks = rtsMarks.filter((m) => m.t < 0.55 || Math.hypot(m.x - x, m.y - y) > 60);   // 雙擊：換成黃色標記
+  rtsMarks.push({ x, y, t: 0.7, atk: !!atk });
+}
+const rtsAlive = (e) => !!e && enemies.includes(e) && e.hp > 0 && !e.dead && !e.dummy;
+function rtsFoeNear(c, R) {   // R 內最近、看得到的敵人
+  let best = null, bd = R;
+  for (const e of enemies) { if (!rtsAlive(e)) continue; const d = Math.hypot(e.x - c.x, e.y - c.y); if (d < bd && !losBlocked(c.x, c.y, e.x, e.y)) { bd = d; best = e; } }
+  return best;
+}
+// 交戰時 AI 算出來的走位 → 照指令限制：一般移動照路點走；攻擊移動＝去打；待命＝離待命點最多 idleLeash
+function rtsLeash(f, tgt, goal) {
+  const P = f.path, h = f.hold || f;
+  if (f.engaged) return goal || (f.rtsFoe ? { x: f.rtsFoe.x, y: f.rtsFoe.y } : null);
+  if (P && P.length) return { x: P[0].x, y: P[0].y };
+  if (tgt && goal) { const gx = goal.x - h.x, gy = goal.y - h.y, gd = Math.hypot(gx, gy), R = RTS.idleLeash; return gd > R ? { x: h.x + gx / gd * R, y: h.y + gy / gd * R } : goal; }
+  return Math.hypot(f.x - h.x, f.y - h.y) > 40 ? { x: h.x, y: h.y } : null;
+}
+function rtsFight(c, dt) {   // 跟夜戰隊友一樣，借用 AI 人形的戰鬥（射擊、換彈、閃避、技能）
+  const V0 = vs; vs = NIGHT_VS;
+  try {
+    Object.assign(c, { vsTeam: 'blue', level: 'normal', parts: 0, reloadT: c.reload || 0 });
+    for (const [k, v] of [['clones', []], ['seed', Math.random() * 100], ['flankSide', 1], ['flankT', 0], ['thinkT', 0], ['rollT', 0], ['evadeT', 0], ['atkDownT', 0], ['debuffT', 0], ['castT', 0], ['stuckT', 0], ['prone', 0], ['marks', 0], ['stacks', 0], ['birds', 0], ['birdT', 0]]) if (c[k] == null) c[k] = v;
+    if (c.def.skill && c.def.skill.modes && c.mode == null) c.mode = Object.keys(c.def.skill.modes)[0];
+    vsFighterTick(c, dt);
+    c.reload = c.reloadT; c.curSpeed = c.moving ? c.def.speed : 0; c.backward = c.moving && Math.cos(c.angle - c.moveAngle) < 0;
+  } finally { vs = V0; }
 }
 function rtsUnitTick(c, dt) {
+  const P = c.path, lock = c.def.lockRange || 300;
+  while (P && P.length && Math.hypot(P[0].x - c.x, P[0].y - c.y) < (P.length === 1 ? (c.rtsFoe ? 80 : 6) : (c.rtsFoe ? 72 : 24))) P.shift();
+  if (P && !P.length) { c.path = null; c.hold = { x: c.x, y: c.y }; c.amove = false; c.engaged = false; }
+  const moving = !!(c.path && c.path.length);
+  // 攻擊移動：鎖敵範圍＋50 內有敵人 → 先去打（離開鎖敵範圍＋150 才放掉，打完重新尋路回原本的終點）
+  if (c.amove && moving) {
+    const was = c.engaged, old = c.rtsFoe, keepOld = was && rtsAlive(old) && Math.hypot(old.x - c.x, old.y - c.y) < lock + RTS.keep;   // 交戰中：同一個敵人打到死（或拉開到鎖敵＋150）
+    const foe = keepOld ? old : rtsFoeNear(c, lock + RTS.atkPlus);
+    c.engaged = !!foe; c.rtsFoe = foe;
+    if (was && !foe && c.dest) { c.path = rtsPath(c, c.dest.x, c.dest.y); c.stuckT = 0; }
+  } else { c.engaged = false; c.rtsFoe = rtsFoeNear(c, lock + RTS.keep); }
+  if (c.rtsFoe) { rtsFight(c, dt); return; }   // 附近有敵人：交戰（走位照指令限制）
+  c.target = null; c.firing = false;
   c.invT = Math.max(0, (c.invT || 0) - dt); c.shot = Math.max(0, (c.shot || 0) - dt); c.aiming = false; c.rest = !c.moving;
-  const P = c.path;
-  while (P && P.length && Math.hypot(P[0].x - c.x, P[0].y - c.y) < (P.length === 1 ? 6 : 24)) P.shift();
-  if (!P || !P.length) { c.path = null; c.moving = false; c.curSpeed = 0; return; }
-  const p = P[0], dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy), sp = (c.def.speed || 200) * dt, x0 = c.x, y0 = c.y;
+  if (c.buffT > 0) { c.buffT -= dt; if (c.buffT <= 0) { const V0 = vs; vs = NIGHT_VS; try { vsSkillEnd(c); } finally { vs = V0; } } } else c.skillCd = Math.max(0, (c.skillCd || 0) - dt);
+  if (c.reload > 0) { c.reload = c.reloadT = Math.max(0, c.reload - dt); if (c.reload <= 0) c.ammo = magOf(c); }   // 換彈到一半離開交戰：照樣換完
+  if (!moving) {   // 待命：離待命點太遠（打完仗）就走回去
+    const h = c.hold || (c.hold = { x: c.x, y: c.y }), d = Math.hypot(h.x - c.x, h.y - c.y);
+    if (d > 40) { c.dest = { x: h.x, y: h.y }; c.path = rtsPath(c, h.x, h.y); } else { c.moving = false; c.curSpeed = 0; return; }
+  }
+  const p = c.path[0], dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy) || 1, sp = (c.def.speed || 200) * dt, x0 = c.x, y0 = c.y;
   moveWithCover(c, dx / d * Math.min(d, sp), dy / d * Math.min(d, sp)); keepInMap(c);
   c.moving = true; c.moveAngle = c.angle = Math.atan2(dy, dx); c.faceLeft = dx < 0; c.backward = false; c.curSpeed = c.def.speed;
   // 卡住：1 秒幾乎沒前進 → 重新尋路；再卡就放棄這個指令
-  if (Math.hypot(c.x - x0, c.y - y0) < sp * 0.2) { if ((c.stuckT = (c.stuckT || 0) + dt) > 1) { c.stuckT = 0; c.repath = (c.repath || 0) + 1; c.path = c.repath > 3 ? null : rtsPath(c, c.goal.x, c.goal.y); } }
+  if (Math.hypot(c.x - x0, c.y - y0) < sp * 0.2) { if ((c.stuckT = (c.stuckT || 0) + dt) > 1) { c.stuckT = 0; c.repath = (c.repath || 0) + 1; const g = c.dest || c.hold; c.path = c.repath > 3 || !g ? null : rtsPath(c, g.x, g.y); if (!c.path) c.hold = { x: c.x, y: c.y }; } }
   else { c.stuckT = 0; c.repath = 0; }
 }
 function rtsTick(dt, dx, dy) {   // 鏡頭：WASD／方向鍵移動錨點
@@ -16507,6 +16588,7 @@ function rtsTick(dt, dx, dy) {   // 鏡頭：WASD／方向鍵移動錨點
   player.x = clamp(player.x, -MAPGEN.hw, MAPGEN.hw); player.y = clamp(player.y, -MAPGEN.hh, MAPGEN.hh);
   rtsSel = rtsSel.filter((u) => u.hp > 0 && clones.includes(u));
   for (const m of rtsMarks) m.t -= dt; rtsMarks = rtsMarks.filter((m) => m.t > 0);
+  if ((rtsPanT -= dt) <= 0) { rtsPanT = RTS.panelEvery; rtsPanel(); }
 }
 function rtsPanBy(sx0, sy0, sx1, sy1) {   // 拖曳畫面：滑鼠下的地面點跟著手指走
   const a = unproj(sx0, sy0), b = unproj(sx1, sy1), ddx = a.x - b.x, ddy = a.y - b.y;
@@ -16523,8 +16605,12 @@ function rtsBoxSelect(x0, y0, x1, y1) {
 }
 function rtsTap(sx, sy) {   // 點一下：點到單位＝選它；有選取時點地面＝移動
   const u = rtsUnitAt(sx, sy);
-  if (u) { rtsSel = [u]; return; }
-  if (rtsSel.length) { const w = unproj(sx, sy); rtsOrder(rtsSel, w.x, w.y); }
+  if (u) { rtsSel = [u]; rtsLastTap = null; rtsPanel(); return; }
+  if (!rtsSel.length) return;
+  // 快速雙擊地面（間隔 < 0.32 秒、兩點相距 < 40）＝攻擊移動：把第一下的移動改成黃色
+  const now = performance.now(), L = rtsLastTap, dbl = !!L && now - L.t < RTS.dbl && Math.hypot(sx - L.x, sy - L.y) < RTS.dblR;
+  rtsLastTap = dbl ? null : { t: now, x: sx, y: sy };
+  const w = unproj(dbl ? L.x : sx, dbl ? L.y : sy); rtsOrder(rtsSel, w.x, w.y, dbl);
 }
 function rtsInMini(e) {
   const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, m = miniRect();
@@ -16578,15 +16664,73 @@ canvas.addEventListener('pointerup', rtsUp, { capture: true });
 canvas.addEventListener('pointercancel', rtsUp, { capture: true });
 function rtsDrawGround() {   // 選取的單位：腳下綠圈；移動指令：地上的標記
   for (const u of rtsSel) { const q = proj(u.x, u.y); ground(q, u.x, u.y); ctx.strokeStyle = 'rgba(120,255,150,0.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(u.x, u.y, u.r + 10, u.r + 10, 0, 0, Math.PI * 2); ctx.stroke();
-    if (u.path && u.path.length) { const g = u.path[u.path.length - 1]; ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(120,255,150,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(u.x, u.y); for (const p of u.path) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.setLineDash([]); } }
-  for (const m of rtsMarks) { const q = proj(m.x, m.y), k = m.t / 0.7; ground(q, m.x, m.y); ctx.strokeStyle = 'rgba(120,255,150,' + k + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(m.x, m.y, 14 + 26 * (1 - k), 0, Math.PI * 2); ctx.stroke(); }
+    ctx.setLineDash([6, 8]); ctx.lineWidth = 2;
+    if (u.engaged && u.rtsFoe) { ctx.strokeStyle = 'rgba(255,120,90,0.6)'; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.rtsFoe.x, u.rtsFoe.y); ctx.stroke(); }   // 攻擊移動途中去打的敵人
+    if (u.path && u.path.length) { ctx.strokeStyle = u.amove ? 'rgba(255,215,70,0.7)' : 'rgba(120,255,150,0.35)'; ctx.beginPath(); ctx.moveTo(u.x, u.y); for (const p of u.path) ctx.lineTo(p.x, p.y); ctx.stroke(); }   // 攻擊移動＝黃色路徑
+    ctx.setLineDash([]); }
+  for (const m of rtsMarks) { const q = proj(m.x, m.y), k = m.t / 0.7; ground(q, m.x, m.y); ctx.strokeStyle = (m.atk ? 'rgba(255,215,70,' : 'rgba(120,255,150,') + k + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(m.x, m.y, 14 + 26 * (1 - k), 0, Math.PI * 2); ctx.stroke(); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-function rtsDrawHud() {   // 框選的方框＋左下角已選取數量
+function rtsDrawHud() {   // 框選的方框（已選取數量改到單位面板）
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (rtsBox) { const l = Math.min(rtsBox.x0, rtsBox.x1), t = Math.min(rtsBox.y0, rtsBox.y1), w = Math.abs(rtsBox.x1 - rtsBox.x0), h = Math.abs(rtsBox.y1 - rtsBox.y0); ctx.fillStyle = 'rgba(120,255,150,0.12)'; ctx.fillRect(l, t, w, h); ctx.strokeStyle = 'rgba(120,255,150,0.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(l, t, w, h); }
-  ctx.font = '700 14px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(0,0,0,0.5)'; const s = '已選取 ' + rtsSel.length + ' / ' + rtsUnits().length; ctx.fillRect(12, H - 40, ctx.measureText(s).width + 16, 26); ctx.fillStyle = '#c8ffd2'; ctx.fillText(s, 20, H - 22);
 }
+/* 單位面板（參考鐵鏽戰爭）：放在小地圖下面。每 0.2 秒更新；選取的組成變了才重建人形列表 */
+function rtsPanel() {
+  const el = $('rtsPanel'); if (!el) return;
+  const show = rtsOn() && !mapOpen; if (el.hidden === show) el.hidden = !show; if (!show) return;
+  const m = miniRect(), cr = canvas.getBoundingClientRect();
+  el.style.left = Math.round(cr.left + m.x) + 'px'; el.style.top = Math.round(cr.top + m.y + m.size + 8) + 'px';
+  el.style.maxHeight = Math.max(120, Math.round(cr.bottom - (cr.top + m.y + m.size + 8) - 10)) + 'px';
+  const sel = rtsSel, all = rtsUnits(), groups = new Map();
+  for (const u of sel) { const g = groups.get(u.def) || []; g.push(u); groups.set(u.def, g); }
+  $('rtsCount').textContent = '已選取 ' + sel.length + ' / ' + all.length;
+  $('rtsDesel').disabled = !sel.length;
+  const key = [...groups].map(([D, g]) => D.id + ':' + g.length).join(',');
+  if (key !== rtsPanKey) {
+    rtsPanKey = key; const box = $('rtsGroups'); box.textContent = '';
+    for (const [D, g] of groups) {
+      const b = document.createElement('button'); b.className = 'rts-grp'; b.title = '只選取 ' + D.name;
+      const im = document.createElement('img'); im.alt = ''; const src = previewOf(D); if (src) im.src = src;
+      const t = document.createElement('span'); t.textContent = D.name; const k = document.createElement('em'); k.textContent = '×' + g.length;
+      b.append(im, k, t); tapBtn(b, () => { rtsSel = rtsSel.filter((u) => u.def === D); rtsPanel(); }); box.append(b);
+    }
+  }
+  const info = $('rtsInfo'), rows = [];
+  if (!sel.length) rows.push(['', '點單位或拖曳框選；雙擊地面＝攻擊移動']);
+  else {
+    const hp = sel.reduce((s, u) => s + Math.max(0, u.hp), 0), mh = sel.reduce((s, u) => s + u.maxHp, 0), sh = sel.reduce((s, u) => s + (u.shield || 0), 0);
+    rows.push(['生命', Math.ceil(hp) + ' / ' + Math.round(mh) + (sh > 0 ? '（護盾 ' + Math.round(sh) + '）' : ''), hp / mh]);
+    if (sel.length === 1) {
+      const u = sel[0], D = u.def, sk = D.skill;
+      rows.unshift(['', D.name]);
+      rows.push(['護甲', D.armor ? D.armor.value : 0, null, 1], ['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['射程', Math.round(vsRange(D)), null, 1]);
+      rows.push(['彈藥', u.reload > 0 ? '換彈中 ' + u.reload.toFixed(1) + ' 秒' : (u.ammo ?? D.weapon.magazine) + ' / ' + magOf(u)]);
+      if (sk) rows.push(['技能', (sk.name || '') + '・' + (u.buffT > 0 ? '生效中' : u.skillCd > 0 ? '冷卻 ' + Math.ceil(u.skillCd) + ' 秒' : '就緒')]);
+    }
+    const st = (u) => u.engaged || (u.rtsFoe && u.target) ? '交戰' : u.path && u.path.length ? (u.amove ? '攻擊移動' : '移動') : '待命', cnt = {};
+    for (const u of sel) cnt[st(u)] = (cnt[st(u)] || 0) + 1;
+    rows.push(['狀態', Object.entries(cnt).map(([k, n]) => sel.length > 1 ? k + ' ' + n : k).join('・')]);
+  }
+  info.textContent = '';
+  for (const [k, v, f, half] of rows) {
+    const r = document.createElement('div'); r.className = 'rts-row' + (half ? ' half' : '');
+    if (k) { const a = document.createElement('b'); a.textContent = k; r.append(a); }
+    const c = document.createElement('span'); c.textContent = v; r.append(c);
+    if (f != null) { const bar = document.createElement('i'); bar.style.setProperty('--f', clamp(f, 0, 1)); bar.className = f < 0.35 ? 'low' : ''; r.append(bar); }
+    info.append(r);
+  }
+  const on = sel.filter((u) => u.rtsAuto !== false).length, A = $('rtsAuto');
+  A.disabled = !sel.length; A.classList.toggle('on', !!sel.length && on === sel.length); A.classList.toggle('mix', on > 0 && on < sel.length);
+  $('rtsAutoV').textContent = !sel.length ? '—' : on === sel.length ? '開' : on ? '部分' : '關';
+  $('rtsExpV').textContent = '零件 ' + RTS.expandCost;
+}
+function rtsPanelInit() {
+  tapBtn($('rtsDesel'), () => { rtsSel = []; rtsPanel(); });
+  tapBtn($('rtsAuto'), () => { if (!rtsSel.length) return; const all = rtsSel.every((u) => u.rtsAuto !== false); for (const u of rtsSel) u.rtsAuto = !all; rtsPanel(); });   // 全部開著 → 全部關；否則全部開
+  tapBtn($('rtsExp'), () => {});   // 擴編：要花零件（先設 0），之後做好再開放
+}
+rtsPanelInit();
 
 function endStick() {
   stick.id = null; stick.x = stick.y = 0; stickRing.classList.remove('on');
