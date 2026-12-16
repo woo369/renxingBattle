@@ -12328,8 +12328,8 @@ function playShot(cls, vol = 1, key = cls, gap) {
    炮聲：車上＝艙內＋艙外合體、車外＝艙外（依距離變小聲）；之後接裝彈機的聲音，在填裝結束時剛好放完
    引擎：怠速／行進兩段無縫循環，依油門（V.thr）交叉淡化，行進越快音高稍微拉高；上車淡入、下車／暫停淡出
    引擎檔存「循環兩遍」：mp3 前後的編碼補白會讓開頭位移，所以用中間那一段當循環區 */
-const VEH_SFX = {"abr_shot_in":"assets/sfx_abr_shot_in.mp3","abr_shot_out":"assets/sfx_abr_shot_out.mp3","abr_load_in":"assets/sfx_abr_load_in.mp3","abr_load_out":"assets/sfx_abr_load_out.mp3","abr_eng_idle":"assets/sfx_abr_eng_idle.mp3","abr_eng_drive":"assets/sfx_abr_eng_drive.mp3","lo_kem_launch":"assets/sfx_lo_kem_launch.mp3","lo_kem_hit":"assets/sfx_lo_kem_hit.mp3","lo_eng_idle":"assets/sfx_lo_eng_idle.mp3","lo_eng_drive":"assets/sfx_lo_eng_drive.mp3","tg_shot_in":"assets/sfx_tg_shot_in.mp3","tg_shot_out":"assets/sfx_tg_shot_out.mp3","tg_load_in":"assets/sfx_tg_load_in.mp3","tg_eng_idle":"assets/sfx_tg_eng_idle.mp3","tg_eng_drive":"assets/sfx_tg_eng_drive.mp3"};
-const VEH_LOOP = { abr_eng_idle: 2.3, abr_eng_drive: 4.4, tg_eng_idle: 2.6, tg_eng_drive: 4.4, lo_eng_idle: 3.6, lo_eng_drive: 3.7 };   // 每段循環的實際長度（秒）
+const VEH_SFX = {"abr_shot_in":"assets/sfx_abr_shot_in.mp3","abr_shot_out":"assets/sfx_abr_shot_out.mp3","abr_load_in":"assets/sfx_abr_load_in.mp3","abr_load_out":"assets/sfx_abr_load_out.mp3","abr_eng_idle":"assets/sfx_abr_eng_idle.mp3","abr_eng_drive":"assets/sfx_abr_eng_drive.mp3","lo_kem_launch":"assets/sfx_lo_kem_launch.mp3","lo_kem_hit":"assets/sfx_lo_kem_hit.mp3","lo_eng_idle":"assets/sfx_lo_eng_idle.mp3","lo_eng_drive":"assets/sfx_lo_eng_drive.mp3","tg_shot_in":"assets/sfx_tg_shot_in.mp3","tg_shot_out":"assets/sfx_tg_shot_out.mp3","tg_load_in":"assets/sfx_tg_load_in.mp3","tg_eng_idle":"assets/sfx_tg_eng_idle.mp3","tg_eng_drive":"assets/sfx_tg_eng_drive.mp3","kv_shot_in":"assets/sfx_kv_shot_in.mp3","kv_shot_out":"assets/sfx_kv_shot_out.mp3","kv_load_in":"assets/sfx_kv_load_in.mp3","kv_eng_idle":"assets/sfx_kv_eng_idle.mp3","kv_eng_drive":"assets/sfx_kv_eng_drive.mp3"};
+const VEH_LOOP = { abr_eng_idle: 2.3, abr_eng_drive: 4.4, tg_eng_idle: 2.6, tg_eng_drive: 4.4, kv_eng_idle: 2.6, kv_eng_drive: 4.5, lo_eng_idle: 3.6, lo_eng_drive: 3.7 };   // 每段循環的實際長度（秒）
 const vehBuf = {};
 function loadVehSfx(a) {
   if (loadVehSfx.done || !a) return; loadVehSfx.done = true;
@@ -13625,7 +13625,7 @@ const VEH = {
      主砲之後再做（ammo 先空著、沒有機槍）；圖層同虎式（tg.pre＝圖片前綴 kv_） */
   kv2: { name: 'KV-2', sc: 0.30, ax: 294, ay: 284, r: 32, rx: 72, ry: 24, shadow: [88, 24], speed: 200, accel: 3.2, coast: 1.6, brake: 1.1, shk: 1.4, top: 282,
     piv: [285, 150], bp: [436, 83.5], ell: [378, 83.5, 46, 64.5], muzzle: [600, 77], elev: 15, dep: 5, depRear: 0, flip: 0.5, hatch: [305, 14], doll: 1, cut: 0.6, recoil: 12, range: 700, reload: 16,   // 砲塔翻面中心；ell＝D 形砲盾外緣的半橢圓（中心 x, y、橫半軸、縱半軸）：凸出的方塊＋砲管沿著橢圓滑動、轉到跟橢圓法線同方向（bp＝方塊靜止時貼著橢圓的點的參考位置；比圖上的位置往後 12px：方塊左緣稍微塞到 D 形砲盾底下，俯仰時角落才不會破圖（方塊本身還是在砲盾外面））；仰角 15°、俯角 5°（朝車尾被火箭擋住，俯角 0°）
-    trackEnd: [60, 262], hp: 1300, armor: 75, equipSlots: 1,
+    trackEnd: [60, 262], hp: 1300, armor: 75, equipSlots: 1, snd: 'kv', eng: ['kv_eng_idle', 'kv_eng_drive'],   // KV-2 自己的音效（實車錄音：怠速／行進引擎、車外開炮、車內開炮、裝彈）
     ammo: [{ id: 'of530', name: 'OF-530-GF', full: '高爆榴彈 OF-530-GF', icon: 'ammo_of530', sprite: 'veh_of530', len: 26, wid: 2.1, dmg: 750, ap: 10, blast: 225, splash: [400, 125], speed: 750, range: 700 },   // 預設 HE：爆炸範圍 225 內 750（穿甲值 10）；226～400 濺射 125
       { id: 'pb35', name: 'PB-35-GF', full: '被帽穿甲高爆彈 PB-35-GF', icon: 'ammo_pb35', sprite: 'veh_pb35', len: 26, wid: 2.1, dmg: 550, ap: 30, blast: 150, splash: [225, 50], speed: 1200, range: 700 }],   // APHE：爆炸範圍 150 內 550（穿甲值 30）；151～225 濺射 50；主砲填裝 16 秒、射程 700
     rk: { name: '火箭彈', pt: [92, 118], mag: 8, gap: 0.22, reload: 10, dmg: 100, ap: 10, blast: 70, range: 650, minR: 120, peak: 150, speed: 520, spread: 22 },   // 副武器：車尾火箭架（右鍵／Shift／閃避鍵）；只能朝車頭方向拋射、砲塔朝後不能發射；8 發、每 0.22 秒一發、填裝 10 秒、每發 100（範圍 70、穿甲值 10）；射擊死角（朝車尾／砲塔朝後）落點標示變灰
