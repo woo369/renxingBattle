@@ -17010,8 +17010,11 @@ function liuSupTick(c, dt) {
   let tgt = null, best = D.lockRange;
   for (const e of liuSupFoes()) { const d = Math.hypot(e.x - c.x, e.y - c.y); if (d < best && !losBlocked(c.x, c.y, e.x, e.y)) { best = d; tgt = e; } }
   c.target = tgt; c.aiming = !!tgt;
-  if (tgt) {   // 交戰：站著瞄準開火
+  if (tgt) {   // 交戰：站著瞄準開火；離本體太遠（> 450）就邊打邊往本體靠（劉氏能走射），太近不影響
     const A = Math.atan2(tgt.y - c.y, tgt.x - c.x); c.angle = A; c.faceLeft = Math.cos(A) < 0;
+    const px = player.x - c.x, py = player.y - c.y, dP = Math.hypot(px, py);
+    if (dP > 800) { const p = nightSpot(player.x + rand(-60, 60), player.y + rand(-60, 60), c.r); c.x = p.x; c.y = p.y; }
+    else if (dP > 450) { const sp = D.speed * (dP > 600 ? 1.15 : 1); if (!step(px / dP, py / dP, sp)) { const a0 = Math.atan2(py, px); for (const off of [0.7, -0.7, 1.4, -1.4]) if (step(Math.cos(a0 + off), Math.sin(a0 + off), sp)) break; } }
     if (c.cool <= 0 && c.ammo > 0 && !(c.reload > 0)) { c.firing = true; liuSupShoot(c, A); }
   } else {   // 沒有目標：跟回本體身後
     if (c.ammo < wp.magazine && !(c.reload > 0)) c.reload = c.reloadMax = wp.reload;   // 沒事先換彈
