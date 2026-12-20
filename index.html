@@ -14273,12 +14273,12 @@ const TANK_KITS = {
   kv2rk: { id: 'kv2rk', tank: 'kv2', name: '前進火箭套件', icon: 'kit_kv2rk', cd: 16,
     parts: [
       { id: 'barr', name: '火箭彈發射器', icon: 'kpart_kvrack', imgs: [['krk', [54, -110]]],
-        desc: '車頂發射架依發射架的角度小角度拋射 8 發火箭，鎖定 280～880 範圍內的目標（太近打不到），大幅度隨機散佈。每發造成範圍 50 的爆炸傷害 120、範圍 51～120 的濺射傷害 25，擊中的目標燃燒 3 秒。' },
+        desc: '車頂發射架依發射架的角度小角度拋射 8 發火箭，鎖定 300～880 範圍內的目標（太近打不到），大幅度隨機散佈。每發造成範圍 50 的爆炸傷害 120、範圍 51～120 的濺射傷害 25（爆炸彈，沒有穿甲值），擊中的目標燃燒 3 秒。' },
       { id: 'msl', name: '導彈發射裝置', icon: 'kpart_kvmsl', imgs: [],
-        desc: '前方那組發射管發射 2 枚追蹤導彈（側面的不發射），擊中造成範圍 30 的爆炸傷害 150，穿甲值 50。' },
+        desc: '前方那組發射管發射 4 枚追蹤導彈（側面的不發射），擊中造成範圍 30 的爆炸傷害 150，穿甲值 50。' },
     ],
-    barr: { out: [298.8, -87.1], ang: 12.4, n: 8, gap: 0.12, r0: 280, r1: 880, spread: 110, speed: 650, am: { blast: 50, dmg: 120, splash: [120, 25], ap: 10, burn: { time: 3, pct: 0.03 } } },
-    msl: { out: [[274.8, 70.6], [274.8, 84.1]], gap: 0.3, am: { guide: true, turn: 2.6, dmg: 150, ap: 50, blast: 30, speed: 450, range: 900, sprite: 'veh_gp125', len: 26, wid: 1.6 } } },
+    barr: { out: [298.8, -87.1], ang: 12.4, n: 8, gap: 0.12, r0: 300, r1: 880, spread: 110, speed: 650, am: { blast: 50, dmg: 120, splash: [120, 25], ap: 0, burn: { time: 3, pct: 0.03 } } },
+    msl: { out: [[274.8, 70.6], [274.8, 84.1]], n: 4, gap: 0.3, am: { guide: true, turn: 2.6, dmg: 150, ap: 50, blast: 30, speed: 450, range: 900, sprite: 'veh_gp125', len: 26, wid: 1.6 } } },
   abrguard: { id: 'abrguard', tank: 'abrams', name: '近衛套組', icon: 'kit_abrguard', cd: 16,
     parts: [
       { id: 'ciws', name: '密集陣快砲', icon: 'kpart_abrciws', ciws: true,
@@ -14397,8 +14397,8 @@ function drawKvMtSub(V, I) {   // 副砲塔（在主砲塔前面：砲管繞球�
   if (G) { ctx.save(); ctx.translate(S.piv[0], S.piv[1]); ctx.rotate(c.sel || 0); ctx.translate(-4 * (c.srec || 0), 0); ctx.drawImage(G, S.gun[1][0] - S.piv[0], S.gun[1][1] - S.piv[1]); ctx.restore(); }
   if (B) ctx.drawImage(B, S.body[1][0], S.body[1][1]);
 }
-/* KV-2「前進火箭套件」：車頂發射架（8 發小角度拋射火箭，280～880，大幅隨機散佈，爆炸＋濺射＋燃燒）＋導彈發射裝置（前方那組 2 枚追蹤導彈） */
-function kvRkFoe(V, B) {   // 發射架鎖定：鎖定的目標優先，否則砲塔朝向那一側、280～880 內最近的敵人（太近打不到）
+/* KV-2「前進火箭套件」：車頂發射架（8 發小角度拋射火箭，300～880，大幅隨機散佈，爆炸＋濺射＋燃燒）＋導彈發射裝置（前方那組 4 枚追蹤導彈） */
+function kvRkFoe(V, B) {   // 發射架鎖定：鎖定的目標優先，否則砲塔朝向那一側、300～880 內最近的敵人（太近打不到）
   const s = Math.sign(V.tsx) || 1, ok = (e) => howFoe(e) && (e.x - V.x) * s > 0 && Math.hypot(e.x - V.x, e.y - V.y) >= B.r0 && Math.hypot(e.x - V.x, e.y - V.y) <= B.r1;
   if (V.rider === player && lockedTarget && enemies.includes(lockedTarget) && ok(lockedTarget)) return lockedTarget;
   let best = null, bd = Infinity; for (const e of enemies) { if (!ok(e)) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d < bd) { bd = d; best = e; } }
@@ -14412,7 +14412,7 @@ function kvMslFoe(V, M) {   // 導彈：鎖定的目標優先，否則射程內�
 function kvRkUse(V, K) {
   const B = K.barr, M = K.msl, rt = kvRkFoe(V, B), mt = kvMslFoe(V, M);
   if (!rt && !mt) { V.equipCd = KIT_FAIL_CD; floatText(V.x, V.y - 100, '前進火箭：沒有目標', '#cfd8dc'); return; }   // 沒有目標＝釋放失敗：冷卻 2 秒
-  if (rt) V.rkQ = { tgt: rt, n: B.n, t: 0 }; else floatText(V.x, V.y - 120, '火箭：280～880 沒有目標', '#cfd8dc');
+  if (rt) V.rkQ = { tgt: rt, n: B.n, t: 0 }; else floatText(V.x, V.y - 120, '火箭：300～880 沒有目標', '#cfd8dc');
   if (mt) V.mslQ = { tgt: mt, i: 0, t: 0.15 };
   floatText(V.x, V.y - 100, '前進火箭', '#ffb347');
 }
@@ -14434,11 +14434,11 @@ function kvRkTick(V, K, dt) {
   if (W) { W.t -= dt;
     if (W.t <= 0) {
       if (!howFoe(W.tgt)) W.tgt = kvMslFoe(V, M);
-      const p = vehTurPt(V, ...M.out[W.i]), A = s > 0 ? 0 : Math.PI;   // 前方那組發射管：朝砲塔正前方射出，再轉向目標
+      const p = vehTurPt(V, ...M.out[W.i % M.out.length]), A = s > 0 ? 0 : Math.PI;   // 前方那組發射管：朝砲塔正前方射出，再轉向目標
       vehShots.push({ am: M.am, gx: p.x, gy: p.y, h: p.h, dx: Math.cos(A), dy: Math.sin(A), t: 0, d: 0, sabot: false, prox: false, tgt: W.tgt, pAcc: 0 });
       vehFx.push({ kind: 'flash', gx: p.x, gy: p.y, h: p.h, r: 8, life: 0.06, max: 0.06 }); for (let k = 0; k < 3; k++) vehFx.push({ kind: 'smoke', gx: p.x, gy: p.y, h: p.h, vx: rand(-60, -10) * s, vy: rand(-20, 20), vh: rand(5, 20), r: rand(4, 6), gr: 14, life: 0.8, max: 0.8, drag: 3 });
       playShot('RKT', 0.9, 'kvMsl', 0.05);
-      W.i++; W.t = M.gap; if (W.i >= M.out.length) V.mslQ = null;
+      W.i++; W.t = M.gap; if (W.i >= M.n) V.mslQ = null;   // 4 枚：前方兩個發射管輪流
     }
   }
 }
