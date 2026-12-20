@@ -13789,7 +13789,7 @@ const VEH = {
      tg.per＝履帶節距（圖片像素）；tg.cap＝每幀最多捲動半個節距左右（太快會像倒轉），spr／idl＝[中心 x, y, 半徑, 圖裡的中心 x, y] */
   tiger: { name: '虎式E型', sc: 0.30, ax: 275, ay: 271, r: 32, rx: 72, ry: 24, shadow: [88, 24], speed: 240, accel: 2.6, coast: 1.6, brake: 1.1, shk: 1.4, top: 269,
     piv: [250, 110], bp: [374, 84], muzzle: [630, 80], elev: 22, dep: 9, depRear: 1, flip: 0.5, hatch: [240, 26], doll: 1, cut: 0.6, recoil: 10, range: 700, reload: 6.5,   // 砲塔翻面中心；耳軸在砲塔正面（砲盾露在外面）；最大仰角 22°、俯角 9°，砲塔朝車尾時被排煙管擋住，俯角只剩 1°；人形艙口比砲塔頂再低、再靠後一點；翻面 0.5 秒
-    trackEnd: [24, 262], hp: 1200, equipSlots: 1, kits: ['tgheavy', null], snd: 'tg', eng: ['tg_eng_idle', 'tg_eng_drive'],   // 虎式自己的音效（實車錄音：怠速／行進引擎、車內開炮＋填裝、車外開炮）
+    trackEnd: [24, 262], hp: 1200, armor: 80, equipSlots: 1, kits: ['tgheavy', null], snd: 'tg', eng: ['tg_eng_idle', 'tg_eng_drive'],   // 虎式自己的音效（實車錄音：怠速／行進引擎、車內開炮＋填裝、車外開炮）
     ammo: [{ id: 'pzgr39', name: 'Pzgr.39 GF', full: '被帽穿甲高爆彈 Pzgr.39 GF', icon: 'ammo_pzgr39', sprite: 'veh_pzgr39', len: 20, wid: 1.6, dmg: 500, ap: 50, blast: 125, speed: 1500, range: 700 },   // 預設：撞到目標爆炸，範圍 125、傷害 500、穿甲值 50
       { id: 'pzgr40', name: 'Pzgr.40 GF', full: '硬芯穿甲彈 Pzgr.40 GF', icon: 'ammo_pzgr40', sprite: 'veh_pzgr40', len: 15, wid: 1.6, dmg: 400, ap: 100, speed: 2000, range: 700 }],   // 只打直接命中的目標；主砲填裝 6.5 秒、射程 700（沒有彈托） armor: 80, equipSlots: 1,
     mg: { name: '車身機槍', hull: true, piv: [452, 154.5], muzzle: [485, 154.5], dmg: 25, mag: 50, rate: 9, reload: 7, range: 600, speed: 720, elev: 15, dep: 10, recoil: 2.5, jitter: 0.04, arc: 0.35 },   // 車身球型槍座的機槍：裝在車身上（不跟砲塔翻面），只能朝車頭方向打（瞄準方向跟車頭的 cos > arc）；每發 25、50 發、每秒 9 發、填裝 7 秒
@@ -14305,7 +14305,7 @@ const TANK_KITS = {
       { id: 'aa', name: '四連裝防空機槍', icon: 'kpart_tgaa', imgs: [],
         desc: '裝在砲塔頂。技能啟動後鎖定最靠近自己的敵人開火 5 秒：4 根槍管每 0.25 秒輪流開火、各自填裝 0.5 秒，機砲子彈傷害 28、穿甲值 5。' },
     ],
-    aa: { gun: ['kaag', [62, -95]], piv: [169.2, -37.4], flipX: 169.2, muzzle: [[272.5, -91.3], [279.9, -76.3], [265.0, -59.9], [275.4, -47.9]], time: 5, gap: 0.25, reload: 0.5, dmg: 28, ap: 5, speed: 900, range: 700, elev: 30, dep: 10 } },
+    aa: { gun: ['kaag', [62, -95]], piv: [150, -33], flipX: 169.2, base: 27.5, muzzle: [[272.5, -91.3], [279.9, -76.3], [265.0, -59.9], [275.4, -47.9]], time: 5, gap: 0.25, reload: 0.5, dmg: 28, ap: 5, speed: 900, range: 700, elev: 17.5, dep: 37.5 } },   // 圖上槍管本來就上翹 27.5°：鎖定時往下轉把槍管放平再瞄（世界角度約 −10°～+45°）
   abrguard: { id: 'abrguard', tank: 'abrams', name: '近衛套組', icon: 'kit_abrguard', cd: 16,
     parts: [
       { id: 'ciws', name: '密集陣快砲', icon: 'kpart_abrciws', ciws: true,
@@ -14539,7 +14539,7 @@ function tgHeavyTick(V, K, dt) {
     c.t -= dt; c.gap -= dt; const tg = tgAaFoe(V, A);
     if (tg) {
       const sTur = Math.sign(V.tsx) || 1, m0 = vehTurPt(V, A.piv[0], A.piv[1]); wantX = Math.sign(tg.x - m0.x) * sTur || 1;
-      { const qm = proj(m0.x, m0.y), qe = proj(tg.x, tg.y), dx = Math.abs(qe.x - qm.x), dy = (qe.y - vehBodyH(tg) * 0.5 * qe.k) - (qm.y - m0.h * qm.k); wantEl = clamp(Math.atan2(dy, Math.max(1, dx)), -A.elev * DEG, A.dep * DEG); }
+      { const qm = proj(m0.x, m0.y), qe = proj(tg.x, tg.y), dx = Math.abs(qe.x - qm.x), dy = (qe.y - vehBodyH(tg) * 0.5 * qe.k) - (qm.y - m0.h * qm.k); wantEl = clamp(Math.atan2(dy, Math.max(1, dx)) + (A.base || 0) * DEG, -A.elev * DEG, A.dep * DEG); }
       if (c.gap < -A.gap) c.gap = -A.gap;   // 低幀率時一幀可以補開好幾槍（間隔照算），但不累積太多
       for (let i = c.bi % A.muzzle.length; c.gap <= 0; i = c.bi % A.muzzle.length) {
       if (!(gameTime - c.last[i] >= A.reload - 1e-6 && Math.abs(c.csx - wantX) < 0.1 && Math.abs(c.cel - wantEl) < 0.08 && Math.abs(V.tsx) >= 0.95)) break;
