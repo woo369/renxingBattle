@@ -14020,7 +14020,7 @@ function vehTick(dt) {
   // 砲塔：朝瞄準的那一邊（正左／正右）；換邊時寬度從 1 → 0 → −1
   const ctg = crewDrive ? crewTarget(V) : null;   // 駕駛員：主砲瞄最近的敵人
   const hs = V.faceLeft ? -1 : 1, A = ride ? player.angle : ctg ? Math.atan2(ctg.y - V.y, ctg.x - V.x) : (hs > 0 ? 0 : Math.PI), tf = V.equip && V.equip.lockTur ? hs : Math.cos(A) >= 0 ? 1 : -1;   // 多砲塔套件組：主砲塔固定朝車頭
-  V.tsx = tf > V.tsx ? Math.min(tf, V.tsx + 2 * dt / T.flip) : Math.max(tf, V.tsx - 2 * dt / T.flip);
+  V.tsx = V.equip && V.equip.lockTur ? tf : tf > V.tsx ? Math.min(tf, V.tsx + 2 * dt / T.flip) : Math.max(tf, V.tsx - 2 * dt / T.flip);   // 多砲塔套件組：主砲塔跟車身一起直接翻面（不慢一步）
   // 砲管的角度＝瞄準線在畫面上的角度（地面方向的 y 要乘 squash），砲管才會跟瞄準線平行
   const mC = ctg ? vehMuzzle(V) : null, Ag = ride ? vehClampA(V, vehAimA(V, vehMuzzle(V))) : ctg ? Math.atan2(ctg.y + (mC.h - vehBodyH(ctg) / 2) / VIEW3D.squash - mC.y, ctg.x - mC.x) : A;
   const face = V.tsx >= 0 ? 1 : -1, sa = Math.atan2(Math.sin(Ag) * VIEW3D.squash, Math.cos(Ag));
