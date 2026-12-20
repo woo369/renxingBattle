@@ -14259,14 +14259,14 @@ const TANK_KITS = {
     ],
     ac: { mount: ['kacm', [80, -49]], gun: ['kacg', [141, -41]], piv: [145.6, -22.5], muzzle: [274.8, -22.5], flipX: 130.6, rate: 4.8, time: 4, dmg: 50, speed: 900, range: 700, elev: 25, dep: 10 },
     rk: { out: [238.7, 39.0], n: 4, r: 700, gap: 0.16, speed: 560, peak: 70, spread: 28, am: { blast: 75, dmg: 120, ap: 20 } } },
-  kv2mt: { id: 'kv2mt', tank: 'kv2', name: '多砲塔套件組', icon: 'kit_kv2mt', cd: 16, hp: 200, lockTur: true, time: 12,
+  kv2mt: { id: 'kv2mt', tank: 'kv2', name: '多砲塔套件組', icon: 'kit_kv2mt', cd: 16, hp: 200, lockTur: true, aimLine: 1, time: 12,
     parts: [
       { id: 'roof', name: '車頂砲塔', icon: 'kpart_kvroof', imgs: [],
-        desc: '技能啟動後運作 12 秒：會自己轉向，對 700 範圍內最近的敵人發射榴彈砲，造成範圍 125 的爆炸傷害 80、範圍 126～200 的濺射傷害 25，填裝 4 秒。' },
+        desc: '技能啟動後可以操控 12 秒：轉向瞄準點、按開火鍵在 700 範圍內發射榴彈砲，造成範圍 125 的爆炸傷害 80、範圍 126～200 的濺射傷害 25，填裝 4 秒。' },
       { id: 'sub', name: '副砲塔', icon: 'kpart_kvsub', imgs: [],
-        desc: '技能啟動後運作 12 秒：朝車頭方向射擊最近的敵人，小口徑坦克炮命中造成 150 點傷害、穿甲值 10，填裝 2 秒。' },
+        desc: '技能啟動後可以操控 12 秒：朝車頭方向瞄準、按開火鍵射擊，小口徑坦克炮命中造成 150 點傷害、穿甲值 10，填裝 2 秒。' },
     ],
-    roof: { img: ['kroof', [220, -88]], flipX: 352.2, muzzle: [529.9, -20.6], reload: 4, r: 700, speed: 520, peak: 160, am: { blast: 125, dmg: 80, splash: [200, 25], ap: 10 } },
+    roof: { img: ['kroof', [220, -88]], flipX: 352.2, muzzle: [529.9, -20.6], reload: 4, r: 700, minR: 120, speed: 520, peak: 160, am: { blast: 125, dmg: 80, splash: [200, 25], ap: 10 } },
     sub: { body: ['ksubb', [355, 113]], gun: ['ksubg', [485, 128]], piv: [469.3, 148.7], muzzle: [576.1, 139.6], reload: 2, elev: 8, dep: 10,
       am: { dmg: 150, ap: 10, speed: 1300, range: 650, sprite: 'veh_pzgr39', len: 18, wid: 1.7 } } },
   abrguard: { id: 'abrguard', tank: 'abrams', name: '近衛套組', icon: 'kit_abrguard', cd: 16,
@@ -14310,32 +14310,44 @@ function kvMtFoe(V, r, front) {   // 最近的敵人（front：只找車頭那�
   return best;
 }
 function kvMtUse(V, K) {
-  if (!kvMtFoe(V, K.roof.r, false)) { V.equipCd = KIT_FAIL_CD; floatText(V.x, V.y - 100, '多砲塔：沒有目標', '#cfd8dc'); return; }   // 沒有目標＝釋放失敗：冷卻 2 秒
+  if (V.rider !== player && !kvMtFoe(V, K.roof.r, false)) { V.equipCd = KIT_FAIL_CD; floatText(V.x, V.y - 100, '多砲塔：沒有目標', '#cfd8dc'); return; }   // 沒有目標＝釋放失敗：冷卻 2 秒
   const c = V.mt || (V.mt = { csx: 1, sel: 0 }); c.t = K.time; c.rcd = 0.35; c.scd = 0.2; floatText(V.x, V.y - 100, '多砲塔啟動', '#ffb347');
+}
+function kvMtAim(V, K) {   // 玩家操控：瞄準點（準星／鎖定的敵人；手機：瞄準方向附近的敵人）；車頂砲塔落點限制在 minR～射程
+  const R = K.roof, a = vehMgAim(V, V) || { x: V.x + (V.faceLeft ? -300 : 300), y: V.y };
+  let dx = a.x - V.x, dy = a.y - V.y; const d = Math.hypot(dx, dy), dc = clamp(d, R.minR, R.r); dx *= dc / Math.max(1, d); dy *= dc / Math.max(1, d);
+  return { a, e: enemies.includes(a) ? a : null, lx: V.x + dx, ly: V.y + dy };
+}
+function kvMtSubShot(V, K, c, P) {   // 副砲塔的砲口與射擊方向（瞄準點在車頭那一側才打得到）
+  const S = K.sub, sq = VIEW3D.squash, ce = Math.cos(c.sel), se = Math.sin(c.sel), lx = S.muzzle[0] - S.piv[0], ly = S.muzzle[1] - S.piv[1];
+  const m = vehTurPt(V, S.piv[0] + lx * ce - ly * se, S.piv[1] + lx * se + ly * ce), z = P.e ? vehBodyH(P.e) / 2 : 0;
+  return { m, A: Math.atan2(P.a.y + (m.h - z) / sq - m.y, P.a.x - m.x), ok: (P.a.x - V.x) * (Math.sign(V.tsx) || 1) > 20 };
 }
 function kvMtTick(V, K, dt) {
   const c = V.mt || (V.mt = { csx: 1, sel: 0, t: 0 }), R = K.roof, S = K.sub; let wantX = 1, wantEl = 0;
   c.rrec = Math.max(0, (c.rrec || 0) - dt / 0.25); c.srec = Math.max(0, (c.srec || 0) - dt / 0.18);
   if (c.t > 0) {
     c.t -= dt; c.rcd -= dt; c.scd -= dt;
-    const rt = kvMtFoe(V, R.r, false);
+    const man = V.rider === player, P = man ? kvMtAim(V, K) : null, sq = VIEW3D.squash, fire = man && player.wantsFire;   // 玩家搭乘：自己瞄準、按開火鍵發射；駕駛員（AI）：自動
+    const rt = man ? { x: P.lx, y: P.ly } : kvMtFoe(V, R.r, false);
     if (rt) {   // 車頂砲塔：轉向目標 → 填裝好就拋射
       const pv = vehTurPt(V, R.flipX, R.muzzle[1]); wantX = Math.sign(rt.x - pv.x) * (Math.sign(V.tsx) || 1) || 1;
-      if (c.rcd <= 0 && Math.abs(c.csx - wantX) < 0.1 && Math.abs(V.tsx) >= 0.95) {
-        const m = vehTurPt(V, R.flipX + c.csx * (R.muzzle[0] - R.flipX), R.muzzle[1]), tx = rt.x + rand(-14, 14), ty = rt.y + rand(-10, 10), d = Math.hypot(tx - m.x, ty - m.y);
+      if ((man ? fire : true) && c.rcd <= 0 && Math.abs(c.csx - wantX) < 0.1 && Math.abs(V.tsx) >= 0.95) {
+        const m = vehTurPt(V, R.flipX + c.csx * (R.muzzle[0] - R.flipX), R.muzzle[1]), sp = man ? 0 : 1, tx = rt.x + rand(-14, 14) * sp, ty = rt.y + rand(-10, 10) * sp, d = Math.hypot(tx - m.x, ty - m.y);
         missiles.push({ team: 'p', sx: V.x, sy: V.y, h0: m.h, hx: m.x - V.x, tx, ty, t: 0, T: Math.max(0.6, d / R.speed), r: R.am.blast, am: R.am, lob: true, peak: R.peak, howShell: true });
         vehFx.push({ kind: 'flash', gx: m.x, gy: m.y, h: m.h, r: 12, life: 0.07, max: 0.07 }); for (let k = 0; k < 4; k++) vehFx.push({ kind: 'smoke', gx: m.x, gy: m.y, h: m.h, vx: rand(-60, 60), vy: rand(-30, 30), vh: rand(10, 40), r: rand(4, 7), gr: 16, life: 0.9, max: 0.9, drag: 3 });
         V.jolt = Math.max(V.jolt || 0, 0.4); if (!playShot('MCN', 0.8, 'MCN:q')) sfx.shot('grenade');
         c.rcd = R.reload; c.rrec = 1;
       }
     }
-    const st = kvMtFoe(V, S.am.range, true);
-    if (st) {   // 副砲塔：只朝車頭，砲管上下瞄
-      const sq = VIEW3D.squash, m0 = vehTurPt(V, ...S.piv), qm = proj(m0.x, m0.y), qe = proj(st.x, st.y);
-      wantEl = clamp(Math.atan2((qe.y - vehBodyH(st) * 0.5 * qe.k) - (qm.y - m0.h * qm.k), Math.max(1, Math.abs(qe.x - qm.x))), -S.elev * DEG, S.dep * DEG);
-      if (c.scd <= 0 && Math.abs(c.sel - wantEl) < 0.05 && Math.abs(V.tsx) >= 0.95) {
-        const ce = Math.cos(c.sel), se = Math.sin(c.sel), lx = S.muzzle[0] - S.piv[0], ly = S.muzzle[1] - S.piv[1];
-        const m = vehTurPt(V, S.piv[0] + lx * ce - ly * se, S.piv[1] + lx * se + ly * ce), A = Math.atan2(st.y + (m.h - vehBodyH(st) / 2) / sq - m.y, st.x - m.x);
+    const st = man ? P.a : kvMtFoe(V, S.am.range, true);
+    if (st && (!man || (st.x - V.x) * (Math.sign(V.tsx) || 1) > 20)) {   // 副砲塔：只朝車頭，砲管上下瞄
+      const m0 = vehTurPt(V, ...S.piv), qm = proj(m0.x, m0.y), qe = proj(st.x, st.y), z = man && !P.e ? 0 : vehBodyH(st) * 0.5;
+      wantEl = clamp(Math.atan2((qe.y - z * qe.k) - (qm.y - m0.h * qm.k), Math.max(1, Math.abs(qe.x - qm.x))), -S.elev * DEG, S.dep * DEG);
+      if ((man ? fire : true) && c.scd <= 0 && Math.abs(c.sel - wantEl) < 0.05 && Math.abs(V.tsx) >= 0.95) {
+        let m, A;
+        if (man) ({ m, A } = kvMtSubShot(V, K, c, P));
+        else { const ce = Math.cos(c.sel), se = Math.sin(c.sel), lx = S.muzzle[0] - S.piv[0], ly = S.muzzle[1] - S.piv[1]; m = vehTurPt(V, S.piv[0] + lx * ce - ly * se, S.piv[1] + lx * se + ly * ce); A = Math.atan2(st.y + (m.h - vehBodyH(st) / 2) / sq - m.y, st.x - m.x); }
         vehShots.push({ am: S.am, gx: m.x, gy: m.y, h: m.h, dx: Math.cos(A), dy: Math.sin(A), t: 0, d: 0, sabot: false, prox: false, tgt: null, pAcc: 0 });
         vehFx.push({ kind: 'flash', gx: m.x, gy: m.y, h: m.h, r: 9, life: 0.06, max: 0.06 }); vehFx.push({ kind: 'smoke', gx: m.x, gy: m.y, h: m.h, vx: rand(-30, 30), vy: rand(-15, 15), vh: rand(8, 20), r: 5, gr: 14, life: 0.7, max: 0.7, drag: 3 });
         if (!playShot('MCN', 0.7, 'MCN:q')) sfx.shot('rifle');
@@ -14344,6 +14356,19 @@ function kvMtTick(V, K, dt) {
     }
   }
   c.csx += clamp(wantX - c.csx, -dt / 0.3, dt / 0.3); c.sel += clamp(wantEl - c.sel, -dt * 1.5, dt * 1.5);
+}
+function drawKvMtAim(V) {   // 多砲塔啟動中（玩家搭乘）：副砲塔的瞄準火線＋車頂砲塔的落點圈（填裝好＝亮色，填裝中／射擊死角＝灰色）
+  const K = V.equip, c = V.mt; if (!K || !K.roof || !c || !(c.t > 0) || V.rider !== player) return;
+  const P = kvMtAim(V, K), R = K.roof, rok = !(c.rcd > 0), q = proj(P.lx, P.ly); ground(q, P.lx, P.ly);
+  ctx.setLineDash([8, 6]); ctx.lineDashOffset = -gameTime * 30; ctx.lineWidth = rok ? 2 : 1.4; ctx.strokeStyle = rok ? 'rgba(255,200,70,0.9)' : 'rgba(210,210,210,0.4)';
+  ctx.beginPath(); ctx.arc(P.lx, P.ly, R.am.blast, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(P.lx - 7, P.ly); ctx.lineTo(P.lx + 7, P.ly); ctx.moveTo(P.lx, P.ly - 7); ctx.lineTo(P.lx, P.ly + 7); ctx.stroke();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const s = kvMtSubShot(V, K, c, P), sok = s.ok && !(c.scd > 0), L = K.sub.am.range, m = s.m;
+  if (!s.ok) return;
+  ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -gameTime * 40; ctx.lineWidth = sok ? 1.6 : 1.2; ctx.strokeStyle = sok ? 'rgba(255,220,120,0.8)' : 'rgba(210,210,210,0.3)';
+  ctx.beginPath(); for (let i = 0; i <= 20; i++) { const t = L * i / 20, qq = proj(m.x + Math.cos(s.A) * t, m.y + Math.sin(s.A) * t), y = qq.y - m.h * qq.k; i ? ctx.lineTo(qq.x, y) : ctx.moveTo(qq.x, y); }
+  ctx.stroke(); ctx.restore();
 }
 function drawKvMtRoof(V, I) {   // 車頂砲塔（砲塔組座標；畫在人形和主砲塔之前：底部被砲塔頂蓋住一點，像坐在車頂上）
   const K = V.equip; if (!K || !K.roof) return; const R = K.roof, c = V.mt || { csx: 1 }, im = I(R.img[0]); if (!im) return;
@@ -14855,7 +14880,8 @@ function drawVehAim() {   // 主砲的瞄準線：砲口的高度沿著瞄準方
     ctx.beginPath(); ctx.moveTo(P.x - 7, P.y); ctx.lineTo(P.x + 7, P.y); ctx.moveTo(P.x, P.y - 7); ctx.lineTo(P.x, P.y + 7); ctx.stroke();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !V.T.aimLine) return;   // 只有現代火控的坦克有瞄準線（艾布蘭、99式；虎式、KV-2 沒有）
+  if (V && state === 'play') drawKvMtAim(V);   // KV-2 多砲塔套件組：副砲塔火線、車頂砲塔落點
+  if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !(V.T.aimLine || (V.equip && V.equip.aimLine))) return;   // KV-2 裝上多砲塔套件組也會顯示   // 只有現代火控的坦克有瞄準線（艾布蘭、99式；虎式、KV-2 沒有）
   const am = V.T.ammo[V.ammo || 0], m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m)), R = (am && am.range) || V.T.aimR || 700, ready = !(V.reload > 0) && vehArcOk(V, A).ok;   // 99式還沒有主砲彈種：射程先用 700   // 跟實際彈道同一個方向（卡在射界邊緣）
   ctx.save(); ctx.setLineDash([10, 7]); ctx.lineDashOffset = -gameTime * 40; ctx.lineWidth = ready ? 2 : 1.4; ctx.strokeStyle = ready ? 'rgba(255,110,70,0.8)' : 'rgba(210,210,210,0.35)';
   ctx.beginPath();
@@ -15132,7 +15158,7 @@ function wsFit(V, K) {
   if (!V || !wsInBay(V)) return;
   { const ob = (V.equip && V.equip.hp) || 0, nb = (K && K.hp) || 0; V.maxHp = V.T.hp + nb; V.hp = clamp(V.hp + nb - ob, 1, V.maxHp); }   // 套組加生命（多砲塔 +200）
   V.equip = K; V.equipCd = 0; V.mt = null; V.ciws = null; V.howQ = null; V.lzQ = null; V.ac = null; V.rkQ = null; vehKit[V.kind] = K ? K.id : null;
-  const ic = ASSETS.ui[K ? K.icon : 'veh_slot']; if (player.ride === V) { $('skillImg').src = ic; $('tSkillImg').src = ic; updateSkill(); }
+  const ic = ASSETS.ui[K ? K.icon : 'veh_slot']; if (player.ride === V) { $('skillImg').src = ic; $('tSkillImg').src = ic; updateSkill(); updateHp(); }
   floatText(V.x, V.y - 110, K ? '裝上：' + K.name : '卸下裝備', '#8ff0dc'); burst(V.x, V.y - 40, '#8ff0dc', 14); sfx.reload();
   wsWeldT = 1.6;   // 機械臂焊接一下
 }
@@ -25346,7 +25372,9 @@ function drawMissiles() {
     if (ms.team === 'p') {   // 我方火箭：黃色虛線落點
       const k = ms.t / ms.T, gq = proj(ms.tx, ms.ty); ground(gq, ms.tx, ms.ty);
       ctx.strokeStyle = 'rgba(255,214,120,' + (0.35 + 0.4 * k) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(ms.tx, ms.ty, ms.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); drawLob(ms, k, BULLET_SPR.rocket, 30, 11); continue;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      if (ms.howShell) { drawLob(ms, k, vehImg('veh_of530') || BULLET_SPR.shell, 22, 6); continue; }   // 榴彈砲（KV-2 車頂砲塔、艾布蘭綜合戰場套件）：畫砲彈，不是火箭
+      drawLob(ms, k, BULLET_SPR.rocket, 30, 11); continue;
     }
     // 落點：逐漸縮小的圈＋高拋物線導彈
     const k = ms.t / ms.T, gq = proj(ms.tx, ms.ty); ground(gq, ms.tx, ms.ty);
