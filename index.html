@@ -15025,7 +15025,7 @@ function drawVehAim() {   // 主砲的瞄準線：砲口的高度沿著瞄準方
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   if (V && state === 'play') drawKvMtAim(V);   // KV-2 多砲塔套件組：副砲塔火線、車頂砲塔落點
-  if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !(V.T.aimLine || (V.equip && V.equip.aimLine))) return;   // KV-2 裝上多砲塔套件組也會顯示   // 只有現代火控的坦克有瞄準線（艾布蘭、99式；虎式、KV-2 沒有）
+  if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !(V.T.aimLine || V.equip)) return;   // KV-2、虎式：裝上任何裝備套組就會顯示主砲瞄準線   // 只有現代火控的坦克有瞄準線（艾布蘭、99式；虎式、KV-2 沒有）
   const am = V.T.ammo[V.ammo || 0], m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m)), R = (am && am.range) || V.T.aimR || 700, ready = !(V.reload > 0) && vehArcOk(V, A).ok;   // 99式還沒有主砲彈種：射程先用 700   // 跟實際彈道同一個方向（卡在射界邊緣）
   ctx.save(); ctx.setLineDash([10, 7]); ctx.lineDashOffset = -gameTime * 40; ctx.lineWidth = ready ? 2 : 1.4; ctx.strokeStyle = ready ? 'rgba(255,110,70,0.8)' : 'rgba(210,210,210,0.35)';
   ctx.beginPath();
