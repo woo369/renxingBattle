@@ -14240,7 +14240,7 @@ function vehRkTick(V, dt, ride) {
 const TANK_KITS = {
   t99ew: { id: 't99ew', tank: 'type99', name: '電子干擾套組', icon: 'kit_t99ew', cd: 16,
     parts: [
-      { id: 'ecm', name: '電子壓制裝置', icon: 'kpart_t99ecm', imgs: [['kant', [74, -109]], ['kjam', [177, -62]]], glow: [[78, -105], [112, -96]],
+      { id: 'ecm', name: '電子壓制裝置', icon: 'kpart_t99ecm', imgs: [['kant', [74, -109]], ['kjam', [145, -46]]], glow: [[78, -105], [112, -96]],
         desc: '對自身周圍 1000 範圍發出電訊號（無法閃避；能阻絕效果的立場盾可以擋下）。被擊中的友方：射速 +10%、命中 +40%，持續 6 秒；被擊中的敵方：命中 −60%，持續 5 秒。' },
       { id: 'smoke', name: '煙霧發射器', icon: 'kpart_t99smk', imgs: [['ksmk', [302, 69]]], from: [330, 100],
         desc: '對敵方目標投射 3 顆煙霧彈，各自展開半徑 250 的煙霧區域，持續 4 秒。煙霧內的敵方單位移動速度 −20%、射速 −20%（多團煙霧可以疊加），離開煙霧就恢復。' },
