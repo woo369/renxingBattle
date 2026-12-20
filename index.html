@@ -14303,9 +14303,9 @@ const TANK_KITS = {
       { id: 'arm', name: '複合裝甲板', icon: 'kpart_tgarm', imgs: [['kaab', [92, -27]], ['karm', [146, 16]]],   // 防空機槍座先畫，裝甲板蓋在它右下角
         desc: '裝在砲塔側面。裝上這套套件：護甲 +20、生命 +200、移動速度 −50。' },
       { id: 'aa', name: '四連裝防空機槍', icon: 'kpart_tgaa', imgs: [],
-        desc: '裝在砲塔頂。技能啟動後鎖定最靠近自己的敵人開火 5 秒：4 根槍管每 0.25 秒輪流開火、各自填裝 0.5 秒，機砲子彈傷害 28、穿甲值 5。' },
+        desc: '裝在砲塔頂。技能啟動後鎖定最靠近自己的敵人開火 5 秒：4 根槍管依序錯開 0.25 秒開第一發，之後各自填裝 0.67 秒就開火，機砲子彈傷害 28、穿甲值 5。' },
     ],
-    aa: { gun: ['kaag', [62, -95]], piv: [150, -33], flipX: 169.2, base: 27.5, mount: { w0: 54, w1: 34, hb: 46, r: 22 }, muzzle: [[272.5, -91.3], [279.9, -76.3], [265.0, -59.9], [275.4, -47.9]], time: 5, gap: 0.25, reload: 0.5, dmg: 28, ap: 5, speed: 900, range: 700, elev: 17.5, dep: 37.5 } },   // 圖上槍管本來就上翹 27.5°：鎖定時往下轉把槍管放平再瞄（世界角度約 −10°～+45°）
+    aa: { gun: ['kaag', [62, -95]], piv: [150, -33], flipX: 150, base: 27.5, mount: { w0: 54, w1: 34, hb: 46, r: 22 }, muzzle: [[272.5, -91.3], [279.9, -76.3], [265.0, -59.9], [275.4, -47.9]], time: 5, gap: 0.25, reload: 0.667, dmg: 28, ap: 5, speed: 900, range: 700, elev: 17.5, dep: 37.5 } },   // 圖上槍管本來就上翹 27.5°：鎖定時往下轉把槍管放平再瞄（世界角度約 −10°～+45°）
   tgrk: { id: 'tgrk', tank: 'tiger', name: '帝國火箭套件', icon: 'kit_tgrk', cd: 16,
     parts: [
       { id: 'roof', name: '中口徑火箭炮', icon: 'kpart_tgrkr', imgs: [['krkr', [34, -72]]],
@@ -14541,25 +14541,28 @@ function tgAaFoe(V, A) {
 }
 function tgHeavyUse(V, K) {
   if (!tgAaFoe(V, K.aa)) { V.equipCd = KIT_FAIL_CD; floatText(V.x, V.y - 100, '防空機槍：沒有目標', '#cfd8dc'); return; }   // 沒有目標＝釋放失敗：冷卻 2 秒
-  const c = V.aa || (V.aa = { csx: 1, cel: 0 }); c.t = K.aa.time; c.gap = 0; c.bi = 0; c.last = [-9, -9, -9, -9]; floatText(V.x, V.y - 100, '防空機槍', '#ffb347');
+  const c = V.aa || (V.aa = { csx: 1, cel: 0 }); c.t = K.aa.time; c.next = K.aa.muzzle.map((_, i) => i * K.aa.gap); floatText(V.x, V.y - 100, '防空機槍', '#ffb347');   // 第一發依序錯開 0.25 秒，之後各管自己填裝好就開
 }
 function tgHeavyTick(V, K, dt) {
   const A = K.aa, c = V.aa || (V.aa = { csx: 1, cel: 0, t: 0 }); let wantX = 1, wantEl = 0;
   c.rec = Math.max(0, (c.rec || 0) - dt / 0.08);
   if (c.t > 0) {
-    c.t -= dt; c.gap -= dt; const tg = tgAaFoe(V, A);
+    c.t -= dt; const tg = tgAaFoe(V, A), nx = c.next || (c.next = A.muzzle.map((_, i) => i * A.gap));
+    for (let i = 0; i < nx.length; i++) nx[i] -= dt;
     if (tg) {
       const sTur = Math.sign(V.tsx) || 1, m0 = vehTurPt(V, A.piv[0], A.piv[1]); wantX = Math.sign(tg.x - m0.x) * sTur || 1;
       { const qm = proj(m0.x, m0.y), qe = proj(tg.x, tg.y), dx = Math.abs(qe.x - qm.x), dy = (qe.y - vehBodyH(tg) * 0.5 * qe.k) - (qm.y - m0.h * qm.k); wantEl = clamp(Math.atan2(dy, Math.max(1, dx)) + (A.base || 0) * DEG, -A.elev * DEG, A.dep * DEG); }
-      if (c.gap < -A.gap) c.gap = -A.gap;   // 低幀率時一幀可以補開好幾槍（間隔照算），但不累積太多
-      for (let i = c.bi % A.muzzle.length; c.gap <= 0; i = c.bi % A.muzzle.length) {
-      if (!(gameTime - c.last[i] >= A.reload - 1e-6 && Math.abs(c.csx - wantX) < 0.1 && Math.abs(c.cel - wantEl) < 0.08 && Math.abs(V.tsx) >= 0.95)) break;
-      {   // 輪到的那根槍管填裝好了才開火
-        const p = t99AcScreen(V, A, c.csx, c.cel, ...A.muzzle[i]), ang = Math.atan2(tg.y - p.y, tg.x - p.x) + rand(-0.03, 0.03), life = A.range / A.speed;
-        bullets.push({ x: p.x, y: p.y, vx: Math.cos(ang) * A.speed, vy: Math.sin(ang) * A.speed, age: 0, life, maxLife: life, r: 4, team: 'p', def: VEH_MG_DEF, src: V, dist: 0, purple: false, buff: 1, res: 1, crit: 0.05, apv: A.ap, flat: 0, cdm: 0, pdmg: A.dmg });
-        vehFx.push({ kind: 'flash', gx: p.x, gy: p.y, h: 0, r: 7, life: 0.05, max: 0.05 }); c.rec = 1; sfx.shot('rifle', 'MG');
-        c.last[i] = gameTime + c.gap; c.bi++; c.gap += A.gap;
-      } }
+      const aimed = Math.abs(c.csx - wantX) < 0.1 && Math.abs(c.cel - wantEl) < 0.08 && Math.abs(V.tsx) >= 0.95;
+      for (let i = 0; i < nx.length; i++) {
+        if (!aimed) { nx[i] = Math.max(nx[i], 0); continue; }   // 還沒瞄好：填裝好的槍管等著
+        if (nx[i] < -A.reload) nx[i] = -A.reload;   // 低幀率時一幀最多補一輪
+        while (nx[i] <= 0) {   // 這根槍管填裝好了就自己開火（不用等其他槍管）
+          const p = t99AcScreen(V, A, c.csx, c.cel, ...A.muzzle[i]), ang = Math.atan2(tg.y - p.y, tg.x - p.x) + rand(-0.03, 0.03), life = A.range / A.speed;
+          bullets.push({ x: p.x, y: p.y, vx: Math.cos(ang) * A.speed, vy: Math.sin(ang) * A.speed, age: 0, life, maxLife: life, r: 4, team: 'p', def: VEH_MG_DEF, src: V, dist: 0, purple: false, buff: 1, res: 1, crit: 0.05, apv: A.ap, flat: 0, cdm: 0, pdmg: A.dmg });
+          vehFx.push({ kind: 'flash', gx: p.x, gy: p.y, h: 0, r: 7, life: 0.05, max: 0.05 }); c.rec = 1; sfx.shot('rifle', 'MG');
+          nx[i] += A.reload;
+        }
+      }
     }
   }
   c.csx += clamp(wantX - c.csx, -dt / 0.25, dt / 0.25); c.cel += clamp(wantEl - c.cel, -dt * 2.5, dt * 2.5);
