@@ -14291,7 +14291,7 @@ const TANK_KITS = {
   loscbk: { id: 'loscbk', tank: 'losat', name: '綜合戰場套件', icon: 'kit_loscbk', cd: 16,
     parts: [
       { id: 'sup', name: '雷射壓制裝置', icon: 'kpart_losup', imgs: [],
-        desc: '裝在發射器前方。鎖定 800 範圍內的敵人（鎖定的目標優先，否則最近的）發射紅色雷射（寬 15、射程 800，可以穿過單位），不造成傷害，但讓雷射線上的敵人移動速度 −90% 並混亂，持續 4 秒。' },
+        desc: '裝在發射器前方。鎖定 800 範圍內的敵人（鎖定的目標優先，否則最近的）發射紅色雷射（寬 15、射程 800，可以穿過單位；只鎖定得到車頭前方那一半的敵人），不造成傷害，但讓雷射線上的敵人移動速度 −90% 並混亂，持續 4 秒。' },
       { id: 'bay', name: '無人機艙', icon: 'kpart_lobay', imgs: [],
         desc: '裝在車身側邊。彈射兩架無人機（生命 100、體積小、難以打中），機翼彈出後在車輛周圍盤旋 4 秒，同時給車輛 300 點金盾（6 秒）。4 秒後切換成自爆模式，衝向最近的敵方單位，造成範圍 80 的爆炸傷害 120。' },
     ],
@@ -14491,10 +14491,10 @@ function drawLoKit(V, I, hx, hy, ty) {   // 車身組（圖片座標）：雷射
   if (S) ctx.drawImage(S, K.lsmk.img[1][0] + hx, K.lsmk.img[1][1] + ty);
 }
 /* LOSAT「綜合戰場套件」：雷射壓制裝置（發射器前方；紅色雷射，寬 15、射程 800，不造成傷害：移速 −90%＋混亂 4 秒）＋無人機艙（車身側邊；同艾布蘭綜合戰場套件） */
-function losCbkTgt(V, Z, o) {
-  const lk = V.rider === player ? lockedTarget : V.crewTgt;
-  if (lk && lk.hp > 0 && enemies.includes(lk) && !lk.npcAlly && !lk.escaped && Math.hypot(lk.x - o.x, lk.y - o.y) <= Z.r) return lk;
-  let t = null, bd = Z.r; for (const e of enemies) { if (!e || e.hp <= 0 || e.escaped || e.npcAlly) continue; const d = Math.hypot(e.x - o.x, e.y - o.y); if (d < bd) { bd = d; t = e; } }
+function losCbkTgt(V, Z, o) {   // 只鎖得到車頭那一半（車身前方）的敵人
+  const lk = V.rider === player ? lockedTarget : V.crewTgt, hs = V.faceLeft ? -1 : 1, front = (e) => (e.x - V.x) * hs > 0;
+  if (lk && lk.hp > 0 && enemies.includes(lk) && !lk.npcAlly && !lk.escaped && front(lk) && Math.hypot(lk.x - o.x, lk.y - o.y) <= Z.r) return lk;
+  let t = null, bd = Z.r; for (const e of enemies) { if (!e || e.hp <= 0 || e.escaped || e.npcAlly || !front(e)) continue; const d = Math.hypot(e.x - o.x, e.y - o.y); if (d < bd) { bd = d; t = e; } }
   return t;
 }
 function losCbkUse(V, K) {
