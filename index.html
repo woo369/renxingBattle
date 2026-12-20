@@ -14305,7 +14305,7 @@ const TANK_KITS = {
       { id: 'aa', name: '四連裝防空機槍', icon: 'kpart_tgaa', imgs: [],
         desc: '裝在砲塔頂。技能啟動後鎖定最靠近自己的敵人開火 5 秒：4 根槍管每 0.25 秒輪流開火、各自填裝 0.5 秒，機砲子彈傷害 28、穿甲值 5。' },
     ],
-    aa: { gun: ['kaag', [62, -95]], piv: [150, -33], flipX: 169.2, base: 27.5, muzzle: [[272.5, -91.3], [279.9, -76.3], [265.0, -59.9], [275.4, -47.9]], time: 5, gap: 0.25, reload: 0.5, dmg: 28, ap: 5, speed: 900, range: 700, elev: 17.5, dep: 37.5 } },   // 圖上槍管本來就上翹 27.5°：鎖定時往下轉把槍管放平再瞄（世界角度約 −10°～+45°）
+    aa: { gun: ['kaag', [62, -95]], piv: [150, -33], flipX: 169.2, base: 27.5, mount: { w0: 54, w1: 34, hb: 46, r: 22 }, muzzle: [[272.5, -91.3], [279.9, -76.3], [265.0, -59.9], [275.4, -47.9]], time: 5, gap: 0.25, reload: 0.5, dmg: 28, ap: 5, speed: 900, range: 700, elev: 17.5, dep: 37.5 } },   // 圖上槍管本來就上翹 27.5°：鎖定時往下轉把槍管放平再瞄（世界角度約 −10°～+45°）
   tgrk: { id: 'tgrk', tank: 'tiger', name: '帝國火箭套件', icon: 'kit_tgrk', cd: 16,
     parts: [
       { id: 'roof', name: '中口徑火箭炮', icon: 'kpart_tgrkr', imgs: [['krkr', [34, -72]]],
@@ -14564,10 +14564,33 @@ function tgHeavyTick(V, K, dt) {
   }
   c.csx += clamp(wantX - c.csx, -dt / 0.25, dt / 0.25); c.cel += clamp(wantEl - c.cel, -dt * 2.5, dt * 2.5);
 }
-function drawTgAa(V, I) {   // 砲塔組：防空機槍（座固定；機槍繞環座翻面、俯仰，開火後座）
-  const K = V.equip; if (!K || !K.aa) return; const A = K.aa, c = V.aa || { csx: 1, cel: 0 }, G = I(A.gun[0]); if (!G) return;
+function drawTgAaMount(A, part) {   // 防空機槍的搖擺式砲塔下半部（灰色凸山形機構，不跟著俯仰）＋頂端的俯仰轉軸
+  const [px, py] = A.piv, M = A.mount || {}, w0 = M.w0 || 46, w1 = M.w1 || 30, hb = M.hb || 36, r = M.r || 22;
+  if (part === 'body') {
+    ctx.save(); ctx.lineJoin = 'round';
+    const g = ctx.createLinearGradient(px - w0, py, px + w0, py); g.addColorStop(0, '#5a5c61'); g.addColorStop(0.45, '#7b7e84'); g.addColorStop(1, '#3e4044');
+    ctx.beginPath(); ctx.moveTo(px - w0, py + hb); ctx.lineTo(px - w1, py + 6); ctx.arc(px, py, r, Math.PI + 0.28, -0.28); ctx.lineTo(px + w1, py + 6); ctx.lineTo(px + w0, py + hb); ctx.closePath();
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1c1d20'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,21,24,0.75)';   // 鋼板接縫
+    ctx.beginPath(); ctx.moveTo(px - w0 + 8, py + hb - 9); ctx.lineTo(px + w0 - 8, py + hb - 9); ctx.moveTo(px - 13, py + 10); ctx.lineTo(px - 19, py + hb - 9); ctx.moveTo(px + 13, py + 10); ctx.lineTo(px + 19, py + hb - 9); ctx.stroke();
+    ctx.strokeStyle = 'rgba(190,194,200,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px - w1 + 3, py + 8); ctx.lineTo(px - w0 + 5, py + hb - 2); ctx.stroke();   // 亮邊
+    ctx.fillStyle = '#2a2b2f'; for (const bx of [-w0 + 14, -6, 8, w0 - 16]) { ctx.beginPath(); ctx.arc(px + bx, py + hb - 4.5, 2.2, 0, Math.PI * 2); ctx.fill(); }   // 螺栓
+    ctx.restore();
+  } else {   // 轉軸：外圈＋內圈＋軸心
+    ctx.save();
+    const g = ctx.createRadialGradient(px - 4, py - 4, 2, px, py, 13); g.addColorStop(0, '#a3a7ad'); g.addColorStop(1, '#4a4c51');
+    ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1c1d20'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fillStyle = '#5c5f64'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fillStyle = '#202124'; ctx.fill();
+    ctx.restore();
+  }
+}
+function drawTgAa(V, I) {   // 下半部機構先畫（翻面、不俯仰），再畫機槍（俯仰），最後轉軸蓋在最上面   // 砲塔組：防空機槍（座固定；機槍繞環座翻面、俯仰，開火後座）
+  const K = V.equip; if (!K || !K.aa) return; const A = K.aa, c = V.aa || { csx: 1, cel: 0 }, G = I(A.gun[0]);
   ctx.save(); ctx.translate(A.flipX, 0); ctx.scale(Math.abs(c.csx) < 0.05 ? 0.05 * Math.sign(c.csx || 1) : c.csx, 1); ctx.translate(-A.flipX, 0);
-  ctx.translate(A.piv[0], A.piv[1]); ctx.rotate(c.cel || 0); ctx.translate(-2.5 * (c.rec || 0), 0); ctx.drawImage(G, A.gun[1][0] - A.piv[0], A.gun[1][1] - A.piv[1]); ctx.restore();
+  drawTgAaMount(A, 'body');
+  ctx.save(); ctx.translate(A.piv[0], A.piv[1]); ctx.rotate(c.cel || 0); ctx.translate(-2.5 * (c.rec || 0), 0); if (G) ctx.drawImage(G, A.gun[1][0] - A.piv[0], A.gun[1][1] - A.piv[1]); ctx.restore();
+  drawTgAaMount(A, 'axle'); ctx.restore();
 }
 /* 虎式「帝國火箭套件」：中口徑火箭炮（砲塔頂，8 發小角度拋射）＋攻堅火箭彈（車身側邊 3 個發射框：高爆、高爆、燃燒）；初始發射角度＝發射架的角度 */
 function tgRkFoe(V, R, s) {   // 鎖定：鎖定的目標優先，否則發射架朝向那一側、射程內最近的敵人
