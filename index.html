@@ -14293,6 +14293,7 @@ function crewKitReady(V) {   // 駕駛員什麼時候開套組：近衛＝鐳射
   const R = V.equip.laser ? V.equip.laser.r : V.equip.how ? V.equip.how.r1 : V.equip.rk ? V.equip.rk.r : V.equip.smoke ? 1000 : 600;
   return enemies.some((e) => e && e.hp > 0 && !e.escaped && !e.npcAlly && Math.hypot(e.x - V.x, e.y - V.y) <= R);
 }
+const KIT_FAIL_CD = 2;   // 裝備套組沒有搜索到目標（釋放失敗）時的冷卻
 function tankKitUse(V, K) {
   if (K.id === 'abrguard') { abrGuardUse(V, K); return; }
   if (K.id === 'abrcbk') { abrCbkUse(V, K); return; }
@@ -14399,6 +14400,8 @@ function abrLaserFire(V, K) {   // 鎖定 500 內最近的最多 3 個敵人，�
   vehFx.push({ kind: 'flash', gx: o.x, gy: o.y, h: o.h, r: 16, life: 0.1, max: 0.1 }); if (!playShot('ZAPL', 0.9)) sfx.shot('sniper');
 }
 function abrGuardUse(V, K) {
+  { const Lz = K.laser, o = abrHullPt(V, ...Lz.lens);   // 鐳射範圍內沒有敵人＝釋放失敗：什麼都不做，冷卻只算 2 秒
+    if (!enemies.some((e) => e && e.hp > 0 && !e.escaped && !e.npcAlly && Math.hypot(e.x - o.x, e.y - o.y) <= Lz.r)) { V.equipCd = KIT_FAIL_CD; floatText(V.x, V.y - 100, '近衛套組：沒有目標', '#cfd8dc'); return; } }
   const c = V.ciws || (V.ciws = { cd: 0, csx: 1, cel: 0, eng: null, acc: 0 }); c.cd = 0;   // 立即刷新密集陣的攔截冷卻
   V.lzQ = [0, K.laser.gap]; V.lzT = 0; floatText(V.x, V.y - 100, '近衛套組', '#8fe6ff');
 }
@@ -14514,7 +14517,8 @@ function t99AcScreen(V, A, csx, el, px, py) {   // 機砲上的一點（圖片�
 function t99FireUse(V, K) {
   const R = K.rk; let tgt = null;
   for (const e of enemies) { if (!howFoe(e) || Math.hypot(e.x - V.x, e.y - V.y) > R.r) continue; if (!tgt || e.hp > tgt.hp) tgt = e; }
-  if (tgt) { V.rkQ = { tgt, n: R.n, t: 0 }; floatText(V.x, V.y - 100, '火箭發射器', '#ffb347'); } else floatText(V.x, V.y - 100, '火箭：沒有目標', '#cfd8dc');
+  if (!tgt) { V.equipCd = KIT_FAIL_CD; floatText(V.x, V.y - 100, '火力套件組：沒有目標', '#cfd8dc'); return; }   // 700 內沒有敵人＝釋放失敗：冷卻只算 2 秒
+  V.rkQ = { tgt, n: R.n, t: 0 }; floatText(V.x, V.y - 100, '火箭發射器', '#ffb347');
   const c = V.ac || (V.ac = { csx: 1, cel: 0, acc: 0 }); c.t = K.ac.time; c.acc = 1;
 }
 function t99FireTick(V, K, dt) {
