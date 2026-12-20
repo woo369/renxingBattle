@@ -13689,7 +13689,7 @@ function boardKey(k) { const sm = $('boardBtn').querySelector('small'); if (sm &
 const VEH = {
   garage: { x: 1230, y: -170, w: 300, h: 150 },
   guard: { x: 935, y: -150, w: 150, h: 110 },   // 車庫左邊的警衛室（地圖右邊界在 1500）：門口可以召喚坦克駕駛員
-  abrams: { name: '艾布蘭主戰坦克', sc: 0.42, ax: 215, ay: 214, r: 32, rx: 70, ry: 24, shadow: [95, 26], speed: 300, accel: 3, coast: 1.5, brake: 1,
+  abrams: { name: '艾布蘭主戰坦克', aimLine: 1, sc: 0.42, ax: 215, ay: 214, r: 32, rx: 70, ry: 24, shadow: [95, 26], speed: 300, accel: 3, coast: 1.5, brake: 1,
     piv: [205, 95], bp: [310, 104], elev: 45, dep: 45, depRear: 20, flip: 0.4,          // 砲塔翻面中心、砲管耳軸；仰角 45°、俯角 45°（砲塔朝車尾 20°；斜視角下要轉這麼多才跟瞄準線平行）；翻面 0.4 秒
     wheels: { x0: 76, dx: 38, n: 7, y: 192, r: 15, skirt: 188 }, sprocket: [44.5, 165.5, 24], track: [66, 340, 207, 214],
     hatch: [212, 50], doll: 1, cut: 0.6,
@@ -13734,7 +13734,7 @@ const VEH = {
       { id: 'pb35', name: 'PB-35-GF', full: '被帽穿甲高爆彈 PB-35-GF', icon: 'ammo_pb35', sprite: 'veh_pb35', len: 26, wid: 2.1, dmg: 550, ap: 30, blast: 150, splash: [225, 50], speed: 1200, range: 700 }],   // APHE：爆炸範圍 150 內 550（穿甲值 30）；151～225 濺射 50；主砲填裝 16 秒、射程 700
     rk: { name: '火箭彈', pt: [92, 118], mag: 8, gap: 0.22, reload: 10, dmg: 100, ap: 10, blast: 70, range: 650, minR: 120, peak: 150, speed: 520, spread: 22 },   // 副武器：車尾火箭架（右鍵／Shift／閃避鍵）；只能朝車頭方向拋射、砲塔朝後不能發射；8 發、每 0.22 秒一發、填裝 10 秒、每發 100（範圍 70、穿甲值 10）；射擊死角（朝車尾／砲塔朝後）落點標示變灰
     tg: {"pre":"kv_","barUnder":1,"offs":{"gear":[61,183],"hull":[1,101],"tur":[128,1],"bar":[421,34],"trk":[57,173]},"spr":[94.0,220.0,30.0,31.0,31.0],"idl":[455.0,220.0,23.5,25.0,25.0],"whl":[[138.5,252.0,20.5,22.5,22.0],[187.5,252.5,20.5,21.5,22.5],[239.5,252.0,20.5,21.5,22.0],[293.25,254.5,20.5,22.25,22.5],[346.5,256.5,20.5,22.5,22.5],[405.0,255.5,20.5,22.0,21.5]],"per":15.2,"nf":8,"cap":0.45} },
-  type99: { name: '99式主戰坦克', sc: 0.30, ax: 295, ay: 268, r: 32, rx: 74, ry: 24, shadow: [90, 24], speed: 280, accel: 2.8, coast: 1.6, brake: 1.1, shk: 1.4, top: 268,   // 數值暫定（使用者還沒給）
+  type99: { name: '99式主戰坦克', aimLine: 1, sc: 0.30, ax: 295, ay: 268, r: 32, rx: 74, ry: 24, shadow: [90, 24], speed: 280, accel: 2.8, coast: 1.6, brake: 1.1, shk: 1.4, top: 268,   // 數值暫定（使用者還沒給）
     piv: [280, 90], bp: [416, 114], muzzle: [688, 114], elev: 18, dep: 15, depRear: -5, flip: 0.5, hatch: [300, 44], doll: 1, cut: 0.6, recoil: 0, range: 0, reload: 0,   // 砲塔翻面中心；耳軸在砲塔裡（砲管畫在砲塔下面）；仰角 18°、俯角 15°；砲塔朝車尾時砲管跟車尾油桶同高（側視中軸 y114≈油桶中心 y115）→ 沒有俯角、至少抬 5°（depRear 負＝最小仰角）；主砲之後做
     trackEnd: [48, 266], ammo: [], hp: 1300, armor: 80, mg: { name: '車頂機槍', piv: [350, -4], muzzle: [479, -4.5], dmg: 30, mag: 40, rate: 7.2, reload: 8, range: 600, speed: 720, elev: 30, dep: 10, recoil: 3, jitter: 0.035 },   // 砲塔頂機槍（架在原本那根柱子上；數據照艾布蘭車頂機槍）
     equipSlots: 1,
@@ -14332,8 +14332,8 @@ function drawVehAim() {   // 主砲的瞄準線：砲口的高度沿著瞄準方
     ctx.beginPath(); ctx.moveTo(P.x - 7, P.y); ctx.lineTo(P.x + 7, P.y); ctx.moveTo(P.x, P.y - 7); ctx.lineTo(P.x, P.y + 7); ctx.stroke();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !V.T.ammo.length) return;
-  const m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m)), R = V.T.ammo[V.ammo || 0].range, ready = !(V.reload > 0) && vehArcOk(V, A).ok;   // 跟實際彈道同一個方向（卡在射界邊緣）
+  if (!V || state !== 'play' || Math.abs(V.tsx) < 0.95 || !V.T.aimLine) return;   // 只有現代火控的坦克有瞄準線（艾布蘭、99式；虎式、KV-2 沒有）
+  const am = V.T.ammo[V.ammo || 0], m = vehMuzzle(V), A = vehClampA(V, vehAimA(V, m)), R = (am && am.range) || V.T.aimR || 700, ready = !(V.reload > 0) && vehArcOk(V, A).ok;   // 99式還沒有主砲彈種：射程先用 700   // 跟實際彈道同一個方向（卡在射界邊緣）
   ctx.save(); ctx.setLineDash([10, 7]); ctx.lineDashOffset = -gameTime * 40; ctx.lineWidth = ready ? 2 : 1.4; ctx.strokeStyle = ready ? 'rgba(255,110,70,0.8)' : 'rgba(210,210,210,0.35)';
   ctx.beginPath();
   for (let i = 0; i <= 24; i++) { const t = R * i / 24, q = proj(m.x + Math.cos(A) * t, m.y + Math.sin(A) * t), y = q.y - m.h * q.k; i ? ctx.lineTo(q.x, y) : ctx.moveTo(q.x, y); }
