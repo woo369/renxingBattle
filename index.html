@@ -11428,7 +11428,8 @@ function drillNpcWalk(n, go) {
 function drillAttackGroup(s, x, y) {
   const list = s === DRILL_SIDE ? [player, ...clones, ...aiAllies] : enemies.filter((e) => e.fighter);
   let best = null, bd = DNPC.followR;
-  for (const u of list) { if (!u || u.hp <= 0 || u.drill) continue; const I = u.grpIntent; if (!I || I.mode !== 'attack' || gameTime > I.until + 1) continue; const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
+  for (const u of list) { if (!u || u.hp <= 0 || u.drill) continue; if (u.drillAI && !(u.dgrp && u.dgrp.st === 'attack')) continue;   // 演習 AI：只有正在進攻的群體才帶小兵（精銳的群體投票也會設 grpIntent，集結中、撿資源的不算）
+    const I = u.grpIntent; if (!I || I.mode !== 'attack' || gameTime > I.until + 1) continue; const d = Math.hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
   return best;
 }
 function drillNpcTick(dt) {
