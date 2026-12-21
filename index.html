@@ -11039,7 +11039,7 @@ function drillGuerGoal(f, tgt, goal, go, MG) {
 function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
   const G = f.dgrp, s = f.dside, L = G.leader;
   if (G.st === 'retreat') { const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 80, y: m.y + 30 }); }   // 撤退：邊退邊打
-  f.grpIntent = { mode: 'attack', until: gameTime + 1 };   // 附近的小兵小隊跟著進攻
+  if (G.st !== 'muster') f.grpIntent = { mode: 'attack', until: gameTime + 1 };   // 附近的小兵小隊跟著進攻（集結中不算：不然小兵會跟去基地出口一起站著等）
   if (G.st === 'muster') { if (tgt) return goal; return go({ x: G.rally.x + Math.sin(f.seed || 0) * 90, y: G.rally.y + Math.cos(f.seed || 0) * 70 }); }
   const T = drillTeam[s];
   if (f === G.scout && !tgt) {   // 偵察兵：往前 700，看到敵人回報後回到帶頭者身邊
