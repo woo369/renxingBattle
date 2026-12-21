@@ -3049,7 +3049,7 @@ const CHARACTERS = {
       id: 'mask',
       name: '墨爾斯假面',
       icon: 'skill_mask',
-      chance: 0.7, need: 9,      // 每次攻擊 70% 機率得到 1 層印記；滿 9 層時下一發變成強化子彈
+      chance: 0.7, need: 9,      // 每次攻擊 70% 機率得到 1 層印記；滿 9 層時下一發變成強化子彈（2 倍速度，maskSpd）
       eliteMult: 3, normalMult: 45,   // 強化子彈：對菁英（含玩家人形）300%、對普通敵人 4500%
       cooldown: 10,
       desc: '被動：每次攻擊有 70% 機率獲得 1 層「印記」。印記達到 9 層時，下一發子彈變成強化子彈：對菁英敵人（包含玩家人形）造成 300% 傷害，對普通敵人造成 4500% 傷害，發射後印記歸零。主動：立刻獲得 9 層印記。冷卻 10 秒。',
@@ -3234,10 +3234,10 @@ const CHARACTERS = {
       medalMax: 4, medalTime: 300, medalNormal: 10,   // 擊殺 1 個精英／人形、或每 10 個普通敵人 → 1 層勳章（300 秒，最多 4 層）；每層勳章 = 1 層初始蓄力
       aim: 0.5, shots: 2,        // 主動：瞄準 0.5 秒射一發，共兩次
       speedMul: 4,               // 技能子彈 4 倍速度（射程不變，飛行時間 ÷4）
-      multMin: 2.8, multMax: 3.5,   // 0 層 2.8 倍 → 4 層 3.5 倍
+      multMin: 2.8, multMax: 3.5,   // 1 層 2.8 倍 → 4 層 3.5 倍（沒有蓄力不能施放；兩發同倍率，兩發射完才清零）
       head: 0.5, headDmg: 1,     // 爆頭：50% 機率（每 1% 命中提升 +1%），額外 +100% 普攻傷害
       cooldown: 8,
-      desc: '被動：技能冷卻後開始蓄力，蓄力層數每秒加一層，最多 4 層。每擊殺 1 個精英敵人或人形／每擊殺 10 個普通敵人，獲得一層勳章效果，持續 300 秒，最多疊加 4 層；每持有一層勳章效果，增加一層初始蓄力層數。\n主動：進行兩次 0.5 秒瞄準並射擊（射一次瞄 0.5 秒，共兩次），根據當前的蓄力層數造成普攻 2.8 倍至 3.5 倍的可暴擊傷害，並有 50% 機率「爆頭」，造成額外 100% 普攻傷害；每持有 1% 命中率提升，爆頭機率提升 1%。冷卻 8 秒。',
+      desc: '被動：技能冷卻後開始蓄力，蓄力層數每秒加一層，最多 4 層。每擊殺 1 個精英敵人或人形／每擊殺 10 個普通敵人，獲得一層勳章效果，持續 300 秒，最多疊加 4 層；每持有一層勳章效果，增加一層初始蓄力層數。\n主動：進行兩次 0.5 秒瞄準並射擊（射一次瞄 0.5 秒，共兩次），根據當前的蓄力層數（1 層 2.8 倍至 4 層 3.5 倍，兩發倍率相同，兩發射完才清零蓄力）造成普攻的可暴擊傷害；沒有蓄力時不能使用，並有 50% 機率「爆頭」，造成額外 100% 普攻傷害；每持有 1% 命中率提升，爆頭機率提升 1%。冷卻 8 秒。',
     },
     equipment: ['kar_uniform', 'kar_scope'],   // 專屬裝備（圖鑑顯示；高難度模式開放）
     portrait: 'portrait_kar98k',
@@ -7456,6 +7456,7 @@ function vsShoot(f, shooter, ang) {
     const b = { x: mz.x, y: mz.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, pellet: wp.pellets > 1, dist: 0, src: shooter, vsShot: true, lacer, purple: false, six, mask: masked, kb: kbRoll(D, effSum(f, 'kbP')), shred: effSum(shooter, 'shred') > 0, apv: apOf(f, D), special: spc ? sk.overflow : 0, flat: effSum(f, 'dmgFlat'), cdm: effSum(f, 'critDmg') + drinkCdm(D, true) };
     if (ally) Object.assign(b, { team: 'p', def: D, buff, res: buff, crit, segs, ap: !!(md && md.ap), fromClone: true });
     else Object.assign(b, { team: 'e', vsBase: (wp.damage + effSum(f, 'dmgFlat') - sunFv) * buff + Math.min(SUN_SK().dollCap, sunFv * buff), segs, critP: crit, pierce: !!(md && md.ap), pierceShield: !!(sk && sk.id === 'deter'), purpleMult: (sk && sk.purpleMult) || 2, dmg: (wp.damage + effSum(f, 'dmgFlat')) * buff });   // 敵隊：暴擊、易傷、分段在命中時才判定
+    maskSpd(b);   // 墨爾斯假面：強化子彈 2 倍速
     if (omniOn(f)) Object.assign(b, { style: 'plasma', thin: 0.55, thru: ally });   // 全能戰術：電漿子彈（友隊的會穿透敵人）
     if (spSG) { b.segs = { n: 2, pct: 1 }; b.kb = 6; b.spShell = true; }
     if (f.f87kb > gameTime && sk && sk.id === 'finisher') b.kbMul = sk.kbMul;   // 終結打擊：擊退 3 倍
@@ -7606,7 +7607,7 @@ function vsMaybeSkill(f, tgt, vis, force) {
       if (!force && (!inRange || (f.huntCharge || 0) < 3)) return;   // AI：敵人在射程內、蓄力至少 3 層才用
       castHunt(f, sk); break;
     case 'karcrown':
-      if (f.huntAim > 0) return;
+      if (f.huntAim > 0 || !((f.karCh || 0) > 0)) return;   // 沒有蓄力不能施放
       if (!force && (!inRange || (f.karCh || 0) < sk.chargeMax)) return;   // AI：敵人在射程內、蓄滿 4 層才用
       castKar(f, sk); break;
     case 'chainhunt':
@@ -18404,6 +18405,7 @@ function maskShot(u, D) {
   if (Math.random() < sk.chance) { u.marks = Math.min(sk.need, (u.marks || 0) + 1); maskBadge(u); }
   return false;
 }
+function maskSpd(b) { if (b && b.mask && !b._mspd) { const k = 2; b._mspd = true; b.vx *= k; b.vy *= k; b.life /= k; b.maxLife = b.life; } }   // 墨爾斯假面的強化子彈：2 倍速度（射程不變）
 function maskBadge(u) {
   const D = u.def || cfg, sk = D.skill, n = u.marks || 0;
   u.effects = (u.effects || []).filter((x) => x.id !== 'mask_mark');
@@ -18957,7 +18959,7 @@ function drawHuntAim(u) {
 }
 /* 枷鎖之冠（Kar98k）：蓄力、勳章、兩次瞄準射擊（瞄準沿用 huntAim：不能移動、不能普攻、地上畫瞄準線；射擊沿用 HUNT 強化子彈流程） */
 const karSk = (u) => { const D = u === player ? cfg : (u && u.def); return D && D.skill && D.skill.id === 'karcrown' ? D.skill : null; };
-const karMult = (sk, n) => sk.multMin + clamp(n, 0, sk.chargeMax) * (sk.multMax - sk.multMin) / sk.chargeMax;
+const karMult = (sk, n) => sk.multMin + (clamp(n, 1, sk.chargeMax) - 1) * (sk.multMax - sk.multMin) / (sk.chargeMax - 1);   // 1 層 2.8 倍 → 4 層 3.5 倍
 function karBadge(u) {
   const sk = karSk(u); if (!sk) return;
   u.effects = u.effects || [];
@@ -18986,7 +18988,7 @@ function karKill(e) {
   floatText(k.x, k.y - 62, '勳章 ' + k.karMed.length + '/' + sk.medalMax, '#f9cf70'); karBadge(k);
 }
 function castKar(u, sk) {
-  u.karMul = karMult(sk, u.karCh || 0); u.karShots = sk.shots; u.karCh = 0; u.karT = 0; u.karReady = false;
+  u.karMul = karMult(sk, u.karCh || 0); u.karShots = sk.shots; u.karT = 0;   // 蓄力等兩發都射完才清零
   u.huntAim = sk.aim; u.skillCd = sk.cooldown;
   floatText(u.x, u.y - 52, '瞄準…', '#c9a2ff'); karBadge(u);
 }
@@ -18998,7 +19000,8 @@ function karFire(u) {
   HUNT.on = false;
   floatText(u.x, u.y - 56, (hs ? '爆頭！' : '') + '×' + HUNT.mult.toFixed(2), hs ? '#ff5a5a' : '#c9a2ff'); shake = Math.max(shake, hs ? 5 : 3);
   u.karShots = (u.karShots || 1) - 1;
-  if (u.karShots > 0) u.huntAim = sk.aim;   // 第二發：再瞄準 0.5 秒
+  if (u.karShots > 0) u.huntAim = sk.aim;   // 第二發：再瞄準 0.5 秒（同一個倍率）
+  else { u.karCh = 0; u.karT = 0; u.karReady = false; karBadge(u); }   // 兩發射完：蓄力清零
 }
 function tickKar(u, dt) {
   const sk = u && karSk(u); if (!sk || u.dead) return;
@@ -19490,6 +19493,7 @@ function useSkill() {
     castHunt(player, sk);
   } else if (sk.id === 'karcrown') {
     if (player.huntAim > 0) return;
+    if (!((player.karCh || 0) > 0)) { floatText(player.x, player.y - 52, '沒有蓄力', '#c9a2ff'); return; }   // 沒有蓄力不能施放
     castKar(player, sk);
   } else if (sk.id === 'soullive') {
     castLive(player, sk); player.skillCd = sk.cooldown;
@@ -20559,7 +20563,7 @@ function shootPlayer() {
   for (let i = 0; i < wp.pellets; i++) {
     const a = player.angle + (i - mid) * wp.spread + rand(-wp.jitter, wp.jitter) * jitMul(cfg), sp = rand(wp.speed[0], wp.speed[1]) * (1 + effSum(player, 'bspd'));   // bspd：加速線圈
     const life = bulletRange(cfg) / sp / (HUNT.on ? cfg.skill.speedMul : 1);   // 不論子彈速度，飛到射程就消失（強化子彈速度 ×4，飛行時間 ÷4）
-    bullets.push({ pdmg: wp.pd, x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, team: 'p', def: cfg, pellet: wp.pellets > 1, dist: 0, lacer, mask: masked, purple: false, buff: ((player.buffT > 0 && cfg.skill.dmgMult) || 1) * (1 + effSum(player, 'dmg')) * enhMul(player), res: 1 + effSum(player, 'dmg'), crit: unitCrit(player), six: player.buffT > 0 && cfg.skill.id === 'sixkill', segs, ap: !!(modeOf(cfg) && modeOf(cfg).ap), kb: kbRoll(cfg, effSum(player, 'kbP')), shred: effSum(player, 'shred') > 0, apv: apOf(player, cfg), special: spc ? cfg.skill.overflow : 0, flat: effSum(player, 'dmgFlat'), cdm: effSum(player, 'critDmg') + drinkCdm(cfg) });
+    bullets.push({ pdmg: wp.pd, x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, team: 'p', def: cfg, pellet: wp.pellets > 1, dist: 0, lacer, mask: masked, purple: false, buff: ((player.buffT > 0 && cfg.skill.dmgMult) || 1) * (1 + effSum(player, 'dmg')) * enhMul(player), res: 1 + effSum(player, 'dmg'), crit: unitCrit(player), six: player.buffT > 0 && cfg.skill.id === 'sixkill', segs, ap: !!(modeOf(cfg) && modeOf(cfg).ap), kb: kbRoll(cfg, effSum(player, 'kbP')), shred: effSum(player, 'shred') > 0, apv: apOf(player, cfg), special: spc ? cfg.skill.overflow : 0, flat: effSum(player, 'dmgFlat'), cdm: effSum(player, 'critDmg') + drinkCdm(cfg) }); maskSpd(bullets[bullets.length - 1]);   // 墨爾斯假面：強化子彈 2 倍速
     if (bdbl) { const bb = bullets[bullets.length - 1]; bb.buff *= bmd.dbl; bb.r += 1; }   // 熊熊陣線：2 倍傷害的那一發
     if (player.f87kb > gameTime) bullets[bullets.length - 1].kbMul = cfg.skill.kbMul;   // 終結打擊：4 秒內擊退 3 倍
     if (wp.slug) Object.assign(bullets[bullets.length - 1], { thru: true, slug: true, segs: null });   // 奶酪凝酶：穿透獨頭彈
@@ -21010,7 +21014,7 @@ function clonesShoot(flags) {
       const a = base + (i - mid) * wp.spread + rand(-wp.jitter, wp.jitter) * jitMul(cfg), sp = rand(wp.speed[0], wp.speed[1]) * (1 + effSum(c, 'bspd'));   // bspd：加速線圈
       const life = bulletRange(cfg) / sp;
       if (wp.slug) flags = { ...flags, thru: true, slug: true, segs: null };   // 奶酪凝酶：擴編也射獨頭彈
-      bullets.push({ pdmg: wp.pd, x: mz.x, y: mz.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, team: 'p', pellet: wp.pellets > 1, dist: 0, ...flags, mask: maskShot(c, cfg), fromClone: true, src: c, def: cfg, buff: (flags.buff || 1) * (1 + effSum(c, 'dmg') + ownShare(c, 'dmg')), res: 1 + effSum(c, 'dmg') + ownShare(c, 'dmg'), crit: unitCrit(c) + ownShare(c, 'crit'), purple: false, kb: kbRoll(cfg, effSum(c, 'kbP') + ownShare(c, 'kbP')), shred: effSum(c, 'shred') > 0, apv: apOf(c, cfg, true), flat: effSum(c, 'dmgFlat') + ownShare(c, 'dmgFlat'), cdm: effSum(c, 'critDmg') + ownShare(c, 'critDmg') + drinkCdm(cfg), kbMul: player.f87kb > gameTime && cfg.skill.id === 'finisher' ? cfg.skill.kbMul : 1 });
+      bullets.push({ pdmg: wp.pd, x: mz.x, y: mz.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, team: 'p', pellet: wp.pellets > 1, dist: 0, ...flags, mask: maskShot(c, cfg), fromClone: true, src: c, def: cfg, buff: (flags.buff || 1) * (1 + effSum(c, 'dmg') + ownShare(c, 'dmg')), res: 1 + effSum(c, 'dmg') + ownShare(c, 'dmg'), crit: unitCrit(c) + ownShare(c, 'crit'), purple: false, kb: kbRoll(cfg, effSum(c, 'kbP') + ownShare(c, 'kbP')), shred: effSum(c, 'shred') > 0, apv: apOf(c, cfg, true), flat: effSum(c, 'dmgFlat') + ownShare(c, 'dmgFlat'), cdm: effSum(c, 'critDmg') + ownShare(c, 'critDmg') + drinkCdm(cfg), kbMul: player.f87kb > gameTime && cfg.skill.id === 'finisher' ? cfg.skill.kbMul : 1 }); maskSpd(bullets[bullets.length - 1]);
     }
     burst(mz.x, mz.y, '#f6cb76', 4);
   }
@@ -21027,7 +21031,7 @@ function cloneShootOwn(c) {
   for (let i = 0; i < wp.pellets; i++) {
     const a = base + (i - mid) * wp.spread + rand(-wp.jitter, wp.jitter) * jitMul(D), sp = rand(wp.speed[0], wp.speed[1]), life = bulletRange(D) / sp;
     bullets.push({ pdmg: wp.pd, x: mz.x, y: mz.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, team: 'p', pellet: wp.pellets > 1, dist: 0, fromClone: true, src: c, def: D, mask: i === 0 && maskShot(c, D),
-      buff: 1 + effSum(c, 'dmg') + ((md && md.dmg) || 0), res: 1 + effSum(c, 'dmg') + ((md && md.dmg) || 0), crit: critRate(D) + effSumFrom(c, 'crit', 'self') + effSumFrom(c, 'crit', 'other'), purple: false, segs, ap: !!(md && md.ap) });
+      buff: 1 + effSum(c, 'dmg') + ((md && md.dmg) || 0), res: 1 + effSum(c, 'dmg') + ((md && md.dmg) || 0), crit: critRate(D) + effSumFrom(c, 'crit', 'self') + effSumFrom(c, 'crit', 'other'), purple: false, segs, ap: !!(md && md.ap) }); maskSpd(bullets[bullets.length - 1]);
   }
   c.cool = wp.cooldown / Math.max(0.2, 1 + effSum(c, 'rate') + ((md && md.rate) || 0));   // 射速加成（蜂鳥共鳴等） c.shot = c.shotMax = wp.anim; burst(mz.x, mz.y, '#f6cb76', 4);
 }
