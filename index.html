@@ -4984,7 +4984,7 @@ function losBlocked(ax, ay, bx, by) {
       if ((o.kind === 'mountain' || o.kind === 'rock') && (x - o.x) ** 2 + (y - o.y) ** 2 < o.r * o.r) return true;
       if ((o.kind === 'house' || o.kind === 'tower' || o.kind === 'rwall' || o.kind === 'console' || o.kind === 'fortress' || o.kind === 'garage') && Math.abs(x - o.x) < o.w / 2 && Math.abs(y - o.y) < o.h / 2) return true;
       if (o.kind === 'igloo' && (x - o.x) ** 2 + (y - o.y) ** 2 < o.r * o.r) return true;
-      if (o.kind === 'forest' && (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r - 80) ** 2) return true;
+      if (o.kind === 'forest' && !(MAPGEN.drill && d <= DRILL_FOREST_SEE) && (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r - 80) ** 2) return true;   // 演習：樹林裡 450 內看得到（不然 AI 在樹林裡要走到面前才開槍）
     }
     if (MAPGEN.hills) for (const H of MAPGEN.hills) if (((x - H.x) / H.rx) ** 2 + ((y - H.y) / H.ry) ** 2 < 1) return true;   // 塌縮之谷：山腳擋視線
   }
@@ -7025,7 +7025,7 @@ function vsFighterTick(f, dt) {
   // 移動
   let mv = null;
   if (f.evadeT > 0) { f.evadeT -= dt; mv = f.evadeDir; }
-  else if (f.goal) { const gx = f.goal.x - f.x, gy = f.goal.y - f.y, near = (f.goal.item ? 6 : tgt ? 60 : 30) + (f.moving ? 0 : f.goal.item ? 4 : 14); /* 要撿的東西：一定要走到上面；停下來之後要離開一點才再走（不會在終點邊緣一走一停） */ if (gx * gx + gy * gy > near * near) mv = Math.atan2(gy, gx); }
+  else if (f.goal) { const gx = f.goal.x - f.x, gy = f.goal.y - f.y, near = (f.goal.item ? 6 : f.goal.wp ? 8 : tgt ? 60 : 30) + (f.moving ? 0 : f.goal.item ? 4 : f.goal.wp ? 2 : 14);   /* wp：繞路的中途路點（演習）——要走到 22 內才會換下一個，停在 30～44 外會卡住不動 */ /* 要撿的東西：一定要走到上面；停下來之後要離開一點才再走（不會在終點邊緣一走一停） */ if (gx * gx + gy * gy > near * near) mv = Math.atan2(gy, gx); }
   f.moving = false;
   if (mv != null && wantMove) {
     const fighting = tgt && f.evadeT <= 0 && !(f.goal && (f.goal.flank || f.goal.rush));   // 交戰中調整站位：用 55% 速度走（趕路、躲子彈、繞側才全速）
@@ -10811,13 +10811,15 @@ function drillHsqRecruit(s, who) {
   if (cores < DHSQ.cores || drillBatt[s] < DHSQ.batt) { if (me) floatText(player.x, player.y - 80, '需要 ' + DHSQ.cores + ' 核心、' + DHSQ.batt + ' 電池', '#ff8f83'); return false; }
   if (me) player.dCores -= DHSQ.cores; else who.dCores -= DHSQ.cores;
   drillBatt[s] -= DHSQ.batt; if (s === DRILL_SIDE) updDrillHud();
-  const id = DHSQ.pool[Math.floor(Math.random() * DHSQ.pool.length)], D = CHARACTERS[id];
+  const pend = drillHsqRecruit.pend || (drillHsqRecruit.pend = { '-1': [], '1': [] }), taken = new Set([...have.map((c) => c.hsqId), ...pend[s]]);
+  const pool = DHSQ.pool.filter((k) => !taken.has(k)), id = (pool.length ? pool : DHSQ.pool)[Math.floor(Math.random() * (pool.length || DHSQ.pool.length))], D = CHARACTERS[id];   // 同一隊不重複
+  pend[s].push(id); const unPend = () => { const i = pend[s].indexOf(id); if (i >= 0) pend[s].splice(i, 1); };
   drillHsqRecruit.busy = (drillHsqRecruit.busy || 0) + 1;   // （兩方共用的計數，只是避免同時連按）
   ensurePack(packOf(D.assets)).then(() => {
-    drillHsqRecruit.busy--; if (!drillMode || state !== 'play') return;
+    drillHsqRecruit.busy--; unPend(); if (!drillMode || state !== 'play') return;
     const used = new Set(drillHsqOf(s).map((c) => c.pad)), pad = P.pads.find((p) => !used.has(p)) || P.pads[0], g = drillPt(s, 'gate'), q = nightSpot(g.x, g.y, D.radius || 40);
     const u = makePlayer(D), mh = D.maxHp * DRILL_HP, mine = s === DRILL_SIDE;
-    Object.assign(u, { x: q.x, y: q.y, hp: mh, maxHp: mh, dsq: true, dside: s, slot: [0, 0], invT: 0.6, pad, home: pad, arrived: false, spot: null, lastNear: -99, wanderT: 0, aiTgt: null, faceLeft: s > 0 });
+    Object.assign(u, { hsqId: id, x: q.x, y: q.y, hp: mh, maxHp: mh, dsq: true, dside: s, slot: [0, 0], invT: 0.6, pad, home: pad, arrived: false, spot: null, lastNear: -99, wanderT: 0, aiTgt: null, faceLeft: s > 0 });
     if (mine) { Object.assign(u, { clone: true, aiSq: true, faction: FACTION.PLAYER }); clones.push(u); }
     else { Object.assign(u, { fighter: true, rsq: true, faction: FACTION.HOSTILE, vsTeam: 'red', T: { hp: mh, evade: evadeRate(D), armor: D.armor ? D.armor.value : 0, ai: 'sq' }, effects: [], gold: [], shield: 0 }); enemies.push(u); }   // 對方的重裝小隊：敵對陣營，把我方當成敵人
     protoPb(u); burst(u.x, u.y, '#ffb36b', 20); floatText(u.x, u.y - 90, D.name + ' 小組出發（前往砲擊陣地）', '#ffb36b'); if (s === DRILL_SIDE) sfx.skill();
@@ -10831,7 +10833,7 @@ function drillHsqRecruit(s, who) {
         n = { ...base, T, npcFoe: true, def: ND, x: p.x, y: p.y, hx: p.x, hy: p.y, r: 15, hp: nh, maxHp: nh, ammo: ND.weapon.magazine, reloadT: 0, cool: 0.6, atkT: 9, dodgeT: 0, dodgeCd: 0, pose: 'stand', poseT: 0, stepT: 0, rollT: 0, invT: 0.6, angle: Math.PI, touchCd: 0, phase: 0, moving: false, effects: [] }; enemies.push(n); }
       drillNpcs.push(n);
     }).catch(() => {}); });
-  }).catch(() => { drillHsqRecruit.busy--; });
+  }).catch(() => { drillHsqRecruit.busy--; unPend(); });
   return true;
 }
 function drillHsqTick(u, dt) {   // 招募來的重裝小隊：先走到砲位（不停下來打），到了部署，之後只在砲位上打
@@ -11053,7 +11055,7 @@ function drillCmdWork(f, dt) {   // 指揮型：到定點就執行工作；採�
    ・進攻：帶頭者（擴編最多的）沿路推進、其他人跟在旁邊；3 人以上的群體派移速最快的一名往前 700 偵察，看到敵人就回報（隊伍情報），群體往情報位置打
    ・撤退：群體平均生命 < 45%、只剩 1 人、或看到的敵人比群體多很多 → 撤回醫療帳篷，回到基地後解散重新蒐集
    ・AI 跟玩家一樣只看得到 800 內的敵人（DAI.view），不會一開場就知道敵人在哪 */
-const DGRP = { max: 5, need: 3, wait: 25, give: 45, readyCores: 5, readyBatt: 500, teamReady: 3, teamUnits: 16, retreatHp: 0.45, scoutAhead: 700, intelLife: 20, follow: 120 };
+const DGRP = { rallyR: 380, max: 5, need: 3, wait: 25, give: 45, readyCores: 5, readyBatt: 500, teamReady: 3, teamUnits: 16, retreatHp: 0.45, scoutAhead: 700, intelLife: 20, follow: 120 };
 let drillTeam = { '-1': { groups: [], intel: null, t: 0 }, '1': { groups: [], intel: null, t: 0 } };
 const drillAiReady = (f) => f.clones.length >= 2 || (f.clones.length >= 1 && (f.dCores || 0) > DGRP.readyCores && drillBatt[f.dside] >= DGRP.readyBatt);
 function drillTeamUnits(s) { let n = 0; for (const f of drillAiOf(s)) if (!f.dead) n += 1 + f.clones.length; if (s === DRILL_SIDE && !vsDead()) n += 1 + myClones().length; return n; }
@@ -11075,13 +11077,13 @@ function drillTeamThink(s) {   // 每秒：整隊的群體編組、群體狀態
   for (const f of A) {   // 準備好的（或開打階段的所有人）加入集結中的群體
     if (f.dgrp || f.goHeal || !(war || drillAiReady(f)) || (war && solo(f))) continue;
     let G = T.groups.find((g) => g.st === 'muster' && g.members.length < DGRP.max);
-    if (!G) { const lane = T.intel ? Math.sign(T.intel.y) || 1 : Math.random() < 0.5 ? -1 : 1; G = { side: s, lane, st: 'muster', members: [], t0: gameTime, rally: drillLanePts(s, lane)[0] }; T.groups.push(G); }
+    if (!G) { const lane = T.intel ? Math.sign(T.intel.y) || 1 : Math.random() < 0.5 ? -1 : 1; G = { side: s, lane, st: 'muster', members: [], t0: gameTime, rally: drillRallyWood(s, lane) }; T.groups.push(G); }
     G.members.push(f); f.dgrp = G; if (f.mineP) drillAiRelease(f);
   }
   for (const G of T.groups) {
     const M = G.members, L = M.slice().sort((a, b) => b.clones.length - a.clones.length || b.hp - a.hp)[0]; G.leader = L;
     if (G.st === 'muster') {
-      const here = M.filter((f) => Math.hypot(f.x - G.rally.x, f.y - G.rally.y) < 320).length;
+      const here = M.filter((f) => Math.hypot(f.x - G.rally.x, f.y - G.rally.y) < DGRP.rallyR + 120).length;   // 集結點在樹林裡：在附近撿資源的都算到了
       if (here >= DGRP.need || (here >= 2 && gameTime - G.t0 > DGRP.wait)) { G.st = 'attack'; G.route = [...drillLanePts(s, G.lane), ...drillLanePts(-s, G.lane).reverse().slice(1, -2)]; G.wp = 0; floatText(L.x, L.y - 80, '群體進攻（' + M.length + ' 人）', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0'); }
       else if (gameTime - G.t0 > DGRP.give && here < 2) { G.done = true; for (const f of M) f.dgrp = null; }   // 等太久湊不到人：解散
     } else if (G.st === 'attack') {
@@ -11133,7 +11135,7 @@ function drillVisDolls(f) { return vsFoesOf(f).filter((u) => u && u.hp > 0 && !u
 function drillPersonaGoal(f, tgt, goal, go) {   // 開打階段：照性格決定走位；回傳 null＝照原本的群體／蒐集行為
   const s = f.dside, P = f.persona, MG = drillMainGroup(s);
   f.prefTgt = null;
-  if (f.mineP && P !== 'strategist') { if (f.mineP.st === 'harv' || f.mineP.st === 'back') return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y }; drillAiRelease(f); }   // 開打：還沒採到的礦先放掉（採到的送回去）
+  if (f.mineP && P !== 'strategist') { if (f.mineP.st === 'harv' || f.mineP.st === 'back') return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y, wp: true }; drillAiRelease(f); }   // 開打：還沒採到的礦先放掉（採到的送回去）
   if (P === 'strategist') return drillStratGoal(f, tgt, goal, go, MG);
   if (P === 'raider') return drillRaidGoal(f, tgt, goal, go);
   if (P === 'harass') return drillHarassGoal(f, tgt, goal, go, MG);
@@ -11145,7 +11147,7 @@ function drillStratGoal(f, tgt, goal, go, MG) {
   if (MG && MG.st === 'attack' && MG.engagedAt && gameTime - MG.engagedAt < 4 && MG.leader && Math.hypot(MG.leader.x - f.x, MG.leader.y - f.y) < 1300) {   // 主要群體在交戰：過去支援
     if (tgt) return goal; const F = MG.fightAt || MG.leader; return go({ x: F.x + s * 160, y: F.y });
   }
-  if (f.mineP) return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y };
+  if (f.mineP) return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y, wp: true };
   if (drillBatt[s] < PERSONA.stratMine && drillAIs.filter((o) => o.dside === s && o.mineP).length < 2 && drillJars().some((o) => !o.gone)) { f.mineP = { aiMine: true, st: 'pick', x: f.x, y: f.y, hp: f.hp, r: f.r, def: f.def, walkMul: 1 }; return { x: f.x, y: f.y }; }   // 電池很少才去挖（不然清兵線）
   if (tgt) return goal;
   // 清兵線：最深入我方的敵方小兵
@@ -11249,11 +11251,32 @@ function drillGuerGoal(f, tgt, goal, go, MG) {
   if (MG && MG.rally) return go(off({ x: MG.rally.x - s * 200, y: MG.rally.y + T.gSide * 250 }));
   return null;
 }
+// 集結點：自己半場、靠近要走的那條路的樹林（找不到樹林就用基地出口）
+function drillRallyWood(s, lane) {
+  const HW = drillHW(), ex = drillLanePts(s, lane)[0], want = { x: s * HW * 0.42, y: lane * drillLaneY(s * HW * 0.42, HW) * 0.55 };
+  let best = null, bd = Infinity;
+  for (const o of MAPGEN.forests || []) { if (s * o.x < 700 || s * o.x > HW - DRILL.baseW - 500 || (o.y && Math.sign(o.y) !== lane && Math.abs(o.y) > 250)) continue; const d = Math.hypot(o.x - want.x, o.y - want.y); if (d < bd) { bd = d; best = o; } }
+  return best ? { x: best.x, y: best.y, wood: true } : { x: ex.x, y: ex.y };
+}
+function drillMusterGoal(f, G, go) {
+  const R = G.rally, live = (o) => o && (parts.includes(o) || defCores.includes(o));
+  if (!live(f.itemLock) || gameTime > (f.itemUntil || 0) || Math.hypot(f.itemLock.x - R.x, f.itemLock.y - R.y) > DGRP.rallyR + 220) {   // 集結點附近的零件、核心
+    f.itemLock = null; let bd = Infinity;
+    for (const o of [...parts, ...defCores]) { if (o.base || o.gone) continue; const dr = Math.hypot(o.x - R.x, o.y - R.y); if (dr > DGRP.rallyR + 220) continue; const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < bd) { bd = d; f.itemLock = o; } }
+    if (f.itemLock) f.itemUntil = gameTime + 8;
+  }
+  if (f.itemLock) { const g = go(f.itemLock); return { x: g.x, y: g.y, wp: g.wp, item: Math.hypot(f.itemLock.x - f.x, f.itemLock.y - f.y) < 60 }; }
+  if (!f.mWander || gameTime > f.mWanderUntil || Math.hypot(f.mWander.x - f.x, f.mWander.y - f.y) < 50) {   // 沒東西撿：在集結點附近走動
+    let P = null; for (let t = 0; t < 10 && !P; t++) { const a = Math.random() * Math.PI * 2, r = Math.random() * DGRP.rallyR, x = R.x + Math.cos(a) * r, y = R.y + Math.sin(a) * r; if (!mapSolidAt(x, y, 24)) P = { x, y }; }
+    f.mWander = P || { x: R.x, y: R.y }; f.mWanderUntil = gameTime + rand(4, 7);
+  }
+  return go(f.mWander);
+}
 function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
   const G = f.dgrp, s = f.dside, L = G.leader;
   if (G.st === 'retreat') { const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 80, y: m.y + 30 }); }   // 撤退：邊退邊打
   if (G.st !== 'muster') f.grpIntent = { mode: 'attack', until: gameTime + 1 };   // 附近的小兵小隊跟著進攻（集結中不算：不然小兵會跟去基地出口一起站著等）
-  if (G.st === 'muster') { if (tgt) return goal; return go({ x: G.rally.x + Math.sin(f.seed || 0) * 90, y: G.rally.y + Math.cos(f.seed || 0) * 70 }); }
+  if (G.st === 'muster') { if (tgt) return goal; return drillMusterGoal(f, G, go); }   // 集結：在自己半場的樹林裡一邊撿零件、核心，一邊等隊友
   const T = drillTeam[s];
   if (f === G.scout && !tgt) {   // 偵察兵：往前 700，看到敵人回報後回到帶頭者身邊
     if (f.scoutBack && Math.hypot(f.x - L.x, f.y - L.y) < 200) f.scoutBack = false;
@@ -11279,14 +11302,18 @@ function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
 function drillCollectGoal(f, tgt, goal, go) {   // 沒有群體：往中間蒐集資源（零件、核心；電池不夠時採晶體），不戀戰：遇到敵人邊打邊往自己這邊退
   const s = f.dside, live = (o) => o && (parts.includes(o) || defCores.includes(o));
   // 遇到敵人：決定一個撤退點，至少退 1.6 秒（敵人在視野邊緣忽隱忽現時不會在「撿零件」和「撤退」之間來回跳）
-  if (tgt) {
+  if (tgt && !drillDoll(tgt) && !(f.mineP && f.mineP.st !== 'pick')) { f.fleePt = null; f.fleeUntil = 0; return goal; }   // 只遇到小兵：直接打（不用逃）
+  if (tgt && !(f.mineP && f.mineP.st !== 'pick')) {   // 採礦途中（去罐子、採集、帶晶體回去）不逃：照路線走，路上還擊
     f.danger = { x: tgt.x, y: tgt.y, t: gameTime }; f.itemLock = null;
-    if (!(f.fleeUntil > gameTime) || !f.fleePt) { const d = Math.hypot(tgt.x - f.x, tgt.y - f.y) || 1; f.fleePt = { x: f.x + (f.x - tgt.x) / d * 260 + s * 160, y: f.y + (f.y - tgt.y) / d * 160 }; }
+    if (!(f.fleeUntil > gameTime) || !f.fleePt || Math.hypot(f.fleePt.x - f.x, f.fleePt.y - f.y) < 70) { /* 退到了、敵人還在：繼續往後退（不會站在原地等） */ const d = Math.hypot(tgt.x - f.x, tgt.y - f.y) || 1; f.fleePt = { x: f.x + (f.x - tgt.x) / d * 260 + s * 160, y: f.y + (f.y - tgt.y) / d * 160 };
+      const HW = drillHW(), HH = MAPGEN.hh; f.fleePt.x = clamp(f.fleePt.x, -HW + 300, HW - 300); f.fleePt.y = clamp(f.fleePt.y, -HH + 350, HH - 350);   // 不往地圖邊緣逃（會被敵人壓在邊上）
+      if (mapSolidAt(f.fleePt.x, f.fleePt.y, 24) || (MAPGEN.inQ && MAPGEN.inQ(f.fleePt.x, f.fleePt.y) !== MAPGEN.inQ(f.x, f.y))) { const c = drillPt(s, 'camp'), dc = Math.hypot(c.x - f.x, c.y - f.y) || 1; f.fleePt = { x: f.x + (c.x - f.x) / dc * 300, y: f.y + (c.y - f.y) / dc * 300 }; }   // 逃跑點走不到（石頭、台地上下）：往自己營區退
+    }
     f.fleeUntil = gameTime + 1.6;
   }
   if (f.fleeUntil > gameTime && f.fleePt) return go(f.fleePt);
   f.fleePt = null;
-  if (f.mineP) return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y };
+  if (f.mineP) return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y, wp: true };
   const T = drillTeam[s]; if (T.intel && Math.hypot(T.intel.x - f.x, T.intel.y - f.y) < 600 && gameTime - T.intel.t < 8) { f.roam = null; }   // 附近剛看到敵人：避開
   const risky = (o) => (T.intel && Math.hypot(T.intel.x - o.x, T.intel.y - o.y) < 500 && gameTime - T.intel.t < 8) || (f.danger && gameTime - f.danger.t < 6 && Math.hypot(f.danger.x - o.x, f.danger.y - o.y) < 450);   // 剛有敵人出沒的零件先不撿
   // 鎖定一個零件／核心走到底（被撿走、消失或 8 秒還沒拿到才換），不會在兩個差不多遠的零件之間來回換
@@ -11294,15 +11321,24 @@ function drillCollectGoal(f, tgt, goal, go) {   // 沒有群體：往中間蒐�
     f.itemLock = null; const it = drillAiItem(f, 1800);
     if (it && s * it.x > -1300 && !risky(it)) { f.itemLock = it; f.itemUntil = gameTime + 8; }
   }
-  if (f.itemLock) { const g = go(f.itemLock); return { x: g.x, y: g.y, item: Math.hypot(f.itemLock.x - f.x, f.itemLock.y - f.y) < 60 }; }
+  if (f.itemLock) { const g = go(f.itemLock); return { x: g.x, y: g.y, wp: g.wp, item: Math.hypot(f.itemLock.x - f.x, f.itemLock.y - f.y) < 60 }; }
   if (drillBatt[s] < DGRP.readyBatt && gameTime > (f.mineCd || 0) && drillAIs.filter((o) => o.dside === s && o.mineP).length < 2 && drillJars().some((o) => !o.gone)) { f.mineCd = gameTime + 10; f.mineP = { aiMine: true, st: 'pick', x: f.x, y: f.y, hp: f.hp, r: f.r, def: f.def, walkMul: 1 }; return { x: f.x, y: f.y }; }
   if (!f.roam || gameTime > f.roamUntil || Math.hypot(f.roam.x - f.x, f.roam.y - f.y) < 60) { const HW = drillHW(), x = s * rand(-500, 1600), lane = Math.random() < 0.5 ? -1 : 1; f.roam = { x, y: lane * drillLaneY(x, HW) + rand(-350, 350) }; f.roamUntil = gameTime + rand(5, 9); }   // 往中間一帶找東西
   return go(f.roam);
 }
+// 演習：目標被樹幹、石頭擋住 → 在自己附近找一個走得到、又打得到目標的位置（1.2 秒重找一次）
+function drillPeek(f, tgt) {
+  if (f.peek && f.peek.tgt === tgt && gameTime < f.peek.until) return f.peek.P;
+  const R = vsRange(f.def) * 0.95; let P = null, bd = Infinity;
+  for (const r of [60, 110, 170]) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = f.x + Math.cos(a) * r, y = f.y + Math.sin(a) * r;
+    if (mapSolidAt(x, y, (f.r || 16) + 2) || Math.hypot(tgt.x - x, tgt.y - y) > R || !vsLineClear(x, y, tgt.x, tgt.y) || !navLine(f.x, f.y, x, y, 13)) continue;
+    const c = r + Math.hypot(tgt.x - x, tgt.y - y) * 0.15; if (c < bd) { bd = c; P = { x, y }; } } if (P) break; }
+  f.peek = { tgt, P, until: gameTime + 1.2 }; return P;
+}
 function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人形自己的走位目標
-  const s = f.dside, go = (D) => { if (Math.hypot(D.x - f.x, D.y - f.y) < 40) return { x: D.x, y: D.y }; drillNav(f, D); return { x: f.hx, y: f.hy }; };
+  const s = f.dside, go = (D) => { if (Math.hypot(D.x - f.x, D.y - f.y) < 40) return { x: D.x, y: D.y }; drillNav(f, D); return { x: f.hx, y: f.hy, wp: f.hx !== D.x || f.hy !== D.y }; };   // wp：中途路點（要真的走到，不然會停在路點前面卡住）
   if (gameTime < (f.drillDetour || 0) && f.detour && !tgt) return f.detour;   // 卡住又找不到路：先照繞路點走開
-  if (tgt && !vsLineClear(f.x, f.y, tgt.x, tgt.y)) { if (f.blkTgt !== tgt) { f.blkTgt = tgt; f.blkAt = gameTime; } if (gameTime - f.blkAt > 1.5) { tgt = null; goal = null; } } else f.blkTgt = null;   // 目標被地形擋住打不到：1.5 秒後照原本的行動繼續走（不要卡在原地瞄）
+  if (tgt && !vsLineClear(f.x, f.y, tgt.x, tgt.y)) { if (f.blkTgt !== tgt) { f.blkTgt = tgt; f.blkAt = gameTime; f.peek = null; } const pk = drillPeek(f, tgt); if (pk) goal = pk; else if (gameTime - f.blkAt > 1.5) { tgt = null; goal = null; } } else { f.blkTgt = null; f.peek = null; }   // 被樹幹擋住：先往旁邊找打得到的位置；找不到才 1.5 秒後照原本的行動走   // 目標被地形擋住打不到：1.5 秒後照原本的行動繼續走（不要卡在原地瞄）
   const C = f.cmd ? DAI.cmd : null, TM = drillTeam[s], hl = C ? C.heal : (TM.phase === 'war' && PERSONA.heal[f.persona]) || DAI.heal;   // 騷擾、偷襲：開打時比較早回去補
   if (f.hp < f.maxHp * hl) f.goHeal = true;
   if (f.goHeal && f.hp >= f.maxHp * DAI.healed) { f.goHeal = false; f.route = null; }
@@ -11316,7 +11352,7 @@ function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人�
     }
     const T = drillCmdTask(f);
     if (f.mineP && T && f.mineP.st !== 'harv' && f.mineP.st !== 'back') drillAiRelease(f);   // 還沒開始採：有更重要的事就先去做
-    if (f.mineP) { f.task = null; return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y }; }   // 採礦中（採集、運送中的會做完）
+    if (f.mineP) { f.task = null; return { x: f.mineP.hx ?? f.x, y: f.mineP.hy ?? f.y, wp: true }; }   // 採礦中（採集、運送中的會做完）
     f.task = T;
     if (T) return go(T.pt);
     if (tgt) return goal;
@@ -11564,6 +11600,7 @@ function drillDrawOver() {   // 頭上：採集進度條、帶著的晶體
    ・直升機本身：生命 500、裝甲 10、迴避 20%（演習裡不能被攻擊）；最高速度 380，加速 5 秒到全速、減速 3 秒停下 */
 const drillSeers = () => [...friendlyUnits().filter((u) => u && u.hp > 0 && !u.dead), ...drillAllyNpcs()];   // 演習的視野：自己、擴編、隊友、NPC 小兵
 const drillSeen = (e, S = drillSeers()) => !!e.heliSeen || S.some((u) => Math.hypot(e.x - u.x, e.y - u.y) < DRILL_SEE) || [-1, 1].some((ln) => { const o = drillObsOf(DRILL_SIDE, ln); return o && o.st === 'post' && drillOnLane(DRILL_SIDE, ln, e.x, e.y); });   // 在崗位上的觀察員：看得到整條路
+const DRILL_FOREST_SEE = 450;   // 演習：密林擋視線，但這個距離內看得穿
 const DRILL_SEE = 800;   // 演習的小地圖：自己和隊友「看得到」的距離（大約一個畫面）
 const HELI = { cost: 100, patrol: 90, hp: 500, armor: 10, evade: 0.2, vmax: 380, accT: 5, decT: 3, sight: 900, keep: 500, vulnAfter: 5, vuln: 0.1,
   rect: { x0: -1700, x1: 1700, y0: -1500, y1: 1500 }, alt: 150, liftT: 2.5, turn: 1.8 };
@@ -27527,6 +27564,7 @@ function draw(t) {
       if (it.liuSup && it.revealT < 1) { liuDrawReveal(it); continue; }
       ctx.save(); drawCharacter(it, false); ctx.restore(); drawSakura(it); drawRiot(it); drawFF(it); drawHuntAim(it);
       if (it.eliteAI && !it.drillAI && !it.liuSup) { upright(q, it.x, it.y); ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd76a'; ctx.fillText('精銳', it.x, it.y - 60); }
+      if (it.drillAI && !it.dead) { upright(q, it.x, it.y); ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; const nm = it.name || (it.def && it.def.name) || ''; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.strokeText(nm, it.x, it.y - 50); ctx.fillStyle = '#9cc8ff'; ctx.fillText(nm, it.x, it.y - 50); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }   // 演習：AI 隊友頭上顯示名字（藍色，同紅方 AI 的樣式）
       if (it.hp < it.maxHp || it.shield > 0 || goldSum(it) > 0 || it.hazmat > 0) {
         upright(q, it.x, it.y);
         ctx.fillStyle = '#d23b3b'; ctx.fillRect(it.x - 16, it.y - 44, 32, 4);
