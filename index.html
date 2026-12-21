@@ -28560,12 +28560,33 @@ function frame(t) {
     bgmTick(dt); vehEngineTick();
     if (opening) { openTick(dt); if (opening && opening.world) draw(t); if (opening) drawOpening(); }   // 塌縮之谷第一階段的開場動畫
     else if (cine) { cineTick(dt); draw(t); if (cine) drawCine(); }   // 劇情動畫：遊戲暫停更新，只畫畫面
-    else { if (state === 'play') update(dt); draw(t); }
+    else {
+      if (state === 'play') { try { update(dt); } catch (err) { frameErr(err, '更新'); } }   // 更新出錯也照樣畫畫面
+      draw(t);
+    }
   } catch (err) {
-    console.error(err);   // 單一幀出錯也不讓整個遊戲停住
+    frameErr(err, '繪圖');   // 單一幀出錯也不讓整個遊戲停住
+    try { if (ctx.reset) ctx.reset(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } catch (e) {}   // 畫到一半出錯：清掉沒配對的 save()，下一幀從乾淨的狀態開始
   }
   requestAnimationFrame(frame);
 }
+/* 畫面異常偵測：同一個錯誤連續出現（畫面可能黑掉）→ 畫面上顯示錯誤訊息（方便回報）；畫布被瀏覽器清掉（顯示卡／記憶體不足）→ 自動重建 */
+const FERR = { n: 0, t0: 0, msg: '', shown: false };
+function frameErr(err, where) {
+  console.error(err);
+  const msg = where + '：' + (err && err.message || err) + ((err && err.stack || '').split('\n')[1] || '').replace(/\s+at\s+/, '　@ ').replace(/https?:\/\/[^)]*\//, '');
+  const now = performance.now(); if (msg !== FERR.msg || now - FERR.t0 > 3000) { FERR.msg = msg; FERR.n = 0; FERR.t0 = now; }
+  FERR.n++; FERR.t0 = now;
+  if (FERR.n >= 20) showGlitch('畫面發生錯誤（已自動嘗試恢復）', msg);
+}
+function showGlitch(title, msg) {
+  let el = $('glitchBox');
+  if (!el) { el = document.createElement('div'); el.id = 'glitchBox'; el.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,640px);background:rgba(20,10,12,0.92);border:1px solid #ff8f83;border-radius:10px;padding:10px 14px;color:#ffd9d4;font:600 13px/1.5 sans-serif;white-space:pre-wrap;word-break:break-all;user-select:text';
+    el.addEventListener('click', () => { el.hidden = true; }); document.body.appendChild(el); }
+  el.hidden = false; el.textContent = title + '\n' + msg + '\n（點一下關閉；可以截圖回報）'; clearTimeout(showGlitch.t); showGlitch.t = setTimeout(() => { el.hidden = true; }, 15000);
+}
+canvas.addEventListener('contextlost', (e) => { e.preventDefault(); showGlitch('畫布被瀏覽器清空了（顯示卡或記憶體吃緊）', '正在等瀏覽器還回畫布，回來後會自動重建畫面'); });
+canvas.addEventListener('contextrestored', () => { ctx = canvas.getContext('2d'); chunks.clear(); coverCache = null; resize(); showGlitch('畫布已重建', '如果畫面還是不正常，請重新整理'); });
 
 /* ───────── 啟動 ───────── */
 buildLevels(); updatePick(); showBest(); syncMute(); resize();
