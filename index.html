@@ -6650,7 +6650,8 @@ function genDrillMap() {
     const sz = rr(0.95, 1.45); trees.push({ x, y, sz }, { x: -x, y, sz }); i++;
   }
   for (let i = 0, t = 0; i < 40 && t < 3000; t++) { const x = rr(-HW + BW + 200, -100), sg = rnd() < 0.5 ? -1 : 1, y = sg * (drillLaneY(x, HW) + rr(-D.laneHalf, D.laneHalf)); if (laneD(x, y) < 170 || y > 0 || !treeOk(x, y, 160)) continue; const sz = rr(0.9, 1.3); trees.push({ x, y, sz }, { x: -x, y, sz }); i++; }   // 路邊零星的樹
-  { const keep = []; for (let k = 0; k + 1 < trees.length; k += 2) if (rnd() >= 0.2) keep.push(trees[k], trees[k + 1]); trees.length = 0; trees.push(...keep); }   // 樹再減 20%（左右成對一起拿掉，保持鏡像）
+  { const keep = []; for (let k = 0; k + 1 < trees.length; k += 2) if (rnd() >= 0.2) keep.push(trees[k], trees[k + 1]); trees.length = 0; trees.push(...keep); }
+  { const keep = []; for (let k = 0; k + 1 < trees.length; k += 2) if (rnd() >= 0.15) keep.push(trees[k], trees[k + 1]); trees.length = 0; trees.push(...keep); }   // 再減 15%（12-21）   // 樹再減 20%（左右成對一起拿掉，保持鏡像）
   // 密林擋視線：沿著兩路中間放視線遮擋圈
   for (let x = -HW + BW + 300; x < -150; x += 420) for (let y = -drillLaneY(x, HW) + D.laneHalf + 260; y < drillLaneY(x, HW) - D.laneHalf - 260; y += 420) { if (onTrail(x, y, 120) || (y > 0 && rnd() < y / (drillLaneY(x, HW) - D.laneHalf - 260))) continue; forests.push({ kind: 'forest', x, y, r: 300 }, { kind: 'forest', x: -x, y, r: 300 }); }
   // ── 路上的掩體：倒木、灌木、碎石
@@ -10278,7 +10279,7 @@ const NETCTL = { idle: [22, 30], work: [16, 22] };   // 示範循環：沒事在
    ・採到的晶體帶在身上（最多 1 個，頭上顯示「攜帶晶體」），交給帳篷營區的小將 → 電池 +50
    ・核心：零件＝1：2，在兩邊基地之間隨機生成，越靠近地圖中線越多；上方的岩石台地不生成
    ・計數：零件、核心各自算（每個單位自己的：玩家的零件＝partCount、核心＝player.dCores）；電池是全隊共用（drillBatt[陣營]，藍方 -1、紅方 1） */
-const DRILLR = { harvT: 8, respawn: 30, useR: 95, giveR: 110, batt: 50, every: 1.5, maxParts: 80, maxCores: 20, coreP: 0.2, healR: 190, heal: 0.1 };   // 零件上限 80（翻倍）、補得更快；核心機率 1/5（核心總量維持）；醫療帳篷：每秒回 10%
+const DRILLR = { harvT: 8, respawn: 30, useR: 95, giveR: 110, batt: 50, every: 1.2, maxParts: 100, maxCores: 25, coreP: 0.2, healR: 190, heal: 0.1 };   // 零件上限 80（翻倍）、補得更快；核心機率 1/5（核心總量維持）；醫療帳篷：每秒回 10%
 let drillBatt = { '-1': 0, '1': 0 }, drillItemT = 0, drillPend = false;
 let DRILL_SIDE = -1;   // 玩家在哪一方（-1 藍方在左、1 紅方在右）；開局照名單上選的隊伍設定
 const DRILL_EDGE = { kind: 'edge' };
@@ -10445,11 +10446,11 @@ function drillExpand() {
 }
 function drillRefillTick(dt) {
   const g = drillWorkpad(), cap = player.drillCap || 0, on = g && !(player.deadT > 0) && player.x > g.x0 && player.x < g.x1 && player.y > g.y0 && player.y < g.y1;
-  if (!on || myClones().length >= cap) { player.refillT = 0; return; }
+  if (!on || expClones().length >= cap) { player.refillT = 0; return; }
   player.fixT = gameTime + 0.2;   // 頭上的銀色扳手：正在補充擴編人形
   if ((player.refillT = (player.refillT || 0) + dt) >= DEXP.refill) {
     player.refillT = 0; const c = drillMakeClone(cloneSrcDef(), player.x + rand(-40, 40), player.y + rand(-30, 30));
-    burst(c.x, c.y, '#53dfcb', 14); floatText(c.x, c.y - 50, '補充擴編人形（' + myClones().length + '/' + cap + '）', '#53dfcb'); updateParts();
+    burst(c.x, c.y, '#53dfcb', 14); floatText(c.x, c.y - 50, '補充擴編人形（' + expClones().length + '/' + cap + '）', '#53dfcb'); updateParts();
   }
 }
 /* 軍火補給處：買裝備（通用 10 零件、專屬 12 零件，只賣自己能穿的），買了放進持有清單，穿上才有效果；同一欄只能穿一件
@@ -10555,9 +10556,9 @@ function drillObsTick(dt) {
     drillObsT[k] = null;
     if (o.st === 'walk') { drillNav(o, o.post); if (Math.hypot(o.x - o.post.x, o.y - o.post.y) < 40) { o.st = 'post'; floatText(o.x, o.y - 60, '觀察員就位', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0'); } continue; }
     // 崗位：站在固定位置；被攻擊時在崗位周圍（不超過 150）迴避走位，沒再被打 2.5 秒就回到原位
-    if (o.hp0 != null && o.hp < o.hp0) { o.calmT = DOBS.calm; if (!o.evP || Math.hypot(o.x - o.evP.x, o.y - o.evP.y) < 25) for (let t = 0; t < 10; t++) { const a = rand(0, Math.PI * 2), r = rand(60, DOBS.evR), x = o.post.x + Math.cos(a) * r, y = o.post.y + Math.sin(a) * r; if (!mapSolidAt(x, y, 18)) { o.evP = { x, y }; break; } } }
+    if (o.hp0 != null && o.hp < o.hp0) { o.calmT = DOBS.calm; if (!o.evP || Math.hypot(o.x - o.evP.x, o.y - o.evP.y) < 25) for (let t = 0; t < 10; t++) { const a = rand(0, Math.PI * 2), r = rand(60, DOBS.evR), x = o.post.x + Math.cos(a) * r, y = o.post.y + Math.sin(a) * r; if (!mapSolidAt(x, y, 18) && navLine(o.x, o.y, x, y, 16)) { o.evP = { x, y, t: gameTime }; break; } } }   // 迴避點要直線走得到（不然會頂著倒木走不過去）
     o.hp0 = o.hp; o.calmT = (o.calmT || 0) - dt;
-    if (o.calmT > 0 && o.evP) { if (Math.hypot(o.x - o.evP.x, o.y - o.evP.y) > 20) { o.hx = o.evP.x; o.hy = o.evP.y; } else o.evP = null; }
+    if (o.calmT > 0 && o.evP) { if (Math.hypot(o.x - o.evP.x, o.y - o.evP.y) > 20 && gameTime - o.evP.t < 2.5) drillNav(o, o.evP); else o.evP = null; }   // 2.5 秒還走不到就換一個
     else { o.evP = null; if (Math.hypot(o.x - o.post.x, o.y - o.post.y) > 30) drillNav(o, o.post); else { o.hx = o.x; o.hy = o.y; } }
     if (o.reqT > 0) {   // 請求動畫播完才把請求送出去
       o.reqT -= dt; o.hx = o.x; o.hy = o.y;
@@ -11403,6 +11404,9 @@ function drillNav(n, D) {
   const far = Math.hypot(D.x - n.x, D.y - n.y) > 40, mv = n.lpx == null ? 99 : Math.hypot(n.x - n.lpx, n.y - n.lpy); n.lpx = n.x; n.lpy = n.y;
   n.stkT = far && mv < 0.6 && !n.engaged ? (n.stkT || 0) + (gameTime - (n.lnt ?? gameTime)) : 0; n.lnt = gameTime;
   if (n.stkT > 1.2 && !N.forced) { N.forced = true; N.path = navFind(n, D.x, D.y); N.chk = gameTime + 2; }
+  { const dd = Math.hypot(D.x - n.x, D.y - n.y); if (N.bd == null || dd < N.bd - 15 || !far || n.engaged) { N.bd = Math.min(N.bd ?? dd, dd); N.bt = gameTime; } }   // 在障礙物前左右晃（每幀都有動、但沒更靠近）也算卡住
+  if (far && !n.engaged && gameTime - N.bt > 2.5 && !N.forced2) { N.forced2 = true; N.path = navFind(n, D.x, D.y); N.chk = gameTime + 2; }
+  if (far && !n.engaged && gameTime - N.bt > 5) n.stkT = 5;
   if (n.stkT > 4) { const q = MAPGEN.inQ && MAPGEN.inQ(n.x, n.y); for (let t = 0; t < 12; t++) { const x = n.x + rand(-60, 60), y = n.y + rand(-60, 60); if (!mapSolidAt(x, y, 20) && (!MAPGEN.inQ || MAPGEN.inQ(x, y) === q)) { n.x = x; n.y = y; break; } } n.stkT = 0; n.nav = null; return drillNav(n, D); }   // 挪的時候不能從台地上下換邊
   if (gameTime >= N.chk) {
     N.chk = gameTime + 0.7 + Math.random() * 0.3;
@@ -21171,14 +21175,15 @@ function spawnPart() {
   parts.push({ x: pt.x, y: pt.y, ph: rand(0, 6) });
 }
 // 自己擴編出來的人形（不含友方人形、AI 重裝小隊、防禦人形、九頭蛇）
-const myClones = () => clones.filter((c) => !c.nightAlly && !c.aiSq && !c.defGuard && !c.mech && !c.lead);   // c.lead：演習 AI 的擴編人形
+const myClones = () => clones.filter((c) => !c.nightAlly && !c.aiSq && !c.defGuard && !c.mech && !c.lead);
+const expClones = () => myClones().filter((c) => !c.liuSup);   // 算擴編上限用：劉氏步槍的支援人形不佔擴編名額   // c.lead：演習 AI 的擴編人形
 function updateParts() {
   if (phase && phase.infiniteParts) partCount = 99;   // 測試模式：零件無限
   $('partsNum').textContent = phase && phase.infiniteParts ? '∞' : partCount; if ($('defParts')) $('defParts').textContent = partCount;
   const cost = isDef() ? DEF.enhCost : expandCost(isNight() ? cfg : cloneSrcDef());
   const night = isNight() || !!(cfg && cfg.proto), lv = isDef() && defState ? defState.enh : (player && player.enh) || 0;   // 協議同歸：只能強化
   const can = drillMode ? state === 'play' && player && !player.ride && !vsDead() && partCount >= cost && (player.drillCap || 0) < CLONE.maxCount   // 演習：擴編＝多一名擴編人形＋上限 +1（最多 4 次）
-    : state === 'play' && phase && !phase.noParts && !(player && player.ride) && partCount >= cost && (night ? lv < enhMax() : myClones().length < CLONE.maxCount);
+    : state === 'play' && phase && !phase.noParts && !(player && player.ride) && partCount >= cost && (night ? lv < enhMax() : expClones().length < CLONE.maxCount);
   $('expandBtn').hidden = !can;
   $('expandBtn').childNodes[0].textContent = night ? '強化 ' + (lv + 1) : '擴編';   // 夜戰：強化（顯示要升到第幾級）
   const sm = $('expandBtn').querySelector('small'); if (sm) sm.textContent = '消耗 ' + cost + ' 零件';
@@ -21191,7 +21196,7 @@ function expandEchelon() {
   if (netGuestPress('ex')) return;
   if (drillMode) { drillExpand(); return; }
   const D = cloneSrcDef();   // 擴編的是主要角色（主要角色倒下後改成副角色），不管目前操控誰
-  if (state !== 'play' || partCount < expandCost(D) || myClones().length >= CLONE.maxCount) return;
+  if (state !== 'play' || partCount < expandCost(D) || expClones().length >= CLONE.maxCount) return;
   partCount -= expandCost(D);
   const used = new Set(myClones().map((c) => c.slot)), slot = CLONE_SLOTS.find((sl) => !used.has(sl)) || CLONE_SLOTS[myClones().length % CLONE_SLOTS.length];
   const mh = D.maxHp * (vs ? VS.hpMul : drillMode ? DRILL_HP : 1), hp = D.mg ? mh : Math.round(mh * CLONE.hpRatio);   // 演習：生命 3 倍   // 機槍趴射機動性差（雲圖對戰：用 3 倍後的生命）：擴編人形是唯一保有 100% 血量的槍種
@@ -25916,7 +25921,7 @@ function drawBossTargets(e) {
    rocket 火箭／導彈　shell 大口徑榴彈／砲彈　tracer 普通子彈（霰彈槍以外）
    energy 子彈型能量彈／電磁子彈　comet 彗星形流彈　pellet 霰彈彈丸
    普通子彈、霰彈分成我方（淡黃白）／敵方（紅）／精英（亮紅）／強化（橘）幾種顏色，方便分辨敵我 */
-const BULLET_SPR = (() => {
+const makeBulletSpr = () => {   // 子彈素材（程式畫的離屏畫布）：畫布被瀏覽器清空後要重畫（不然子彈會變黑）
   const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); return c; };
   const lin = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); for (const [o, c] of stops) gr.addColorStop(o, c); return gr; };
   const glow = (g, col, blur, fn) => { g.save(); g.shadowColor = col; g.shadowBlur = blur; fn(); g.restore(); };
@@ -26018,7 +26023,8 @@ const BULLET_SPR = (() => {
     }),
   };
   return S;
-})();
+};
+let BULLET_SPR = makeBulletSpr();
 // 子彈外觀：素材、長度、寬度（以子彈半徑 r 為單位）、彈頭位置（0～1，從尾端算起）
 const BULLET_SHAPE = { plasma: [12, 2.4, 0.96], beam: [7, 1.8, 0.96], tracer: [3.2, 1.9, 0.92], pellet: [2.6, 2.2, 0.82], energy: [5, 2.2, 0.94], comet: [4.2, 2.6, 0.82], shell: [3.4, 1.35, 0.95], rocket: [6.4, 2.6, 0.97], redshell: [4.4, 1.5, 0.96] };
 function bulletSprite(b) {
@@ -28950,6 +28956,7 @@ function frame(t) {
     else if (cine) { cineTick(dt); draw(t); if (cine) drawCine(); }   // 劇情動畫：遊戲暫停更新，只畫畫面
     else {
       if (state === 'play') { try { update(dt); } catch (err) { frameErr(err, '更新'); } }   // 更新出錯也照樣畫畫面
+      canvasCacheCheck();
       draw(t);
     }
   } catch (err) {
@@ -28973,11 +28980,16 @@ function showGlitch(title, msg) {
     el.addEventListener('click', () => { el.hidden = true; }); document.body.appendChild(el); }
   el.hidden = false; el.textContent = title + '\n' + msg + '\n（點一下關閉；可以截圖回報）'; clearTimeout(showGlitch.t); showGlitch.t = setTimeout(() => { el.hidden = true; }, 15000);
 }
+// 暫存畫布（子彈素材、剪影、小地圖、迷彩、夜色）：畫布被清空後全部重做
+function rebuildCanvasCaches() { sil.clear(); ffMaskCache.clear(); for (const k in sgOutline) delete sgOutline[k]; miniCanvas = null; drawCamoTex.c = null; darkCv = null; BULLET_SPR = makeBulletSpr(); }
+// 離屏畫布自己被清空時主畫布不一定會收到事件：每 2 秒檢查子彈素材還在不在
+let canvasCheckT = 0;
+function canvasCacheCheck() { const now = performance.now(); if (now - canvasCheckT < 2000) return; canvasCheckT = now; try { const g = BULLET_SPR.tracer_p.getContext('2d'); if (g.isContextLost && g.isContextLost()) { rebuildCanvasCaches(); console.warn('子彈素材畫布被清空：已重畫'); } } catch (e) {} }
 // ※ 2D 畫布的 contextlost 不能呼叫 preventDefault：取消這個事件＝告訴瀏覽器「不要還回畫布」，畫面就會一直黑（WebGL 剛好相反）
 canvas.addEventListener('contextlost', () => { showGlitch('畫布被瀏覽器清空了（顯示卡或記憶體吃緊）', '正在等瀏覽器還回畫布，回來後會自動重建畫面'); });
 canvas.addEventListener('contextrestored', () => {
   ctx = canvas.getContext('2d'); chunks.clear(); coverCache = null;
-  sil.clear(); ffMaskCache.clear(); for (const k in sgOutline) delete sgOutline[k]; miniCanvas = null; drawCamoTex.c = null; darkCv = null;   // 暫存畫布可能也一起被清空：全部重做
+  rebuildCanvasCaches();
   resize(); showGlitch('畫布已重建', '如果畫面還是不正常，請重新整理');
 });
 
