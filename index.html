@@ -28879,8 +28879,13 @@ function showGlitch(title, msg) {
     el.addEventListener('click', () => { el.hidden = true; }); document.body.appendChild(el); }
   el.hidden = false; el.textContent = title + '\n' + msg + '\n（點一下關閉；可以截圖回報）'; clearTimeout(showGlitch.t); showGlitch.t = setTimeout(() => { el.hidden = true; }, 15000);
 }
-canvas.addEventListener('contextlost', (e) => { e.preventDefault(); showGlitch('畫布被瀏覽器清空了（顯示卡或記憶體吃緊）', '正在等瀏覽器還回畫布，回來後會自動重建畫面'); });
-canvas.addEventListener('contextrestored', () => { ctx = canvas.getContext('2d'); chunks.clear(); coverCache = null; resize(); showGlitch('畫布已重建', '如果畫面還是不正常，請重新整理'); });
+// ※ 2D 畫布的 contextlost 不能呼叫 preventDefault：取消這個事件＝告訴瀏覽器「不要還回畫布」，畫面就會一直黑（WebGL 剛好相反）
+canvas.addEventListener('contextlost', () => { showGlitch('畫布被瀏覽器清空了（顯示卡或記憶體吃緊）', '正在等瀏覽器還回畫布，回來後會自動重建畫面'); });
+canvas.addEventListener('contextrestored', () => {
+  ctx = canvas.getContext('2d'); chunks.clear(); coverCache = null;
+  sil.clear(); ffMaskCache.clear(); for (const k in sgOutline) delete sgOutline[k]; miniCanvas = null; drawCamoTex.c = null; darkCv = null;   // 暫存畫布可能也一起被清空：全部重做
+  resize(); showGlitch('畫布已重建', '如果畫面還是不正常，請重新整理');
+});
 
 /* ───────── 啟動 ───────── */
 buildLevels(); updatePick(); showBest(); syncMute(); resize();
