@@ -11273,6 +11273,14 @@ function drillMusterGoal(f, G, go) {
   }
   return go(f.mWander);
 }
+// 帶頭者要不要停下來等落後的隊友：回去補血的、離太遠（1300 外）的不等；同一次最多等 6 秒（有人卡在障礙物後面時，不會整群人一直聚在那裡）
+function drillGrpLag(G, L) {
+  const lag = G.members.some((m) => m !== G.scout && m !== L && !m.goHeal && !m.dead && (() => { const d = Math.hypot(m.x - L.x, m.y - L.y); return d > 450 && d < 1300; })());
+  if (!lag) { G.lagAt = null; return false; }
+  if (G.lagAt == null) G.lagAt = gameTime;
+  const w = gameTime - G.lagAt; if (w > 6) { if (w > 12) G.lagAt = gameTime; return false; }   // 等 6 秒還沒跟上：先走 6 秒再等
+  return true;
+}
 function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
   const G = f.dgrp, s = f.dside, L = G.leader;
   if (G.st === 'retreat') { const m = drillPt(s, 'med'); return go({ x: m.x + Math.sin(f.seed || 0) * 80, y: m.y + 30 }); }   // 撤退：邊退邊打
@@ -11285,15 +11293,17 @@ function drillGroupGoal(f, tgt, goal, go) {   // 群體成員的走位
     return go(L);
   }
   if (tgt) { if (vsLineClear(f.x, f.y, tgt.x, tgt.y)) { T.intel = { x: tgt.x, y: tgt.y, t: gameTime }; G.engagedAt = gameTime; G.fightAt = { x: tgt.x, y: tgt.y }; } if (f === G.scout) f.scoutBack = true; return goal; }   // 交戰：回報位置（打得到的才算）
-  if (f === L && !G.minion || (G.minion && !(G.minion.members || []).some((m) => !m.gone))) G.minion = drillSquads.find((S) => S.side === s && S.lane === G.lane && S.members.some((m) => !m.gone) && Math.hypot(S.members.find((m) => !m.gone).x - f.x, S.members.find((m) => !m.gone).y - f.y) < 1400) || null;   // 跟著同一條路上的我方小兵小隊推進
-  if (f === L && G.minion) { const m = G.minion.members.find((x) => !x.gone); const lag = G.members.some((x) => x !== G.scout && Math.hypot(x.x - f.x, x.y - f.y) > 450); if (lag) return { x: f.x, y: f.y }; return go({ x: m.x - s * 120, y: m.y }); }   // 走在小兵後面（沿著泥土路）
+  if (f === L && G.minion) {   // 跟的小兵小隊 8 秒沒往前（停在陣地、門口、打不完的仗）：不跟了，自己沿路推進（20 秒內不再找小兵跟）
+    const m = G.minion.members.find((x) => !x.gone); if (m) { if (!G.minAt || Math.hypot(m.x - G.minAt.x, m.y - G.minAt.y) > 120) G.minAt = { x: m.x, y: m.y, t: gameTime }; else if (gameTime - G.minAt.t > 8) { G.minion = null; G.minAt = null; G.noMinUntil = gameTime + 20; } }
+  }
+  if (f === L && !(G.noMinUntil > gameTime) && !G.minion || (G.minion && !(G.minion.members || []).some((m) => !m.gone))) G.minion = drillSquads.find((S) => S.side === s && S.lane === G.lane && S.members.some((m) => !m.gone) && Math.hypot(S.members.find((m) => !m.gone).x - f.x, S.members.find((m) => !m.gone).y - f.y) < 1400) || null;   // 跟著同一條路上的我方小兵小隊推進
+  if (f === L && G.minion) { const m = G.minion.members.find((x) => !x.gone); if (drillGrpLag(G, f)) return { x: f.x, y: f.y }; return go({ x: m.x - s * 120, y: m.y }); }   // 走在小兵後面（沿著泥土路）
   if (f === L) {   // 帶頭者：有情報就往情報走（在自己這條路附近），否則沿路推進
     const I = T.intel; if (I && Math.hypot(I.x - f.x, I.y - f.y) < 160) { T.intel = null; G.seenAt = gameTime; }   // 到了情報位置、沒看到人：情報作廢，繼續推進
     else if (I && Math.hypot(I.x - f.x, I.y - f.y) < 1800 && Math.sign(I.y) === G.lane && gameTime - (G.seenAt || -99) > 4) return go(I);
     { let bi = G.wp, bd = Infinity; G.route.forEach((q, i) => { const d = Math.hypot(q.x - f.x, q.y - f.y); if (d < bd) { bd = d; bi = i; } }); if (bi > G.wp) G.wp = bi; }
     while (G.wp < G.route.length - 1 && Math.hypot(G.route[G.wp].x - f.x, G.route[G.wp].y - f.y) < DAI.wpR) G.wp++;
-    const lag = G.members.some((m) => m !== G.scout && Math.hypot(m.x - f.x, m.y - f.y) > 450);   // 等落後的隊友
-    if (lag) return { x: f.x, y: f.y };
+    if (drillGrpLag(G, f)) return { x: f.x, y: f.y };   // 等落後的隊友
     const P = G.route[G.wp]; if (G.wp === G.route.length - 1 && Math.hypot(P.x - f.x, P.y - f.y) < DAI.wpR) { if (!f.wander || gameTime > f.wanderUntil) { f.wander = { x: P.x + rand(-250, 250), y: P.y + rand(-200, 200) }; f.wanderUntil = gameTime + rand(3, 6); } return go(f.wander); }
     return go(P);
   }
