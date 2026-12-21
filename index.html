@@ -10297,7 +10297,7 @@ function drillSpawnItem() {
   const core = nC < DRILLR.maxCores && (nP >= DRILLR.maxParts || Math.random() < DRILLR.coreP);
   const W = MAPGEN.hw - DRILL.baseW - 150;
   for (let n = 0; n < 20; n++) {
-    const x = (Math.random() < 0.5 ? -1 : 1) * W * (1 - Math.sqrt(Math.random())), y = rand(-MAPGEN.hh + 250, MAPGEN.hh - 250);   // |x| 的機率密度往中線線性增加
+    const x = (Math.random() < 0.5 ? -1 : 1) * W * (1 - Math.sqrt(Math.random())), y = rand(-MAPGEN.hh + 250, MAPGEN.hh - DRILL_BOTTOM - 50);   // 下緣 450 內不生（不會把人引到地圖邊上）   // |x| 的機率密度往中線線性增加
     if (mapSolidAt(x, y, 30) || (MAPGEN.inQ && MAPGEN.inQ(x, y, 70)) || [...parts, ...defCores].some((p) => Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 90)) continue;
     (core ? defCores : parts).push({ x, y, ph: rand(0, 6) }); return;
   }
@@ -11399,6 +11399,7 @@ function drillNpcSpawn(s, k, high = false) {   // high＝高級小兵；同一�
 }
 // 走向某個地點：看得到就直走，被擋住就用 A* 算一條路（每幀最多算幾條）
 function drillNav(n, D) {
+  if (D.y > MAPGEN.hh - DRILL_BOTTOM) D = { x: D.x, y: MAPGEN.hh - DRILL_BOTTOM };   // 地圖最下面一帶（下路外側）不走進去：大家追來追去會一路被壓到邊上擠成一團
   const N = n.nav && Math.hypot(n.nav.x - D.x, n.nav.y - D.y) < 100 ? n.nav : (n.nav = { x: D.x, y: D.y, path: null, chk: 0 });
   // 卡住偵測：想走卻幾乎沒動 → 1.2 秒後強制重新算路，4 秒還卡著就挪到旁邊的空地
   const far = Math.hypot(D.x - n.x, D.y - n.y) > 40, mv = n.lpx == null ? 99 : Math.hypot(n.x - n.lpx, n.y - n.lpy); n.lpx = n.x; n.lpy = n.y;
@@ -11468,7 +11469,7 @@ function drillNpcTick(dt) {
   for (const S of drillSquads) {
     const M = S.members.filter((m) => !m.gone), L = M[0]; if (!L) continue;
     const fight = M.some((m) => m.engaged), G0 = drillAttackGroup(S.side, L.x, L.y);
-    if (G0) { S.follow = G0; S.goal = { x: G0.x, y: G0.y + 90 }; }   // 跟著進攻的群體（小隊照樣是一隊，跟在群體旁邊）
+    if (G0) { S.follow = G0; S.goal = { x: G0.x, y: G0.y - Math.sign(G0.y || 1) * 90 }; }   // 跟在群體靠地圖中間那一側（原本固定在下面 90，下路會一路往地圖下緣擠）   // 跟著進攻的群體（小隊照樣是一隊，跟在群體旁邊）
     else if (S.follow) { S.follow = null; S.goal = null; }
     if (!S.follow && !fight) {
       if (S.st === 'march') {
@@ -11604,7 +11605,8 @@ function drillDrawOver() {   // 頭上：採集進度條、帶著的晶體
    ・直升機本身：生命 500、裝甲 10、迴避 20%（演習裡不能被攻擊）；最高速度 380，加速 5 秒到全速、減速 3 秒停下 */
 const drillSeers = () => [...friendlyUnits().filter((u) => u && u.hp > 0 && !u.dead), ...drillAllyNpcs()];   // 演習的視野：自己、擴編、隊友、NPC 小兵
 const drillSeen = (e, S = drillSeers()) => !!e.heliSeen || S.some((u) => Math.hypot(e.x - u.x, e.y - u.y) < DRILL_SEE) || [-1, 1].some((ln) => { const o = drillObsOf(DRILL_SIDE, ln); return o && o.st === 'post' && drillOnLane(DRILL_SIDE, ln, e.x, e.y); });   // 在崗位上的觀察員：看得到整條路
-const DRILL_FOREST_SEE = 450;   // 演習：密林擋視線，但這個距離內看得穿
+const DRILL_FOREST_SEE = 450;
+const DRILL_BOTTOM = 400;   // 演習：地圖下緣往上 400 內不當成走位目標（上緣是礦區台地，不限制）   // 演習：密林擋視線，但這個距離內看得穿
 const DRILL_SEE = 800;   // 演習的小地圖：自己和隊友「看得到」的距離（大約一個畫面）
 const HELI = { cost: 100, patrol: 90, hp: 500, armor: 10, evade: 0.2, vmax: 380, accT: 5, decT: 3, sight: 900, keep: 500, vulnAfter: 5, vuln: 0.1,
   rect: { x0: -1700, x1: 1700, y0: -1500, y1: 1500 }, alt: 150, liftT: 2.5, turn: 1.8 };
@@ -19105,7 +19107,10 @@ function castHunt(u, sk) {
   u.huntAim = sk.aim; u.huntChain = 0;
   u.skillCd = sk.cooldown;   // 技能冷卻 −X%：在冷卻倒數那邊算（cdRate）
   floatText(u.x, u.y - 52, '瞄準…', '#ff7043');
-  // 擴編人形：隨機抽 2 個一起瞄準 1 秒、射出同樣倍率的強化子彈（倍率用施放當下的蓄力）
+  huntCloneAim(u, sk);
+}
+// 擴編人形：隨機抽 2 個一起瞄準 1 秒、射出同樣倍率的強化子彈（倍率用施放當下的蓄力）；強化子彈擊殺再射時也一樣
+function huntCloneAim(u, sk) {
   const pool = (u === player ? clones.filter((c) => c.def === cfg && !c.defGuard) : u.clones).filter((c) => !c.dead && !(c.huntAim > 0));
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   for (const c of pool.slice(0, sk.cloneShots || 2)) { c.huntAim = sk.aim; c.huntMul = huntMult(sk, u.huntCharge || 0); c.huntOwner = u; }
@@ -19120,15 +19125,17 @@ function huntCloneFire(c) {
       buff: HUNT.mult * (1 + effSum(c, 'dmg') + ownShare(c, 'dmg')), res: 1 + effSum(c, 'dmg') + ownShare(c, 'dmg'), crit: unitCrit(c) + ownShare(c, 'crit'), purple: false, apv: apOf(c, cfg, true), flat: effSum(c, 'dmgFlat') + ownShare(c, 'dmgFlat'), cdm: effSum(c, 'critDmg') + ownShare(c, 'critDmg') + drinkCdm(cfg) });
     burst(mz.x, mz.y, '#ff7043', 6);
   } else { const t = o.target; vsShoot(o, c, t ? Math.atan2(t.y - c.y, t.x - c.x) : c.angle); }
-  HUNT.on = false; c.huntOwner = null;
+  HUNT.on = false; c.huntOwner = null; c.cool = Math.max(c.cool || 0, (c.def || cfg).weapon.cooldown);
 }
 function tickHuntClone(c, dt) { if (c && c.huntAim > 0 && !karSk(c)) {   // 枷鎖之冠的瞄準由 tickKar 處理
  c.huntAim -= dt; if (c.huntAim <= 0) { c.huntAim = 0; huntCloneFire(c); } } }
+// 強化子彈射出後：普攻照射速重新冷卻（不然同一幀會再射出一發普通子彈，看起來像一快一慢兩發）
+function huntCoolAfter(u) { const D = u === player ? cfg : u.def; if (!D || !D.weapon) return; const cd = D.weapon.cooldown / (1 + effSum(u, 'rate')); u.cool = Math.max(u.cool || 0, cd); if (u === player) { player.shot = player.shotMax = D.weapon.anim; } }
 function huntFire(u) {
   const sk = huntSk(u); if (!sk || u.dead) return;
   const n = u.huntCharge || 0; HUNT.on = true; HUNT.mult = huntMult(sk, n); u.huntCharge = 0; u.huntT = 0; huntBadge(u);
   if (u === player) shootPlayer(); else { const t = u.target; vsShoot(u, u, t ? Math.atan2(t.y - u.y, t.x - u.x) : u.angle); }
-  HUNT.on = false;
+  HUNT.on = false; huntCoolAfter(u);
   floatText(u.x, u.y - 56, '強化子彈 ×' + HUNT.mult.toFixed(1), '#ff7043'); shake = Math.max(shake, 4);
 }
 // 強化子彈擊殺：+3 層並立刻再射一發（最多連續 3 次）
@@ -19137,6 +19144,7 @@ function huntKill(src) {
   if ((o.huntChain || 0) >= sk.chainMax) return;
   o.huntChain = (o.huntChain || 0) + 1; o.huntCharge = Math.min(sk.chargeMax, (o.huntCharge || 0) + sk.killCharge); huntBadge(o);
   o.huntAim = sk.aim;   // 再瞄準 1 秒後射出下一發
+  huntCloneAim(o, sk);   // 擴編人形也跟著再瞄準、射一發（倍率用加了層數之後的蓄力）
   floatText(o.x, o.y - 62, '連鎖狂獵 ' + o.huntChain + '/' + sk.chainMax, '#ffab91');
 }
 function tickHunt(u, dt) {
@@ -19254,7 +19262,7 @@ function karFire(u) {
   const acc = Math.max(0, effSum(u, 'acc') + (u.mechAcc || 0)), hs = Math.random() < sk.head + acc;
   HUNT.on = true; HUNT.mult = (u.karMul || sk.multMin) + (hs ? sk.headDmg : 0);
   if (u === player) shootPlayer(); else { const t = u.target; vsShoot(u, u, t ? Math.atan2(t.y - u.y, t.x - u.x) : u.angle); }
-  HUNT.on = false;
+  HUNT.on = false; huntCoolAfter(u);
   floatText(u.x, u.y - 56, (hs ? '爆頭！' : '') + '×' + HUNT.mult.toFixed(2), hs ? '#ff5a5a' : '#c9a2ff'); shake = Math.max(shake, hs ? 5 : 3);
   u.karShots = (u.karShots || 1) - 1;
   if (u.karShots > 0) u.huntAim = sk.aim;   // 第二發：再瞄準 0.5 秒（同一個倍率）
@@ -21271,7 +21279,7 @@ function updateClones(dt) {
 // 分身跟著玩家一起開火：同樣的傷害、射程；方向往玩家的瞄準線偏 2 度，在遠處交會
 function clonesShoot(flags) {
   for (const c of clones) {
-    if (c.def !== cfg || c.defGuard || c.aiSq || c.lead || c.stunT > 0) continue;
+    if (c.def !== cfg || c.defGuard || c.aiSq || c.lead || c.stunT > 0 || c.huntAim > 0) continue;   // 連鎖狂獵、枷鎖之冠瞄準中的擴編人形：不射普通子彈
     const wp = eqWp(c, cfg.weapon), mid = (wp.pellets - 1) / 2;   // 裝備改的彈丸數（鳥彈、獨頭彈）   // 被眩暈的不開火；不同人形的分身自己開火（cloneShootOwn）；防禦人形自己開火
     const mz = muzzleWorld(c);
     // 分身在瞄準線的哪一側：往另一側（主軸方向）轉 2 度
