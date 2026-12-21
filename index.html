@@ -6504,8 +6504,18 @@ function drawFortress(o) {   // 要塞：二戰德國防空塔（漢堡、柏林
     ctx.beginPath(); ctx.moveTo(cx - TR - 4, tp); ctx.lineTo(cx - TR - 4, tp + 12); ctx.ellipse(cx, tp + 12, TR + 4, TRY + 1, 0, Math.PI, 0, true); ctx.lineTo(cx + TR + 4, tp); ctx.stroke();
     ctx.fillStyle = '#969991'; ctx.beginPath(); ctx.ellipse(cx, tp, TR + 4, TRY + 1, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#5c5f59'; ctx.beginPath(); ctx.ellipse(cx, tp + 1, TR - 5, TRY - 4, 0, 0, Math.PI * 2); ctx.fill();   // 平台地板（矮牆圍起來）
-    // 雙聯 12.8 公分高射砲：轉盤＋裝甲砲室＋兩根長砲管（砲口制退器），慢慢地左右搜索
+    // 機槍砲塔（虎式重裝套件的搖擺式砲塔＋四連裝防空機槍，裝飾用）：慢慢地左右搜索、上下瞄
     const gy = tp + 1, sw = Math.sin(gameTime * 0.35 + idx * 1.7), f = fx * (sw > -0.7 ? 1 : -1), el = 0.5 + 0.12 * Math.sin(gameTime * 0.5 + idx);
+    if (!packLoading.train) ensurePack('train').catch(() => {});
+    const FA = TANK_KITS.tgheavy.aa, FG = vehImg('tg_' + FA.gun[0]);
+    if (FG) {
+      const s = 0.34, M = FA.mount, [px, py] = FA.piv, rel = -0.12 + 0.2 * Math.sin(gameTime * 0.5 + idx * 1.3);   // rel：圖上槍管本來就上翹 27.5°，再上下擺
+      ctx.save(); ctx.translate(cx, gy - 3); ctx.scale(s * f, s); ctx.translate(-px, -(py + M.hb));   // 凸山形底部坐在平台上
+      drawTgAaMount(FA, 'body');
+      ctx.save(); ctx.translate(px, py); ctx.rotate(rel); ctx.drawImage(FG, FA.gun[1][0] - px, FA.gun[1][1] - py); ctx.restore();
+      drawTgAaMount(FA, 'axle'); ctx.restore();
+      return;
+    }
     ctx.fillStyle = '#3c3f3a'; ctx.beginPath(); ctx.ellipse(cx, gy, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
     const H = [[-17, 0], [15, 0], [20, -7], [13, -19], [-13, -19], [-17, -11]].map(([a, b]) => [cx + a * f, gy - 2 + b]);
     ctx.fillStyle = '#4b4f48'; ctx.beginPath(); H.forEach(([a, b], k) => k ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OL; ctx.lineWidth = 1.5; ctx.stroke();
