@@ -7430,6 +7430,7 @@ function vsExpand(f) {
 }
 function vsClonesTick(f, dt) {
   for (const c of f.clones) {
+    if (!c.slot) c.slot = CLONE_SLOTS[Math.max(0, f.clones.indexOf(c)) % CLONE_SLOTS.length];   // 保險：沒有位置的擴編補一個
     if (c.stunT > 0) { c.stunT -= dt; c.invT = Math.max(0, c.invT - dt); c.moving = false; c.firing = false; continue; }   // 擴編人形被眩暈：不能移動、不能攻擊（無敵時間照常倒數）
     const [sa, sd] = c.slot, tx = f.x + Math.cos(sa) * (f.r + sd), ty = f.y + Math.sin(sa) * (f.r + sd) * 0.8;
     const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
@@ -8880,6 +8881,8 @@ const CLONE = { maxCount: 4, hpRatio: 0.5, minGap: 20, maxGap: 100 };
 // 分身站位：以玩家為中心的方向與距離（距離＝玩家碰撞半徑＋20～100）
 // 擴編隊形：方陣——四個分身站在玩家周圍的四個角（[角度, 距離]）；1、2 號在下方，3、4 號在上方
 const CLONE_SLOTS = [[Math.PI * 0.75, 52], [Math.PI * 0.25, 52], [Math.PI * 1.25, 52], [Math.PI * 1.75, 52]];
+// 分身陣亡後補位：只重排跟著玩家的分身。演習裡我方 AI 人形和它們的擴編也在 clones 裡（各有自己的位置），不能一起重排——之前會被排到第 5 格以後變成 undefined，AI 每幀出錯、整個遊戲卡住（黑屏）
+function cloneReslot() { clones.filter((k) => !k.lead && !k.fighter && !k.dsq && !k.aiSq).forEach((k, i) => { k.slot = CLONE_SLOTS[i % CLONE_SLOTS.length]; }); }
 // 分身的槍線往主軸（玩家瞄準線）偏一個角度，子彈在遠處交會：電腦版 6 度（可以用準星微調）、手機版 8 度
 const CLONE_CONVERGE_DEG = { desktop: 6, touch: 8 };
 const cloneConverge = () => (isTouch() ? CLONE_CONVERGE_DEG.touch : CLONE_CONVERGE_DEG.desktop) * Math.PI / 180;
@@ -18477,7 +18480,7 @@ function burnTick(u, x) {
   if (u.hp <= 0 && clones.includes(u)) {
     if (drillMode) drillCloneDown(u);
     if (u.rts) rtsDown(u);   // 戰局：本體倒下 → 擴編接替
-    clones.splice(clones.indexOf(u), 1); player.cloneDeaths = (player.cloneDeaths || 0) + 1; clones.forEach((k, i) => { k.slot = CLONE_SLOTS[i]; });
+    clones.splice(clones.indexOf(u), 1); player.cloneDeaths = (player.cloneDeaths || 0) + 1; cloneReslot();
     burst(u.x, u.y, '#ff8f83', 14); if (!u.rts) floatText(u.x, u.y - 30, '分身陣亡', '#ff8f83'); updateParts();
   } else if (u.hp <= 0 && enemies.includes(u)) killEnemy(u);   // 敵人被燒死（之前漏掉：血量歸零卻沒有倒下，變成打不死）
 }
@@ -18768,7 +18771,7 @@ const reloadOf = (u, D) => (D.squad ? squadReload(u, D) : D.weapon.reloadMode ==
 const jamFields = [];   // 干擾圈（跟著施放者移動）：{ src, team, t, r0, r1, deb }
 function liveAllies(o) {   // 施放者那一方的友軍（含擴編人形）
   if (o === player || !vs) return friendlyUnits().filter((u) => u && !u.dead);
-  return [...new Set([o, ...o.clones, ...vsFriendsOf(o)])].filter((u) => u && !u.dead && !u.guard);
+  return [...new Set([o, ...(o.clones || []), ...vsFriendsOf(o)])].filter((u) => u && !u.dead && !u.guard);   // 施放者可能是擴編／小組（沒有 clones）
 }
 function castLive(o, sk) {
   const near = liveAllies(o).filter((u) => Math.hypot(u.x - o.x, u.y - o.y) <= sk.radius);
@@ -20952,7 +20955,7 @@ function damageClone(c, amount, pierce, armorPen = 0) {
     if (c.rts) rtsDown(c);   // 戰局：本體倒下 → 隨機一個擴編人形接替；沒有擴編才算擊毀
     clones.splice(clones.indexOf(c), 1); player.cloneDeaths = (player.cloneDeaths || 0) + 1;   // 56-1式被動用
     // 剩下的分身補位
-    clones.forEach((k, i) => { k.slot = CLONE_SLOTS[i]; });
+    cloneReslot();
     burst(c.x, c.y, '#ff8f83', 14); if (!c.rts) floatText(c.x, c.y - 30, c.nightAlly ? c.def.name + ' 倒下' : '分身陣亡', '#ff8f83'); updateParts(); if (c.nightAlly) updateSwap();
   }
 }
