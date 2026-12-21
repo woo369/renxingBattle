@@ -19015,12 +19015,8 @@ function drawHuntAim(u) {
 /* 完美連鎖（ZB-26） */
 const zbSk = (u) => { const D = u === player ? cfg : (u && u.def); return D && D.skill && D.skill.id === 'perfchain' ? D.skill : null; };
 function zbBadge(u) {
-  if (!zbSk(u)) return;
-  u.effects = u.effects || []; let ex = u.effects.find((x) => x.id === 'zb_sp');
-  if (!(u.zbSp > 0)) { if (ex) { u.effects = u.effects.filter((x) => x !== ex); if (u === player) renderEffects(true); } return; }
-  if (!ex) { ex = { id: 'zb_sp', color: '#c58bff', perm: true, t: 1, max: 1, from: 'self' }; u.effects.push(ex); }
-  ex.mark = '特' + u.zbSp; ex.name = '特殊子彈 ' + u.zbSp + ' 發（傷害、命中 +50%）';
-  if (u === player) renderEffects(true);
+  if (!zbSk(u)) return;   // 特殊子彈數量只用彈數旁的綠色數字顯示（跟其他特殊子彈角色一樣），不另外掛效果圖示
+  if (u === player) updateAmmo();
 }
 // 換彈完成（含主動的立刻換彈）：周圍友方機槍人形 +4 發；自身換彈時間 −20%（30 秒，最多 60%）
 function zbReload(u) {
