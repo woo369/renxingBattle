@@ -11182,7 +11182,7 @@ function drawCamoNet(o) {   // part：back＝後面的網牆＋地上的影子�
    ・小隊從柏林防空塔（要塞）大門走出來，附贈 2 名一次性護航小兵（隨機，可能是高級）；整隊走到砲擊陣地的空砲位，部署後開始砲擊
      路上被打：護航小兵只還擊襲擊者、不戀戰；到了砲位，護航小兵守在旁邊。小隊全滅後護航小兵變成一般小兵（不算進小兵上限）
    ・目前只有藍方能招募（玩家或藍方的指揮型 AI）；紅方的重裝小隊之後再做 */
-const DHSQ = { cores: 5, batt: 150, pool: ['m2', 'm2b14', 'ags30', 'mk47'], max: 2, useR: 170 };
+const DHSQ = { cores: 5, batt: 150, pool: ['m2', 'm2b14', 'ags30', 'mk47'], max: 4, pitMax: 2, rk: ['rpg29', 'at4'], rkMax: 2, useR: 170 };   // 最多 4 隊：砲擊陣地 2 隊（榴彈砲、迫擊砲）＋機動作戰的反坦克火箭 2 隊
 const drillHsqSt = (s = DRILL_SIDE) => { const H = MAPGEN.hsq; return H ? { x: s < 0 ? H.x : -H.x, y: H.y } : drillPt(s, 'camp'); };   // 重裝小隊招募處（展示櫃）
 const drillHsqKid = (s = DRILL_SIDE) => trainKids.find((k) => k.hsqRec === s);
 const drillNearFood = () => { const o = drillHsqSt(), k = drillHsqKid(); return Math.hypot(player.x - o.x, player.y - (o.y + 40)) < DHSQ.useR || (!!k && Math.hypot(player.x - k.x, player.y - k.y) < 110); };
@@ -11196,17 +11196,19 @@ function drillHsqRecruit(s, who) {
   if (me) player.dCores -= DHSQ.cores; else who.dCores -= DHSQ.cores;
   drillBatt[s] -= DHSQ.batt; if (s === DRILL_SIDE) updDrillHud();
   const pend = drillHsqRecruit.pend || (drillHsqRecruit.pend = { '-1': [], '1': [] }), taken = new Set([...have.map((c) => c.hsqId), ...pend[s]]);
-  const pool = DHSQ.pool.filter((k) => !taken.has(k)), id = (pool.length ? pool : DHSQ.pool)[Math.floor(Math.random() * (pool.length || DHSQ.pool.length))], D = CHARACTERS[id];   // 同一隊不重複
+  const rkN = [...taken].filter((k) => DHSQ.rk.includes(k)).length, pitN = taken.size - rkN;   // 反坦克火箭：對方有坦克時優先，砲擊陣地滿了也招火箭
+  const rk = rkN < DHSQ.rkMax && (pitN >= DHSQ.pitMax || drillTanksOf(-s).length > 0), base = rk ? DHSQ.rk : DHSQ.pool;
+  const pool = base.filter((k) => !taken.has(k)), id = (pool.length ? pool : base)[Math.floor(Math.random() * (pool.length || base.length))], D = CHARACTERS[id];   // 同一隊不重複
   pend[s].push(id); const unPend = () => { const i = pend[s].indexOf(id); if (i >= 0) pend[s].splice(i, 1); };
   drillHsqRecruit.busy = (drillHsqRecruit.busy || 0) + 1;   // （兩方共用的計數，只是避免同時連按）
   ensurePack(packOf(D.assets)).then(() => {
     drillHsqRecruit.busy--; unPend(); if (!drillMode || state !== 'play') return;
-    const used = new Set(drillHsqOf(s).map((c) => c.pad)), pad = P.pads.find((p) => !used.has(p)) || P.pads[0], g = drillPt(s, 'gate'), q = nightSpot(g.x, g.y, D.radius || 40);
+    const used = new Set(drillHsqOf(s).map((c) => c.pad)), g = drillPt(s, 'gate'), q = nightSpot(g.x, g.y, D.radius || 40), atk = DHSQ.rk.includes(id), lane = atk ? (drillHsqOf(s).some((c) => c.atk && c.lane < 0) ? 1 : -1) : 0, pad = atk ? drillRkStation(s, lane) : P.pads.find((p) => !used.has(p)) || P.pads[0];
     const u = makePlayer(D), mh = D.maxHp * DRILL_HP, mine = s === DRILL_SIDE;
-    Object.assign(u, { hsqId: id, x: q.x, y: q.y, hp: mh, maxHp: mh, dsq: true, dside: s, slot: [0, 0], invT: 0.6, pad, home: pad, arrived: false, spot: null, lastNear: -99, wanderT: 0, aiTgt: null, faceLeft: s > 0 });
+    Object.assign(u, { hsqId: id, atk, lane, station: atk ? pad : null, x: q.x, y: q.y, hp: mh, maxHp: mh, dsq: true, dside: s, slot: [0, 0], invT: 0.6, pad, home: pad, arrived: false, spot: null, lastNear: -99, wanderT: 0, aiTgt: null, faceLeft: s > 0 });
     if (mine) { Object.assign(u, { clone: true, aiSq: true, faction: FACTION.PLAYER }); clones.push(u); }
     else { Object.assign(u, { fighter: true, rsq: true, faction: FACTION.HOSTILE, vsTeam: 'red', T: { hp: mh, evade: evadeRate(D), armor: D.armor ? D.armor.value : 0, ai: 'sq' }, effects: [], gold: [], shield: 0 }); enemies.push(u); }   // 對方的重裝小隊：敵對陣營，把我方當成敵人
-    protoPb(u); burst(u.x, u.y, '#ffb36b', 20); floatText(u.x, u.y - 90, D.name + ' 小組出發（前往砲擊陣地）', '#ffb36b'); if (s === DRILL_SIDE) sfx.skill();
+    protoPb(u); burst(u.x, u.y, '#ffb36b', 20); floatText(u.x, u.y - 90, D.name + (atk ? ' 小組出發（' + (lane < 0 ? '上路' : '下路') + '反坦克）' : ' 小組出發（前往砲擊陣地）'), '#ffb36b'); if (s === DRILL_SIDE) sfx.skill();
     const ids = Object.keys(NPC_DEFS).filter((k) => NPC_DEFS[k].sprite && !['drillobs', 'drillminer', 'drillpro'].includes(k)).sort(() => Math.random() - 0.5).slice(0, 2);   // 2 名隨機護航小兵（可能是高級）
     ids.forEach((nid, k) => { const ND = NPC_DEFS[nid]; ensurePack(ND.sprite).then(() => {
       if (!drillMode || state !== 'play') return; const p = nightSpot(g.x + (k ? 50 : -50), g.y + 30, 18), nh = ND.maxHp * DNPC.hpMul;
@@ -11220,6 +11222,22 @@ function drillHsqRecruit(s, who) {
   }).catch(() => { drillHsqRecruit.busy--; unPend(); });
   return true;
 }
+/* 反坦克火箭小隊（機動作戰，RPG-29／AT4）：平常駐守在上路、下路（比觀察員再往中線靠近），
+   有敵方坦克被看到（觀察員通報＝我方單位 900 內看得到）、而且坦克周圍 700 內有足夠的我方小兵／人形（≥ 3）→ 前往坦克射程 85% 的位置攻擊；坦克沒了或跑遠就回駐守點 */
+const DRK = { see: 900, help: 700, helpN: 3, stand: 0.85, re: 1 };
+function drillRkStation(s, lane) { const x = s * (lane < 0 ? 980 : 1480), HW = drillHW(), p = { x, y: lane * (drillLaneY(x, HW) + 110) }; return nightSpot(p.x, p.y, 40); }
+function drillRkMission(u, dt) {
+  if ((u.rkT = (u.rkT || 0) - dt) > 0) return; u.rkT = DRK.re;
+  const s = u.dside, mine = (s === DRILL_SIDE ? [player, ...clones] : rsqSaved ? rsqSaved.en : enemies).filter((o) => o && o.hp > 0 && !o.dead), npcs = drillNpcs.filter((n) => n.side === s && !n.dead && n.hp > 0 && !n.ride);
+  const seen = (V) => [...mine, ...npcs].some((o) => Math.hypot(o.x - V.x, o.y - V.y) < DRK.see);
+  const help = (V) => [...mine.filter((o) => o.fighter || o.drillAI || o === player), ...npcs].filter((o) => Math.hypot(o.x - V.x, o.y - V.y) < DRK.help).length >= DRK.helpN;
+  let T = u.hunt && u.hunt.hp > 0 && drillTanks.includes(u.hunt) && u.hunt.side === -s && seen(u.hunt) ? u.hunt : null;
+  if (!T) { let bd = 1e9; for (const V of drillTanks) { if (V.side !== -s || V.hp <= 0 || !V.rider || !seen(V) || !help(V)) continue; const d = Math.hypot(V.x - u.x, V.y - u.y); if (d < bd) { bd = d; T = V; } } }
+  if (T !== u.hunt) floatText(u.x, u.y - 90, T ? '發現坦克，出擊' : '回到駐守點', '#ffd27a');
+  u.hunt = T;
+  const P = T ? (() => { const d = Math.hypot(u.x - T.x, u.y - T.y) || 1, R = sqDef(u).lockRange * DRK.stand; return { x: T.x + (u.x - T.x) / d * R, y: T.y + (u.y - T.y) / d * R }; })() : u.station;
+  if (Math.hypot(P.x - u.pad.x, P.y - u.pad.y) > (T ? 160 : 10)) { u.pad = P; u.arrived = false; }
+}
 function drillHsqTick(u, dt) {   // 招募來的重裝小隊：先走到砲位（不停下來打），到了部署，之後只在砲位上打
   const D = u.def, Q = SQUAD[D.id], pb = protoPb(u);
   const mine = u.dside === DRILL_SIDE;
@@ -11231,15 +11249,19 @@ function drillHsqTick(u, dt) {   // 招募來的重裝小隊：先走到砲位�
   if (u.reload > 0) { u.reload -= dt; if (u.reload <= 0) { u.reload = 0; u.ammo = D.weapon.magazine; } }
   else if (u.ammo <= 0 && !(pb.srl > 0)) u.reload = reloadOf(u, D);
   u.moving = false;
-  if (!u.arrived) {   // 前往砲位
+  if (u.atk) drillRkMission(u, dt);   // 反坦克火箭：駐守 ↔ 出擊打坦克
+  if (!u.arrived && u.atk && ((pb.dep || 0) > 0 || pb.depDir)) { if (!pb.depDir) squadToggleDeploy(u); }   // 要移動：先解除部署
+  else if (!u.arrived) {   // 前往砲位
     const P = u.pad, d = Math.hypot(P.x - u.x, P.y - u.y);
-    if (d < 26) { u.x = P.x; u.y = P.y; u.arrived = true; u.faceLeft = u.dside > 0; u.angle = u.dside > 0 ? Math.PI : 0; floatText(u.x, u.y - 90, '抵達砲位，部署', '#ffd27a'); }
+    if (d < 26) { u.x = P.x; u.y = P.y; u.arrived = true; u.faceLeft = u.dside > 0; u.angle = u.dside > 0 ? Math.PI : 0; floatText(u.x, u.y - 90, u.atk ? (u.hunt ? '就位，攻擊坦克' : '抵達駐守點，部署') : '抵達砲位，部署', '#ffd27a'); }
     else { drillNav(u, P); const tx = u.hx - u.x, ty = u.hy - u.y, td = Math.hypot(tx, ty) || 1, st = Math.min(td, D.speed * dt); moveWithCover(u, tx / td * st, ty / td * st); u.moving = true; u.moveAngle = Math.atan2(ty, tx); if (Math.abs(tx) > 1) { u.faceLeft = tx < 0; pb.faceLeft = u.faceLeft; } }
   } else {
     if (Math.hypot(u.pad.x - u.x, u.pad.y - u.y) > 60) u.arrived = false;   // 被擊退離開砲位：走回去
     let tgt = null, bd = sqLR(u);
     const foes = enemies;   // 對方的小隊在 rsqSwapIn 裡跑：enemies 已經換成我方
-    for (const e of foes) { if (e.hp <= 0 || e.dummy || unitFaction(e) === FACTION.NONE || factionsHostile(unitFaction(u) ?? FACTION.PLAYER, unitFaction(e)) === false) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d < bd) { bd = d; tgt = e; } }
+    if (u.atk) for (const e of foes) { if (e.hp <= 0 || !(e.ride || (e === player && player.ride))) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d < bd) { bd = d; tgt = e; } }   // 反坦克火箭：射程內有坦克先打坦克
+    if (!tgt) bd = sqLR(u);
+    if (!tgt) for (const e of foes) { if (e.hp <= 0 || e.dummy || unitFaction(e) === FACTION.NONE || factionsHostile(unitFaction(u) ?? FACTION.PLAYER, unitFaction(e)) === false) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d < bd) { bd = d; tgt = e; } }
     if (tgt && u.aiTgt === tgt && dt > 0) { u.tvx = (tgt.cvx || 0); u.tvy = (tgt.cvy || 0); } else { u.tvx = u.tvy = 0; }
     u.aiTgt = tgt;
     const deployed = (pb.dep || 0) >= 1 && !pb.depDir;
