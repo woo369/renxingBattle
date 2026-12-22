@@ -5744,10 +5744,11 @@ function trainNpcCheck() {
   }
 }
 // NPC 受到傷害（光束、砲擊）
-function npcHurt(n, dmg, vx) { if (n.dead || n.invT > 0 || n.rescuer) return; if (n.lastStand) dmg *= 0.5; dmg = hazAbsorb(n, dmg); if (dmg <= 0) return; n.hp -= dmg; floatText(n.x, n.y - 40, String(Math.round(dmg)), '#ff8f83'); if (n.hp <= 0) { n.hp = 0; n.dead = true; npcDie(n, vx || 0); npcSay(n); } }
+function npcHurt(n, dmg, vx) { if (n.ride && n.tankDrv) { vehDamage(n.ride, dmg, false, 0); return; } if (n.dead || n.invT > 0 || n.rescuer) return; if (n.lastStand) dmg *= 0.5; dmg = hazAbsorb(n, dmg); if (dmg <= 0) return; n.hp -= dmg; floatText(n.x, n.y - 40, String(Math.round(dmg)), '#ff8f83'); if (n.hp <= 0) { n.hp = 0; n.dead = true; npcDie(n, vx || 0); npcSay(n); } }
 // 敵方子彈打到 NPC：迴避（閃避值）→ 金盾 → 扣血。回傳 true＝子彈被吃掉
 function npcBulletHit(b) {
   for (const n of liveNpcs()) {
+    if (n.ride && n.tankDrv) { const V = n.ride, ex = (b.x - V.x) / (V.rx + (b.r || 3)), ey = (b.y - (V.y - 20)) / (V.ry + 26 + (b.r || 3)); if (ex * ex + ey * ey >= 1) continue; hitDirA = Math.atan2(-b.vy, -b.vx); vehDamage(V, (b.dmg ?? ENEMY.bulletDmg) * atkMulNow, false, b.apv || 0); burst(b.x, b.y, '#ffd27a', 4); return true; }   // 演習：我方駕駛員開的坦克中彈
     if (n.invT > 0 || (b.missedC && b.missedC.has(n)) || Math.hypot(b.x - n.x, b.y - n.y) >= b.r + n.r) continue;
     if (!b.elec && Math.random() < evadeRate(n.def) + effSum(n, 'evade') - atkAcc(b)) { (b.missedC || (b.missedC = new Set())).add(n); floatText(n.x, n.y - 40, 'MISS', '#bfefff'); return false; }
     let dmg = (b.dmg ?? ENEMY.bulletDmg) * atkMulNow * drillPitMul(n); dmg = absorbGold(n, dmg);   // 演習：砲擊陣地裡傷害 −50%
@@ -10396,7 +10397,7 @@ const DRILL_EDGE = { kind: 'edge' };
 const DRILL_HP = 3;      // 演習：人形（含擴編）生命 3 倍
 const drillJars = () => MAPGEN.solids.filter((o) => o.res === 'crystal');
 function drillReset() {
-  drillTanks = []; if (player && player.ride) vehExit(); trainVeh = null;
+  drillTanks = []; drillFoeShots = []; drillDrvPend = { '-1': 0, '1': 0 }; if (player && player.ride) vehExit(); trainVeh = null;
   drillBatt = { '-1': 0, '1': 0 }; drillItemT = 0; parts = []; defCores = [];
   for (const o of drillJars()) { o.gone = false; o.noHit = false; o.backT = 0; }
   if (player) { player.harvT = 0; player.harvJar = null; player.crystal = false; player.dCores = 0; }
@@ -10480,7 +10481,93 @@ function drillTick(dt) {
    ・裝卸臺（車庫下方）的停車格：坦克每秒恢復 5% 生命（裝備的卸載、替換之後也在這裡）
    ・坦克被擊毀 → 從清單拿掉，可以再花電池解鎖 */
 const DTANK = { cost: 500, max: 2, useR: 120, repair: 0.05 };
-let drillTanks = [];
+let drillTanks = [], drillFoeShots = [];
+/* 坦克駕駛員（第二批）：雜物堆旁的「駕駛調動員」雇用（2 核心，每方最多 4 名，解鎖坦克附贈一名）
+   ・沒有坦克可開：在雜物區閒晃（敵人打進基地照樣還手）；有坦克：走去開（駕駛中＝坦克，生命就是坦克的生命）
+   ・被玩家換下來：待在坦克旁邊；不在基地裡遇到敵人：直接逃回雜物區
+   ・駕駛員陣亡：那台坦克變成沒有歸屬（side 0），誰先上車就是誰的 */
+const DDRV = { cost: 2, max: 4, useR: 120, flee: 450, near: 130 };
+let drillDrvPend = { '-1': 0, '1': 0 };   // 雇用了、素材還在載入的駕駛員
+const drillDrvOf = (s) => drillNpcs.filter((n) => n.tankDrv && n.side === s && !n.dead && !n.gone && n.hp > 0);
+const drillDrvN = (s) => drillDrvOf(s).length + (drillDrvPend[s] || 0);
+const drillDrvKid = (s = DRILL_SIDE) => trainKids.find((k) => k.drvKid === s);
+const drillDrvHome = (s) => ({ x: s * (drillHW() - 1250), y: -880 });   // 車庫左邊雜物堆的前面
+const drillDrvNeed = (s) => drillDrvN(s) < DDRV.max && drillTanksOf(s).some((V) => !V.pendDrv && (!V.drv || V.drv.dead || V.drv.gone));
+function drillDrvSpawn(s, V) {
+  drillDrvPend[s] = (drillDrvPend[s] || 0) + 1; if (V) V.pendDrv = true;
+  const done = () => { drillDrvPend[s] = Math.max(0, drillDrvPend[s] - 1); if (V) V.pendDrv = false; };
+  const used = new Set(drillDrvOf(s).map((n) => n.def.id)), ids = NPC_HIGH().filter((id) => !used.has(id)), id = ids[Math.floor(Math.random() * ids.length)] || NPC_HIGH()[0], D = NPC_DEFS[id];
+  ensurePack(D.sprite).then(() => {
+    done(); if (!drillMode || state !== 'play') return;
+    const k = drillDrvKid(s), H = drillDrvHome(s), p = nightSpot(k ? k.x : H.x, (k ? k.y : H.y) + 30, 18), mh = D.maxHp * DNPC.hpMul;
+    const base = { drill: true, side: s, tankDrv: true, st: 'drv', squad: null, route: null, faceLeft: s > 0 };
+    let n;
+    if (s === DRILL_SIDE) n = npcMake(id, p.x, p.y, { ...base, allyNpc: true, joined: true, hp: mh, maxHp: mh, invT: 0.6 });
+    else {
+      const T = { ...ENEMY, name: D.name, hp: mh, radius: 15, evade: evadeRate(D), magazine: D.weapon.magazine, sprite: D.sprite, armor: D.armor.value || 0 };
+      n = { ...base, T, npcFoe: true, def: D, x: p.x, y: p.y, hx: p.x, hy: p.y, r: 15, hp: mh, maxHp: mh, ammo: D.weapon.magazine, reloadT: 0, cool: 0.6, atkT: 9, dodgeT: 0, dodgeCd: 0, pose: 'stand', poseT: 0, stepT: 0, rollT: 0, invT: 0.6, angle: Math.PI, touchCd: 0, phase: 0, moving: false, effects: [] };
+      enemies.push(n);
+    }
+    if (V && V.hp > 0 && (!V.drv || V.drv.dead || V.drv.gone)) { V.drv = n; n.tank = V; }
+    drillNpcs.push(n); burst(p.x, p.y, s === DRILL_SIDE ? '#8fc4ff' : '#ff9a8a', 10); floatText(p.x, p.y - 70, D.name + '：坦克駕駛員', s === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0');
+  }).catch(done);
+}
+function drillDrvBuy(s, who) {   // who＝玩家（扣 player.dCores）或 AI（扣 f.dCores）
+  const k = drillDrvKid(s), fx = k || who, have = who === player ? player.dCores || 0 : who.dCores || 0;
+  if (drillDrvN(s) >= DDRV.max) { if (who === player) floatText(fx.x, fx.y - 70, '坦克駕駛員已達上限（' + DDRV.max + ' 名）', '#ff8f83'); return false; }
+  if (have < DDRV.cost) { if (who === player) floatText(fx.x, fx.y - 70, '核心不足（需要 ' + DDRV.cost + '）', '#ff8f83'); return false; }
+  if (who === player) { player.dCores -= DDRV.cost; updDrillHud(); } else who.dCores -= DDRV.cost;
+  const V = drillTanksOf(s).find((t) => !t.pendDrv && (!t.drv || t.drv.dead || t.drv.gone)); drillDrvSpawn(s, V); sfx.reload();
+  if (who !== player) floatText(who.x, who.y - 80, '雇用坦克駕駛員', s === DRILL_SIDE ? '#f9cf70' : '#ffc0a0');
+  return true;
+}
+function drillDrvBoard(n, V) {
+  n.ride = V; V.rider = n; V.thr = 0; n.r0 = n.r; n.r = 40; n.ownHp = n.hp; n.ownMax = n.maxHp; n.hp = V.hp; n.maxHp = V.maxHp; n._hp = n.hp; n.x = V.x; n.y = V.y; n.nav = null;
+  if (n.npcFoe) { n.T0 = n.T; n.T = { ...n.T, armor: V.T.armor || 0 }; }
+  floatText(V.x, V.y - 100, n.def.name + ' 駕駛坦克', n.side === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0');
+}
+function drillDrvEject(n) {   // 下車（被玩家換下來、坦克被擊毀）：恢復自己的生命
+  const V = n.ride; if (!V) return;
+  n.ride = null; if (V.rider === n) { V.rider = null; V.thr = 0; }
+  n.r = n.r0 || 15; n.hp = n.ownHp ?? n.hp; n.maxHp = n.ownMax ?? n.maxHp; n._hp = null; if (n.T0) { n.T = n.T0; n.T0 = null; }
+  const sd = player.x > V.x ? -1 : 1, p = nightSpot(V.x + sd * (V.T.rx + 30), V.y + 18, 18); n.x = p.x; n.y = p.y; n.hx = p.x; n.hy = p.y; n.faceLeft = sd < 0; n.invT = 0.5; n.moving = false; n.atkT = 9;
+  if (V.hp <= 0) { n.tank = null; if (V.drv === n) V.drv = null; }
+}
+function drillDrvDied(n) {
+  const V = n.tank; n.tank = null; if (!V || V.drv !== n) return; V.drv = null;
+  if (V.hp > 0 && V.rider !== player && V.side === n.side) { V.side = 0; floatText(V.x, V.y - 100, V.T.name + '：駕駛員陣亡，變成沒有歸屬的坦克', '#ffd76a'); }
+}
+function drillDrvStep(n, dt) {
+  if (n.ride) { n.hx = n.x; n.hy = n.y; return; }
+  const s = n.side, HW = drillHW(); let V = n.tank;
+  if (V && (V.hp <= 0 || !drillTanks.includes(V) || V.side !== s || V.drv !== n)) { n.tank = null; V = null; }
+  if (!V) { V = drillTanksOf(s).find((t) => !t.drv || t.drv.dead || t.drv.gone || t.drv === n); if (V) { V.drv = n; n.tank = V; } }
+  const foes = s === DRILL_SIDE ? enemies.filter((e) => e.hp > 0 && !e.dummy && !e.escaped) : drillSeers();
+  let fd = DDRV.flee; for (const e of foes) { const d = Math.hypot(e.x - n.x, e.y - n.y); if (d < fd) fd = d; }
+  const inBase = Math.abs(n.x) > HW - DRILL.baseW, H = drillDrvHome(s);
+  n.walkMul = 1;
+  if (fd < DDRV.flee && !inBase) { n.st = 'flee'; n.walkMul = 1.15; drillNav(n, H); return; }   // 遇到敵人（基地外）：直接逃回去
+  n.st = 'drv';
+  if (V && !V.rider && V.hp > 0) { const d = Math.hypot(V.x - n.x, V.y - n.y); if (d < V.T.rx + 30) drillDrvBoard(n, V); else drillNav(n, V); return; }   // 走去開坦克
+  if (V && V.rider) {   // 被換下來：待在坦克旁邊
+    const P = { x: V.x + (n.x < V.x ? -1 : 1) * (V.T.rx + 40), y: V.y + 30 };
+    if (Math.hypot(P.x - n.x, P.y - n.y) > 60) drillNav(n, P); else { n.hx = n.x; n.hy = n.y; }
+    return;
+  }
+  if (!n.wp || (n.wt -= dt) <= 0) { for (let t = 0; t < 8; t++) { const a = rand(0, Math.PI * 2), r = rand(30, DDRV.near), x = H.x + Math.cos(a) * r, y = H.y + Math.sin(a) * r * 0.6; if (!mapSolidAt(x, y, 20)) { n.wp = { x, y }; break; } } n.wt = rand(4, 9); }   // 雜物區閒晃
+  if (n.wp && Math.hypot(n.x - n.wp.x, n.y - n.wp.y) > 20) { drillNav(n, n.wp); n.walkMul = 0.45; } else { n.hx = n.x; n.hy = n.y; }
+}
+function drillTankDrive(V, dt) {   // 駕駛員開車（第三批之前：原地不動，只用砲塔打）
+  V.thr = Math.max(0, V.thr - dt / V.T.coast); V.moving = false;
+}
+function drillTankMark(V, top) {   // 演習坦克：腳下陣營色圈、頭上生命條
+  const c = V.side === 0 ? '255,215,106' : V.side === DRILL_SIDE ? '120,180,255' : '255,120,110';
+  if (!top) { ground(proj(V.x, V.y), V.x, V.y); ctx.strokeStyle = 'rgba(' + c + ',0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(V.x, V.y, V.T.rx + 14, V.T.ry + 10, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); return; }
+  const q = proj(V.x, V.y); upright(q, V.x, V.y); const w = 90, y = V.y - 150;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(V.x - w / 2, y, w, 6); ctx.fillStyle = 'rgb(' + c + ')'; ctx.fillRect(V.x - w / 2, y, w * clamp(V.hp / V.maxHp, 0, 1), 6);
+  ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgb(' + c + ')'; ctx.fillText(V.side === 0 ? '沒有歸屬' : V.rider && V.rider.tankDrv ? V.rider.def.name : V.rider === player ? '' : '空車', V.x, y - 6);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
 const drillDocks = () => (MAPGEN.ground || []).filter((g) => g.kind === 'wspad' && g.W).map((g) => g.W);
 const dockHas = (W, V) => !!V && V.hp > 0 && Math.abs(V.x - W.bay.x) < W.bay.w / 2 && Math.abs(V.y - W.bay.y) < W.bay.h / 2;
 const drillGarageOf = (s) => MAPGEN.solids.find((o) => o.kind === 'garage' && Math.sign(o.x) === s);
@@ -10497,6 +10584,7 @@ function drillTankUnlock(s, who) {   // who＝玩家或 AI 指揮型（電池是
   drillBatt[s] -= DTANK.cost; updDrillHud();
   const V = { kind, T, side: s, x, y, r: T.r, rx: T.rx, ry: T.ry, speed: T.speed, faceLeft: s > 0, moving: false, shake: 0, rider: null, thr: 0, dir: 0, dist: 0, tsx: s > 0 ? -1 : 1, el: 0, hp: T.hp, maxHp: T.hp, equip: null, equipCd: 0 };
   drillTanks.push(V); burst(V.x, V.y, '#ffd76a', 18); floatText(V.x, V.y - 90, '解鎖：' + T.name, s < 0 ? '#9cc8ff' : '#ff9d9d'); sfx.reload();
+  if (drillDrvN(s) < DDRV.max) drillDrvSpawn(s, V);   // 附贈一名坦克駕駛員（駕駛員已滿就不送）
   return true;
 }
 function drillTankBoard(V) {   // 玩家上車（同訓練場的上車）
@@ -10508,21 +10596,23 @@ function drillTankBoard(V) {   // 玩家上車（同訓練場的上車）
 }
 function drillTankNear() {   // 玩家旁邊、自己這一方、沒人開的坦克
   let best = null, bd = 1;
-  for (const V of drillTanksOf(DRILL_SIDE)) { if (V.rider) continue; const dx = (player.x - V.x) / (V.rx + 60), dy = (player.y - V.y) / (V.ry + 60), d = dx * dx + dy * dy; if (d < bd) { bd = d; best = V; } }
+  for (const V of drillTanks) { if (V.hp <= 0 || !(V.side === DRILL_SIDE || V.side === 0) || (V.rider && !(V.rider.tankDrv && V.side === DRILL_SIDE))) continue; const dx = (player.x - V.x) / (V.rx + 60), dy = (player.y - V.y) / (V.ry + 60), d = dx * dx + dy * dy; if (d < bd) { bd = d; best = V; } }
   return best;
 }
 function drillTankAct() {   // 現在按 B／T 會做什麼（null＝跟坦克無關）
   if (!player || vsDead()) return null;
   if (player.ride) return { id: 'exit', label: '下車' };
   if (player.harvT > 0) return null;
-  const V = drillTankNear(); if (V) return { id: 'board', V, label: '駕駛 ' + V.T.name };
+  const V = drillTankNear(); if (V) return { id: 'board', V, label: (V.side === 0 ? '搶奪 ' : V.rider ? '換下駕駛員：' : '駕駛 ') + V.T.name };
+  const dk = drillDrvKid(); if (dk && Math.hypot(player.x - dk.x, player.y - dk.y) < DDRV.useR) return { id: 'drv', label: '雇用坦克駕駛員（' + DDRV.cost + ' 核心）' + drillDrvN(DRILL_SIDE) + '/' + DDRV.max };
   const k = drillGarageKid(); if (k && Math.hypot(player.x - k.x, player.y - k.y) < DTANK.useR) return { id: 'unlock', label: '解鎖坦克（' + DTANK.cost + ' 電池）' + drillTanksOf(DRILL_SIDE).length + '/' + DTANK.max };
   return null;
 }
 function drillTankUse() {
   const a = drillTankAct(); if (!a) return false;
   if (a.id === 'exit') { vehExit(); trainVeh = null; }
-  else if (a.id === 'board') drillTankBoard(a.V);
+  else if (a.id === 'board') { if (a.V.rider && a.V.rider.tankDrv) drillDrvEject(a.V.rider); if (a.V.side === 0) { a.V.side = DRILL_SIDE; floatText(a.V.x, a.V.y - 110, '搶到坦克', '#9fe6a0'); } drillTankBoard(a.V); }
+  else if (a.id === 'drv') { if (player.crystal) return false; drillDrvBuy(DRILL_SIDE, player); }
   else if (a.id === 'unlock') { if (player.crystal) return false; drillTankUnlock(DRILL_SIDE, player); }
   return true;
 }
@@ -10530,10 +10620,15 @@ function drillTankTick(dt) {
   if (player && player.ride && !drillTanks.includes(player.ride)) { vehExit(); }
   for (const V of drillTanks.slice()) {
     if (V.hp <= 0) continue;
-    trainVeh = V; vehTick(dt);
+    const n = V.rider && V.rider.tankDrv ? V.rider : null, foe = !!(n && n.npcFoe);
+    if (n) { if (n._hp != null && n.hp !== n._hp) V.hp += n.hp - n._hp; if (V.hp <= 0) { vehDestroy(V); continue; } }   // 駕駛員身上記的生命＝坦克的生命（被打的差額算到坦克上）
+    trainVeh = V; trainCrew = n; const S = foe ? rsqSwapIn(n) : null, vs0 = vehShots; if (foe) vehShots = drillFoeShots;
+    try { vehTick(dt); } finally { trainCrew = null; if (foe) { vehShots = vs0; rsqSwapOut(S); } }
     const W = drillDocks().find((D) => D.side === V.side && dockHas(D, V));   // 裝卸臺：每秒回 5%
     if (W && V.hp < V.maxHp) { V.hp = Math.min(V.maxHp, V.hp + V.maxHp * DTANK.repair * dt); V.fixT = gameTime + 0.2; if (Math.random() < dt * 5) burst(V.x + rand(-50, 50), V.y - rand(20, 70), '#8ff0dc', 2); if (V.rider === player) updateHp(); }
+    if (n && V.rider === n) { n.x = V.x; n.y = V.y; n.hp = V.hp; n.maxHp = V.maxHp; n._hp = n.hp; n.faceLeft = V.faceLeft; n.invT = 0; }
   }
+  if (drillFoeShots.length) { const vs0 = vehShots; vehShots = drillFoeShots; const S = rsqSwapIn({ hp: 1, def: { name: '坦克' } }); try { vehShotsTick(dt, true); } finally { vehShots = vs0; rsqSwapOut(S); } }   // 敵方坦克的砲彈：打我方
   trainVeh = player && player.ride && drillTanks.includes(player.ride) ? player.ride : null;
   if (!vs) vehShotsTick(dt);   // 主砲砲彈、砲口火光（演習不是 vs 模式，要自己更新）
 }
@@ -10581,7 +10676,7 @@ function drillLanePts(s, lane) {   // 基地出口 → 中線：沿著路的路�
   return pts;
 }
 const drillAllyNpcs = () => drillNpcs.filter((n) => n.side === DRILL_SIDE && !n.dead && n.hp > 0);
-const drillAliveOf = (s) => drillNpcs.filter((n) => n.side === s && !n.obs && !n.miner && !n.pro && !n.escort && !n.dead && n.hp > 0);   // 護航小兵不算上限   // 小兵（不含觀察員）
+const drillAliveOf = (s) => drillNpcs.filter((n) => n.side === s && !n.tankDrv && !n.obs && !n.miner && !n.pro && !n.escort && !n.dead && n.hp > 0);   // 護航小兵不算上限   // 小兵（不含觀察員）
 // 倒下的人形（玩家、擴編）：10 秒後在自己基地的機械臺復活
 const DRILL_REVIVE = 10;
 let drillDownClones = [];
@@ -11207,16 +11302,19 @@ function drillCmdTask(f) {   // 指揮型：現在該做哪件提升整隊的事
   if (!drillProOf(s) && f.dParts >= DPRO.parts && f.dCores >= DPRO.cores) return { k: 'pro', pt: drillTentPt(s) };
   if (lv < DTENT.max && f.dCores >= DTENT.cores && b >= DTENT.batt) { const k = drillRecruiter(s) || drillRecruitPt(s); return { k: 'tent', pt: { x: k.x, y: k.y + 30 } }; }
   { const F = drillHsqSt(s); if (drillHsqOf(s).length + (drillHsqRecruit.busy || 0) < DHSQ.max && f.dCores >= DHSQ.cores && b >= DHSQ.batt) return { k: 'hsq', pt: { x: F.x, y: F.y + 60 } }; }   // 招募重裝小隊
+  if (drillTanksOf(s).length < DTANK.max && b >= DTANK.cost && imgs[packBox.train]) { const k = drillGarageKid(s); if (k) return { k: 'tank', pt: { x: k.x, y: k.y + 30 } }; }   // 解鎖坦克（500 電池）
+  if (drillDrvNeed(s) && f.dCores >= DDRV.cost) { const k = drillDrvKid(s); if (k) return { k: 'drv', pt: { x: k.x, y: k.y + 30 } }; }   // 坦克沒有駕駛員：雇用
   const ck = drillCalcKid(s), C = drillCamo(s);
   if (ck && ck.st === 'sleep' && C && b >= DCALC.cost && drillSquadUnits(s).length) return { k: 'calc', pt: { x: C.x, y: C.y + C.y1 - C.y + 40 } };   // 有重裝部隊：叫醒砲擊演算員
   const keep = lv < DTENT.max && f.dCores >= DTENT.cores - 2 ? DTENT.batt : 0;   // 核心快湊滿了：留電池給帳篷
-  if (H && H.state === 'parked' && b >= HELI.cost + keep) return { k: 'heli', pt: H.pad };
+  const keepT = drillTanksOf(s).length < DTANK.max && b >= 250 ? DTANK.cost : 0;   // 快湊到坦克的錢：先不開直升機
+  if (H && H.state === 'parked' && b >= HELI.cost + keep + keepT) return { k: 'heli', pt: H.pad };
   return null;
 }
 function drillCmdWork(f, dt) {   // 指揮型：到定點就執行工作；採礦用一個代理物件跑採礦員的流程
   const s = f.dside, T = f.task;
   if (T && Math.hypot(f.x - T.pt.x, f.y - T.pt.y) < (T.k === 'heli' ? 140 : T.k === 'tent' ? DTENT.useR - 10 : T.k === 'calc' ? DCALC.useR - 20 : T.k === 'hsq' ? DHSQ.useR - 30 : DPRO.useR - 10)) {
-    if (T.k === 'pro') drillSummonPro(s, f); else if (T.k === 'tent') drillTentUp(s, f); else if (T.k === 'heli') heliLaunch(s, f); else if (T.k === 'calc') drillCalcStart(s, f); else if (T.k === 'hsq') drillHsqRecruit(s, f);
+    if (T.k === 'pro') drillSummonPro(s, f); else if (T.k === 'tent') drillTentUp(s, f); else if (T.k === 'heli') heliLaunch(s, f); else if (T.k === 'calc') drillCalcStart(s, f); else if (T.k === 'hsq') drillHsqRecruit(s, f); else if (T.k === 'tank') drillTankUnlock(s, f); else if (T.k === 'drv') drillDrvBuy(s, f);
     f.task = null;
   }
   const P = f.mineP;
@@ -11554,6 +11652,7 @@ function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人�
     }
     return go(f.roam);
   }
+  if (!tgt && (!f.dgrp || f.dgrp.st === 'muster') && drillDrvNeed(s) && (f.dCores || 0) >= DGRP.readyCores + DDRV.cost) { const k = drillDrvKid(s); if (k) { const P = { x: k.x, y: k.y + 30 }; if (Math.hypot(f.x - P.x, f.y - P.y) < DDRV.useR - 10) drillDrvBuy(s, f); return go(P); } }   // 一般型：核心有多（留 5 個之外）就去雇坦克駕駛員
   if (!tgt && drillAiWantGear(f) && (!f.dgrp || f.dgrp.st === 'muster')) {   // 去軍火補給處買裝備
     const id = f.gearPick || (f.gearPick = drillAiGearPick(f)), B = drillBank(s);
     if (id && B && (f.dParts || 0) >= drillPrice(EQUIPMENT[id])) { const P = { x: B.x, y: B.gy + 60 }; if (Math.hypot(f.x - P.x, f.y - P.y) < 110) drillAiBuy(f); return go(P); }
@@ -11628,6 +11727,7 @@ function drillNpcTick(dt) {
     const down = n.npcFoe ? n.hp <= 0 || !enemies.includes(n) : n.dead || n.hp <= 0;
     if (!down) continue;
     n.gone = true; n.dead = true;
+    if (n.tankDrv) drillDrvDied(n);   // 坦克駕駛員陣亡：那台坦克變成沒有歸屬
     if (!n.npcFoe && n.side === DRILL_SIDE) { const k = n.lastHitBy && (n.lastHitBy.lead || n.lastHitBy); if (k && k.fighter && !k.guard) vsGiveParts(k, DNPC.killParts); }   // 我方小兵被紅方人形擊殺：擊殺者 +1 零件
     if (n.lastHitBy && (n.lastHitBy.fighter || n.lastHitBy.drillAI || (n.lastHitBy.lead && n.lastHitBy.lead.drillAI))) { const s = vsHitBy; vsHitBy = n.lastHitBy; karKill(n); vsHitBy = s; }   // Kar98k：小兵也算普通擊殺（勳章）
     if (n.npcFoe) { const i = enemies.indexOf(n); if (i >= 0) enemies.splice(i, 1); const c = { def: n.def, x: n.x, y: n.y, dead: true, atkT: 9, keep: 0, faceLeft: n.faceLeft, aimA: n.aimA, drillSide: n.side }; npcDie(c, n.lastHitVx); npcSay(c); const dm = ASSETS[n.def.sprite].meta.death; c.keep = (dm ? dm.dur : 0) + 3; npcCorpses.push(c); }
@@ -11702,6 +11802,7 @@ function drillNpcTick(dt) {
   // 沒有小隊的人：集合、閒晃等待、撤退、補血
   for (const n of drillNpcs) {
     if (n.squad || n.obs || n.miner || n.pro) continue;
+    if (n.tankDrv) { drillDrvStep(n, dt); continue; }   // 坦克駕駛員
     const s = n.side, c = drillPt(s, 'camp');
     if (n.st === 'escort') { drillEscortStep(n); continue; }
     if (n.st === 'wall') {   // 基地前方中央的圍牆巡邏（營區落單、湊不成小隊的小兵）
@@ -11730,7 +11831,7 @@ function drillNpcTick(dt) {
     if (n.st !== 'wait') n.walkMul = 1;
   }
   for (const n of drillNpcs) if (n.obs) n.walkMul = 1;
-  for (const n of drillNpcs) if (!n.npcFoe && !n.dead) npcStep(n, dt, false);   // 藍方（友方）NPC；紅方 NPC 在敵人迴圈裡跑
+  for (const n of drillNpcs) if (!n.npcFoe && !n.dead && !n.ride) npcStep(n, dt, false);   // 開著坦克的駕駛員不跑 NPC 邏輯   // 藍方（友方）NPC；紅方 NPC 在敵人迴圈裡跑
 }
 function drillDrawWorld() {   // 花罐腳下的提示圈
   if (!player || player.crystal) return;
@@ -11955,6 +12056,8 @@ function drillKidsReset() {
   for (const sg of [-1, 1]) { const k = netKidSpawn(sg, pick(sg, NET_KIDS)); ensurePack(k.C.pack).catch(() => {}); }   // 網路控制區櫃臺小將
   for (const sg of [-1, 1]) { const CK = pick(sg, CALC_KIDS); ensurePack(CK.pack).then(() => { if (!drillMode || trainKids.some((k) => k.calc === sg)) return; const B = drillCalcBed(sg), k = trainKidSpawn({ ...CK, home: B, roam: 0 }); Object.assign(k, { calc: sg, st: 'sleep', pose: 'sleep', name: '砲擊演算員', x: B.x, y: B.y, faceLeft: sg > 0 }); }).catch(() => {}); }   // 偽裝網帳篷裡的砲擊演算員
   for (const o of MAPGEN.solids) if (o.kind === 'shop') o.kidId = pick(o.x < 0 ? -1 : 1, SHOP_KIDS);   // 糧食補給區櫃臺
+  for (const sg of [-1, 1]) { const C0 = pick(sg, DRILL_KIDS), P = drillDrvHome(sg), C = { ...C0, name: '駕駛調動員', home: { x: P.x + sg * 40, y: P.y + 40 }, roam: 45 };   // 車庫旁的雜物堆：駕駛調動員（買坦克駕駛員）
+    ensurePack(C.pack).then(() => { if (drillMode && !trainKids.some((k) => k.drvKid === sg)) { const k = trainKidSpawn(C); k.drvKid = sg; } }).catch(() => {}); }
   for (const sg of [-1, 1]) { const C0 = pick(sg, DRILL_KIDS), C = { ...C0, name: '車庫管理員', home: { x: sg * (DRILL.cx * 55 - 1625), y: -995 }, roam: 40 };   // 車庫門口：車庫管理員（解鎖坦克）
     ensurePack(C.pack).then(() => { if (drillMode && !trainKids.some((k) => k.garage === sg)) { const k = trainKidSpawn(C); k.garage = sg; } }).catch(() => {}); }
   ensurePack('heli').catch(() => {});   // 偵察直升機
@@ -14369,10 +14472,13 @@ function crewTick(dt) {
 function crewTarget(V) {   // 駕駛員主砲的目標：射程內最近的敵人
   if (!V.T.ammo.length) return null;
   const R = V.T.lockR || V.T.ammo[1].range; let best = null, bd = R;   // LOSAT：鎖敵範圍
+  if (drillMode) for (const e of enemies) { if (!e || e.hp <= 0 || e.dead || !(e.ride || (e === player && player.ride))) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d < bd) { bd = d; best = e; } }   // 演習：射程內有敵方坦克就先打坦克
+  if (best) return best;
   for (const e of enemies) { if (!e || e.hp <= 0 || e.escaped || e.npcAlly || e.dead || e.dummy) continue; const d = Math.hypot(e.x - V.x, e.y - V.y); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function crewDriveMove(V, dt) {   // 駕駛員開車：開到玩家旁邊約 230 的位置待命，太遠才動
+  if (drillMode) return drillTankDrive(V, dt);   // 演習：駕駛員自己的開法
   const T = V.T, tg = V.arcDeadT > 1.2 && V.crewTgt && V.crewTgt.hp > 0 ? V.crewTgt : null;   // 目標一直在射擊死角：開到目標左右 380 的位置（同一高度，砲管轉得到）
   const B = TRAIN.bounds, inX = (x) => x > B.x0 + 160 && x < B.x1 - 160;
   let sd = tg ? (V.x >= tg.x ? 1 : -1) : V.x >= player.x ? 1 : -1;
@@ -14420,6 +14526,7 @@ function vehDestroy(V) {
   blasts.push({ x, y, r: 150, life: 0.5, max: 0.5, level: 3 }); burst(x, y, '#ffb347', 30); burst(x, y, '#ff6b3d', 22); shake = Math.max(shake, 12); sfx.boom();
   for (let i = 0; i < 18; i++) { const a = rand(0, Math.PI * 2), sp = rand(40, 200); vehFx.push({ kind: 'smoke', gx: x + rand(-40, 40), gy: y + rand(-15, 15), h: rand(5, 40), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.5, vh: rand(20, 60), r: rand(10, 18), gr: rand(20, 40), life: rand(1.6, 2.6), max: 2.6, drag: 2, col: '60,58,56' }); }
   floatText(x, y - 100, V.T.name + '被擊毀', '#ff8f83'); trainVeh = null;
+  if (drillMode && V.rider && V.rider.tankDrv) drillDrvEject(V.rider);   // 演習：駕駛員彈出來（活著）
   if (drillMode) { V.hp = 0; drillTanks = drillTanks.filter((t) => t !== V); }   // 演習：從坦克清單拿掉（之後可以再解鎖）
 }
 function vehHud(V) {
@@ -15555,7 +15662,7 @@ function vehTrackFx(V, dt) {
     else vehFx.push({ kind: 'puff', gx, gy, h: 2, vx: back * 0.7, vy: rand(-18, 18), vh: rand(6, 22), r: rand(1.5, 2.5), gr: rand(5, 9), life: rand(0.45, 0.7), max: 0.7, drag: 3, col: '190,184,165' });
   }
 }
-function vehShotsTick(dt) {
+function vehShotsTick(dt, shotsOnly) {   // shotsOnly：只更新砲彈（演習敵方坦克的砲彈另外跑一次，煙霧火光不要重複更新）
   for (let i = vehShots.length - 1; i >= 0; i--) {
     if (vehShots[i].kem) { if (kemStep(vehShots[i], dt)) vehShots.splice(i, 1); continue; }   // MGM-166：另外處理（變速、追蹤）
     const S = vehShots[i], am = S.am, step = am.speed * dt;
@@ -15590,6 +15697,7 @@ function vehShotsTick(dt) {
     if (S.d < S.am.range - 1e-6) vehFx.push({ kind: 'puff', gx: S.gx, gy: S.gy, h: S.h * 0.5, vx: 0, vy: 0, vh: 10, r: 6, gr: 26, life: 0.6, max: 0.6, drag: 2, col: '210,200,180' });   // 命中才揚起塵土（飛到射程盡頭就直接消失）
     vehShots.splice(i, 1);
   }
+  if (shotsOnly) return;
   for (let i = vehFx.length - 1; i >= 0; i--) {
     const f = vehFx[i]; f.life -= dt; if (f.life <= 0) { vehFx.splice(i, 1); continue; }
     if (f.vx != null) { const k = Math.exp(-(f.drag || 0) * dt); f.vx *= k; f.vy *= k; f.gx += f.vx * dt; f.gy += f.vy * dt; }
@@ -26819,6 +26927,7 @@ function drawBoss(e) {
   }
 }
 function killEnemy(e) {
+  if (e.ride && e.tankDrv) return;   // 演習：開著坦克的駕駛員（生命＝坦克的生命）由坦克處理擊毀，駕駛員本人不會死
   savPreyDown(e);   // 沙維奇99型：獵物倒下
   karKill(e);   // Kar98k：勳章
   if (e.guard) { vsGuardDown(e); return; }
@@ -27126,7 +27235,7 @@ function update(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     { const s = enemies[i]; if (s.effects && s.effects.length && !s.fighter) tickEffects(s, dt);   // 敵人身上的效果（例如混亂）也要倒數，不然會永遠掛著
       if (s.tpsDownT > 0) s.tpsDownT -= dt; if (s.stunT > 0 && !s.fighter) { s.stunT -= dt; s.moving = false; s.aiming = false; s.firing = false; continue; } }   // 眩暈：不能移動、不能攻擊（計時也停住）
-    if (enemies[i].npcFoe) { npcStep(enemies[i], dt, true); continue; }   // 訓練場召喚的敵對 NPC
+    if (enemies[i].npcFoe) { if (!enemies[i].ride) npcStep(enemies[i], dt, true); continue; }   // 演習：開著坦克的駕駛員由坦克處理   // 訓練場召喚的敵對 NPC
     if (enemies[i].dummy) continue;   // 訓練場標靶：不動、不攻擊（傷害在 trainDummyTick 結算）
     if (enemies[i].hp0 == null) enemies[i].hp0 = enemies[i].hp;   // 出場時的生命（機巧士判斷要不要維修用）
     const eO = enemies[i], nbF = bullets.length, C0 = clones; let nT = isNight() || isTrain() || (phase && phase.collapse) ? nightEnemyTarget(enemies[i]) : null;   // 夜戰：敵人會鎖定離自己最近的人形（含 AI 隊友）
@@ -27865,7 +27974,7 @@ function draw(t) {
     if (k === 'S') { drawDefThing(it); continue; }
     if (k === 'Z') { drawParkedHydra(it); continue; }
     if (k === 'm' && it.mech) { drawMech(it); continue; }
-    if (k === 'V') { drawVehicle(it); continue; }                          // 停著的載具
+    if (k === 'V') { if (drillMode) drillTankMark(it, false); drawVehicle(it); if (drillMode) drillTankMark(it, true); continue; }                          // 停著的載具
     if (k === 'w' && it.kind === 'garage') { drawGarage(it); continue; }
     if (k === 'w' && it.kind === 'guardhouse') { drawGuardHouse(it); continue; }
     if (k === 'w' && it.kind === 'wslathe') { drawWsLathe(it); continue; }
@@ -27875,7 +27984,7 @@ function draw(t) {
     if (!onScreen(q, 120 * q.k)) continue;
     if (k === 'e' && (it.stunT > 0 || it.marked || it.atkDownT > 0 || it.jhT > 0 || it.wdT > 0 || it.avT > 0 || preyN(it) || gameTime < (it.mstU || 0) || it.skullT > 0 || (player && it === player.savPrey))) drawLater.push(it);   // 沙維奇99型的獵物標記
     if (k === 'e' && it.dummy) { drawDummy(it); continue; }
-    if (k === 'e' && it.npcFoe) { drawNpc(it); continue; }
+    if (k === 'e' && it.npcFoe) { if (it.ride) continue; drawNpc(it); continue; }
     if (it.fighter) { drawFighter(it); continue; }
     if (it.guard) { drawGuard(it); continue; }
     if (k === 't') { drawTree(it); continue; }
@@ -27885,7 +27994,7 @@ function draw(t) {
     if (k === 'h') { drawHouse(it); continue; }
     if (k === 'i') { drawIgloo(it); continue; }
     if (k === 'L') { drawLog(it); continue; }
-    if (k === 'N') { drawSurvivor(it); continue; }
+    if (k === 'N') { if (it.ride) continue; drawSurvivor(it); continue; }   // 開著坦克的駕駛員：畫坦克
     if (k === 'K') { drawTrainKid(it); continue; }
     if (k === 'C') { drawCaveProp(it); continue; }
     if (k === 'X') { drawSafehouse(it); continue; }
