@@ -527,6 +527,7 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
 <button id="boardBtn" type="button" hidden title="佈告欄（B）">佈告欄<small class="only-mouse">B</small></button>
 <div id="defBoard" class="def-panel" hidden><h3>佈告欄</h3><div class="sub">安排 AI 隊友的工作（真人玩家不受影響）。駐守基地：守在左右出入口的掩體；跟隨玩家：跟著你行動；外出蒐集：到基地外撿零件和核心。</div><div id="defJobs"></div><div class="def-row"><span id="defUpTxt"></span><button id="defUpBtn" type="button">升級基地（5 核心）</button></div><div class="def-row"><button id="defBoardClose" type="button">關閉（B）</button></div></div>
 <div id="drillShop" class="def-panel" hidden style="border-color:#f9cf70"><h3>軍火補給處</h3><div class="sub" id="dsSub"></div><div id="dsTabs" class="ds-tabs"></div><div class="sub" style="color:#ffe2a0" id="dsBuyT">購買</div><div id="dsBuy" class="ds-list"></div><div class="sub" style="color:#ffe2a0" id="dsInvT">持有的裝備</div><div id="dsInv" class="ds-list"></div><div class="def-row"><button id="dsClose" type="button">關閉（B）</button></div></div>
+<div id="drillKit" class="def-panel" hidden style="border-color:#8ff0dc"><h3 style="color:#8ff0dc">工程師：坦克套組</h3><div class="sub" id="dkSub"></div><div class="sub" style="color:#bff6ea" id="dkBayT">裝卸臺上的坦克</div><div id="dkBay" class="ds-list"></div><div class="sub" style="color:#bff6ea">解鎖套組（每個 20 核心，可以分次出資，隊友一起湊）</div><div id="dkList" class="ds-list"></div><div class="def-row"><button id="dkClose" type="button">關閉（B）</button></div></div>
 <div id="trainPanel" class="def-panel" hidden style="border-color:#6fe8ff"><h3 id="trainTitle">操作台</h3><div class="sub" id="trainSub"></div><div class="def-row train-btns" id="trainBtns"></div><div class="sub" id="trainStatus"></div><div class="def-row"><button id="trainClose" type="button">關閉（B）</button></div></div>
 <div id="defClone" class="def-panel" hidden><h3>數據機：複製防禦人形</h3><div class="sub">全隊強化 5 段後，可以花零件複製隊伍裡的人形。防禦人形的數值是強化 5 段的 50% 生命、70% 傷害，只會在基地裡沿著外側巡邏，開槍時會停下來，不會閃避子彈也不會用技能（王牌會優先打血最少的敵人），最多 5 個。普通 20 零件、王牌 25 零件。</div><div class="sub" id="defCloneTxt"></div><div class="def-row train-btns" id="defCloneBtns"></div><div class="def-row"><button id="defCloneClose" type="button">關閉（B）</button></div></div>
 <div id="defNet" class="def-panel" hidden><h3>網路控制室</h3><div class="sub">最終時段可以花電池遠端連線東北方廢棄基地的九頭蛇。操作時本人會留在控制室。</div><div class="def-row" id="defMechRow"><span id="defMechTxt"></span><button id="defMech1" type="button">操作一台（20 電池）</button><button id="defMech2" type="button">兩台一起（40 電池）</button></div><div class="def-row"><button id="defNetClose" type="button">關閉（B）</button></div></div>
@@ -10397,7 +10398,7 @@ const DRILL_EDGE = { kind: 'edge' };
 const DRILL_HP = 3;      // 演習：人形（含擴編）生命 3 倍
 const drillJars = () => MAPGEN.solids.filter((o) => o.res === 'crystal');
 function drillReset() {
-  drillTanks = []; drillFoeShots = []; drillDrvPend = { '-1': 0, '1': 0 }; if (player && player.ride) vehExit(); trainVeh = null;
+  drillTanks = []; drillFoeShots = []; drillKitFund = { '-1': {}, '1': {} }; if ($('drillKit')) $('drillKit').hidden = true; drillDrvPend = { '-1': 0, '1': 0 }; if (player && player.ride) vehExit(); trainVeh = null;
   drillBatt = { '-1': 0, '1': 0 }; drillItemT = 0; parts = []; defCores = [];
   for (const o of drillJars()) { o.gone = false; o.noHit = false; o.backT = 0; }
   if (player) { player.harvT = 0; player.harvJar = null; player.crystal = false; player.dCores = 0; }
@@ -10615,6 +10616,53 @@ function drillTankAuto(V, dt) {   // 被 AI 搶回來、沒有人開：自己開
   else if (drillTankGo(V, P, dt, 0.7)) { V.auto = false; V.autoR = false; V.route = null; floatText(V.x, V.y - 100, V.T.name + ' 回到車庫', V.side === DRILL_SIDE ? '#9cc8ff' : '#ffaaa0'); }
   V.autoThr = V.thr; V.shake += (V.thr - V.shake) * (1 - Math.exp(-dt * 6));
 }
+/* 坦克套組（第四批）：裝卸臺的「工程師」—— 每個套組 20 核心，可以分次出資（全隊累積），解鎖之後這一方的同型坦克開進停車格就能一直裝上、替換、卸下
+   ・一般型 AI：身上核心超過 7 個、駕駛員不缺 → 把多的（留 5 個）捐給這一方已經有的坦克的套組；指揮型不捐
+   ・玩家（技能鍵）、我方駕駛員都會用套組；駕駛員開進停車格會自動裝上已解鎖的；敵方駕駛員的坦克目前只有套組的生命／裝甲加成（不發動） */
+const DKIT = { cost: 20, useR: 130 };
+let drillKitFund = { '-1': {}, '1': {} };
+const drillEngKid = (s = DRILL_SIDE) => trainKids.find((k) => k.engKid === s);
+const drillKitOk = (s, id) => (drillKitFund[s][id] || 0) >= DKIT.cost;
+function drillKitWant(s) {   // AI 要出資的套組：自己這一方有的坦克、還沒解鎖、湊得最多的那個
+  let best = null, bv = -1; for (const V of drillTanksOf(s)) for (const id of (V.T.kits || []).filter(Boolean)) { if (drillKitOk(s, id)) continue; const v = drillKitFund[s][id] || 0; if (v > bv) { bv = v; best = id; } }
+  return best;
+}
+function drillKitGive(s, who, id, n) {   // 出資 n 核心（最多補到 20）
+  const K = TANK_KITS[id]; if (!K || drillKitOk(s, id)) return 0;
+  const have = who === player ? player.dCores || 0 : who.dCores || 0, put = Math.max(0, Math.min(n, have, DKIT.cost - (drillKitFund[s][id] || 0))); if (!put) return 0;
+  if (who === player) { player.dCores -= put; updDrillHud(); } else who.dCores -= put;
+  drillKitFund[s][id] = (drillKitFund[s][id] || 0) + put;
+  const k = drillEngKid(s) || who, ok = drillKitOk(s, id), c = s === DRILL_SIDE ? '#8ff0dc' : '#ffc0a0';
+  floatText(k.x, k.y - 80, ok ? '解鎖套組：' + K.name : (who === player ? '' : who.def.name + ' ') + '出資 ' + put + ' 核心（' + K.name + ' ' + drillKitFund[s][id] + '/' + DKIT.cost + '）', c); if (ok) { burst(k.x, k.y - 30, c, 16); sfx.skill(); } else sfx.reload();
+  return put;
+}
+function drillKitFit(V, K) {   // 裝上／卸下（同訓練場改裝車間的 wsFit，不檢查停車格）
+  { const ob = (V.equip && V.equip.hp) || 0, nb = (K && K.hp) || 0; V.maxHp = V.T.hp + nb; V.hp = clamp(V.hp + nb - ob, 1, V.maxHp); }
+  V.equip = K; V.equipCd = 0; V.mt = null; V.mslQ = null; V.aa = null; V.hrkQ = null; V.ciws = null; V.howQ = null; V.lzQ = null; V.ac = null; V.rkQ = null;
+  const ic = ASSETS.ui[K ? K.icon : 'veh_slot']; if (player.ride === V) { $('skillImg').src = ic; $('tSkillImg').src = ic; updateSkill(); updateHp(); }
+  floatText(V.x, V.y - 110, K ? '裝上：' + K.name : '卸下裝備', '#8ff0dc'); burst(V.x, V.y - 40, '#8ff0dc', 14); sfx.reload(); wsWeldT = 1.6;
+}
+function renderDrillKit() {
+  const s = DRILL_SIDE, F = drillKitFund[s], W = drillDocks().find((D) => D.side === s), core = player.dCores || 0;
+  $('dkSub').textContent = '持有核心：' + core + '　開著坦克（或我方坦克）停進停車格，就能裝上已解鎖的套組';
+  const img = (K) => { const im = ASSETS.ui[K.icon] || ''; return im ? '<img src="' + im + '" alt="">' : ''; };
+  const bay = W ? drillTanksOf(s).filter((V) => dockHas(W, V)) : [];
+  $('dkBay').innerHTML = bay.length ? bay.map((V, i) => { const ks = (V.T.kits || []).filter(Boolean);
+    return '<div class="ds-item' + (V.equip ? ' on' : '') + '"><div class="t"><b>' + V.T.name + (V.rider === player ? '（駕駛中）' : '') + '</b>目前：' + (V.equip ? V.equip.name : '沒有裝備') + '</div>' +
+      ks.map((id) => { const K = TANK_KITS[id], on = V.equip && V.equip.id === id; return drillKitOk(s, id) ? '<button type="button" data-fit="' + i + ':' + id + '"' + (on ? ' disabled' : '') + '>' + (on ? '已裝上 ' : '裝上 ') + K.name + '</button>' : '<button type="button" disabled>' + K.name + '（未解鎖）</button>'; }).join('') +
+      (V.equip ? '<button type="button" data-fit="' + i + ':">卸下</button>' : '') + '</div>'; }).join('') : '<div class="sub">停車格裡沒有我方坦克。</div>';
+  const rows = []; for (const kd of VEH_KINDS) for (const id of (VEH[kd].kits || []).filter(Boolean)) { const K = TANK_KITS[id]; if (!K) continue; const v = F[id] || 0, ok = v >= DKIT.cost, need = DKIT.cost - v;
+    rows.push('<div class="ds-item' + (ok ? ' on' : '') + '">' + img(K) + '<div class="t"><b>' + K.name + '</b>' + VEH[kd].name + '　' + (ok ? '已解鎖' : v + ' / ' + DKIT.cost + ' 核心') + '</div>' +
+      (ok ? '' : '<button type="button" data-give="' + id + ':1"' + (core < 1 ? ' disabled' : '') + '>出資 1</button><button type="button" data-give="' + id + ':' + need + '"' + (core < 1 ? ' disabled' : '') + '>補足 ' + need + '</button>') + '</div>'); }
+  $('dkList').innerHTML = rows.join('');
+}
+function drillKitClick(e) {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const s = DRILL_SIDE;
+  if (b.dataset.give) { const [id, n] = b.dataset.give.split(':'); drillKitGive(s, player, id, +n); }
+  else if (b.dataset.fit != null) { const [i, id] = b.dataset.fit.split(':'), W = drillDocks().find((D) => D.side === s), V = drillTanksOf(s).filter((t) => dockHas(W, t))[+i]; if (V && (!id || drillKitOk(s, id))) drillKitFit(V, id ? TANK_KITS[id] : null); }
+  renderDrillKit();
+}
+function drillKitTick() {}
 function drillTankMark(V, top) {   // 演習坦克：腳下陣營色圈、頭上生命條
   const c = V.side === 0 ? '255,215,106' : V.side === DRILL_SIDE ? '120,180,255' : '255,120,110';
   if (!top) { ground(proj(V.x, V.y), V.x, V.y); ctx.strokeStyle = 'rgba(' + c + ',0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(V.x, V.y, V.T.rx + 14, V.T.ry + 10, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); return; }
@@ -10656,9 +10704,10 @@ function drillTankNear() {   // 玩家旁邊、自己這一方、沒人開的坦
 }
 function drillTankAct() {   // 現在按 B／T 會做什麼（null＝跟坦克無關）
   if (!player || vsDead()) return null;
-  if (player.ride) return { id: 'exit', label: '下車' };
+  if (player.ride) { const W = drillDocks().find((D) => D.side === DRILL_SIDE); return W && dockHas(W, player.ride) && $('drillKit').hidden ? { id: 'kit', label: '換裝備（工程師）' } : { id: 'exit', label: '下車' }; }   // 開進停車格：先開套組面板（面板開著再按＝下車）
   if (player.harvT > 0) return null;
   const V = drillTankNear(); if (V) return { id: 'board', V, label: (V.side === 0 ? '搶奪 ' : V.rider ? '換下駕駛員：' : '駕駛 ') + V.T.name };
+  const ek = drillEngKid(); if (ek && Math.hypot(player.x - ek.x, player.y - ek.y) < DKIT.useR) return { id: 'kit', label: '工程師（坦克套組）' };
   const dk = drillDrvKid(); if (dk && Math.hypot(player.x - dk.x, player.y - dk.y) < DDRV.useR) return { id: 'drv', label: '雇用坦克駕駛員（' + DDRV.cost + ' 核心）' + drillDrvN(DRILL_SIDE) + '/' + DDRV.max };
   const k = drillGarageKid(); if (k && Math.hypot(player.x - k.x, player.y - k.y) < DTANK.useR) return { id: 'unlock', label: '解鎖坦克（' + DTANK.cost + ' 電池）' + drillTanksOf(DRILL_SIDE).length + '/' + DTANK.max };
   return null;
@@ -10668,11 +10717,13 @@ function drillTankUse() {
   if (a.id === 'exit') { vehExit(); trainVeh = null; }
   else if (a.id === 'board') { if (a.V.rider && a.V.rider.tankDrv) drillDrvEject(a.V.rider); if (a.V.side === 0) { a.V.side = DRILL_SIDE; floatText(a.V.x, a.V.y - 110, '搶到坦克', '#9fe6a0'); } drillTankBoard(a.V); }
   else if (a.id === 'drv') { if (player.crystal) return false; drillDrvBuy(DRILL_SIDE, player); }
+  else if (a.id === 'kit') { if (!$('drillKit').hidden) { $('drillKit').hidden = true; if (player.ride) { vehExit(); trainVeh = null; } return true; } $('drillKit').hidden = false; renderDrillKit(); }
   else if (a.id === 'unlock') { if (player.crystal) return false; drillTankUnlock(DRILL_SIDE, player); }
   return true;
 }
 function drillTankTick(dt) {
   if (player && player.ride && !drillTanks.includes(player.ride)) { vehExit(); }
+  if (!$('drillKit').hidden) { const ek = drillEngKid(), W = drillDocks().find((D) => D.side === DRILL_SIDE); if (!((ek && Math.hypot(player.x - ek.x, player.y - ek.y) < DKIT.useR + 40) || (player.ride && W && dockHas(W, player.ride)))) $('drillKit').hidden = true; else if ((drillKitTick.t = (drillKitTick.t || 0) + dt) > 0.5) { drillKitTick.t = 0; renderDrillKit(); } }   // 離開就關掉；開著時每 0.5 秒更新
   for (const V of drillTanks.slice()) {
     if (V.hp <= 0) continue;
     const n = V.rider && V.rider.tankDrv ? V.rider : null, foe = !!(n && n.npcFoe);
@@ -10682,6 +10733,8 @@ function drillTankTick(dt) {
     if (!V.rider && V.auto && V.side) drillTankAuto(V, dt);   // 被 AI 搶回來：開回車庫（vehTick 會把沒人開的油門歸零，所以放在後面）
     const W = drillDocks().find((D) => D.side === V.side && dockHas(D, V));   // 裝卸臺：每秒回 5%
     if (W && V.hp < V.maxHp) { V.hp = Math.min(V.maxHp, V.hp + V.maxHp * DTANK.repair * dt); V.fixT = gameTime + 0.2; if (Math.random() < dt * 5) burst(V.x + rand(-50, 50), V.y - rand(20, 70), '#8ff0dc', 2); if (V.rider === player) updateHp(); }
+    if (n && !foe && V.equip) tankKitVTick(V, dt);   // 我方駕駛員：套組的持續動作
+    if (W && n && !V.equip) { const id = (V.T.kits || []).find((k) => k && drillKitOk(V.side, k)); if (id) drillKitFit(V, TANK_KITS[id]); }   // 駕駛員開進停車格：自動裝上已解鎖的套組
     if (n && V.rider === n) { n.x = V.x; n.y = V.y; n.hp = V.hp; n.maxHp = V.maxHp; n._hp = n.hp; n.faceLeft = V.faceLeft; n.invT = 0; }
   }
   if (drillFoeShots.length) { const vs0 = vehShots; vehShots = drillFoeShots; const S = rsqSwapIn({ hp: 1, def: { name: '坦克' } }); try { vehShotsTick(dt, true); } finally { vehShots = vs0; rsqSwapOut(S); } }   // 敵方坦克的砲彈：打我方
@@ -11710,6 +11763,7 @@ function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人�
     }
     return go(f.roam);
   }
+  if (!tgt && (!f.dgrp || f.dgrp.st === 'muster') && (f.dCores || 0) > DGRP.readyCores + DDRV.cost && !drillDrvNeed(s) && drillKitWant(s)) { const k = drillEngKid(s); if (k) { const P = { x: k.x, y: k.y + 30 }; if (Math.hypot(f.x - P.x, f.y - P.y) < DKIT.useR - 10) drillKitGive(s, f, drillKitWant(s), f.dCores - DGRP.readyCores); return go(P); } }   // 一般型：多的核心捐給工程師湊坦克套組（駕駛員優先）
   if (!tgt && (!f.dgrp || f.dgrp.st === 'muster') && drillDrvNeed(s) && (f.dCores || 0) >= DGRP.readyCores + DDRV.cost) { const k = drillDrvKid(s); if (k) { const P = { x: k.x, y: k.y + 30 }; if (Math.hypot(f.x - P.x, f.y - P.y) < DDRV.useR - 10) drillDrvBuy(s, f); return go(P); } }   // 一般型：核心有多（留 5 個之外）就去雇坦克駕駛員
   if (!tgt && drillAiWantGear(f) && (!f.dgrp || f.dgrp.st === 'muster')) {   // 去軍火補給處買裝備
     const id = f.gearPick || (f.gearPick = drillAiGearPick(f)), B = drillBank(s);
@@ -12114,6 +12168,8 @@ function drillKidsReset() {
   for (const sg of [-1, 1]) { const k = netKidSpawn(sg, pick(sg, NET_KIDS)); ensurePack(k.C.pack).catch(() => {}); }   // 網路控制區櫃臺小將
   for (const sg of [-1, 1]) { const CK = pick(sg, CALC_KIDS); ensurePack(CK.pack).then(() => { if (!drillMode || trainKids.some((k) => k.calc === sg)) return; const B = drillCalcBed(sg), k = trainKidSpawn({ ...CK, home: B, roam: 0 }); Object.assign(k, { calc: sg, st: 'sleep', pose: 'sleep', name: '砲擊演算員', x: B.x, y: B.y, faceLeft: sg > 0 }); }).catch(() => {}); }   // 偽裝網帳篷裡的砲擊演算員
   for (const o of MAPGEN.solids) if (o.kind === 'shop') o.kidId = pick(o.x < 0 ? -1 : 1, SHOP_KIDS);   // 糧食補給區櫃臺
+  for (const sg of [-1, 1]) { const C0 = pick(sg, DRILL_KIDS), W = drillDocks().find((D) => D.side === sg), C = { ...C0, name: '工程師', home: { x: W.lathe.x, y: W.lathe.y + 55 }, roam: 50 };   // 裝卸臺：工程師（解鎖、裝卸坦克套組）
+    ensurePack(C.pack).then(() => { if (drillMode && !trainKids.some((k) => k.engKid === sg)) { const k = trainKidSpawn(C); k.engKid = sg; } }).catch(() => {}); }
   for (const sg of [-1, 1]) { const C0 = pick(sg, DRILL_KIDS), P = drillDrvHome(sg), C = { ...C0, name: '駕駛調動員', home: { x: P.x + sg * 40, y: P.y + 40 }, roam: 45 };   // 車庫旁的雜物堆：駕駛調動員（買坦克駕駛員）
     ensurePack(C.pack).then(() => { if (drillMode && !trainKids.some((k) => k.drvKid === sg)) { const k = trainKidSpawn(C); k.drvKid = sg; } }).catch(() => {}); }
   for (const sg of [-1, 1]) { const C0 = pick(sg, DRILL_KIDS), C = { ...C0, name: '車庫管理員', home: { x: sg * (DRILL.cx * 55 - 1625), y: -995 }, roam: 40 };   // 車庫門口：車庫管理員（解鎖坦克）
@@ -14665,7 +14721,7 @@ function vehTick(dt) {
   const arcC = ctg ? (T.lo ? losatArc(V, ctg) : vehArcOk(V, Ag, ctg)) : null; V.arcDeadT = arcC && !arcC.ok && arcC.why === '射擊死角' ? (V.arcDeadT || 0) + dt : 0; V.crewTgt = ctg;
   if (T.lo) { if (ctg && V.reload <= 0 && arcC.ok && !V.fireQ && losatAmmo(V) > 0 && !V.refilling) V.fireQ = { tgt: ctg, A: Math.atan2(ctg.y - V.y, ctg.x - V.x) }; }
   else if (ctg && V.reload <= 0 && Math.abs(V.tsx) >= 0.95 && Math.cos(Ag - A) > 0.8 && arcC.ok) crewFire(V, Ag, mC, ctg);   // 駕駛員開炮（射擊死角一樣不打）
-  if (crewDrive && V.equip && !(V.equipCd > 0) && crewKitReady(V)) { V.equipCd = V.equip.cd; tankKitUse(V, V.equip); }   // 駕駛員也會用坦克的裝備套組
+  if (crewDrive && V.equip && !(drillMode && V.side !== DRILL_SIDE) && !(V.equipCd > 0) && crewKitReady(V)) { V.equipCd = V.equip.cd; tankKitUse(V, V.equip); }   // 駕駛員也會用坦克的裝備套組
   V.shake += ((ride || crewDrive ? V.thr : 0) - V.shake) * (1 - Math.exp(-dt * 6));   // 速度越快震得越大
   V.reload = Math.max(0, (V.reload || 0) - dt); V.recoil = Math.max(0, (V.recoil || 0) - dt / 0.7); V.jolt = Math.max(0, (V.jolt || 0) - dt / 0.35);
   vehTrackFx(V, dt);
@@ -15309,17 +15365,15 @@ function tankKitUse(V, K) {
   // 電子壓制裝置：從天線發出電訊號（往外擴散的圓）
   { const p = vehTurPt(V, ...K.parts[0].glow[0]); tkWaves.push({ x: V.x, y: V.y, h: p.h, r: 0, E: K.ecm, hit: new Set(), t: 0 }); floatText(V.x, V.y - 120, '電子壓制', '#7fc8ff'); }
 }
+function tankKitVTick(V, dt) {   // 一台坦克的套組（冷卻、持續動作）；演習我方駕駛員開的坦克也會呼叫
+  if (V.equipCd > 0) { const c0 = Math.ceil(V.equipCd * 10); V.equipCd = Math.max(0, V.equipCd - dt); if (player && player.ride === V && Math.ceil(V.equipCd * 10) !== c0) updateSkill(); }
+  const K = V.equip; if (!K) return;
+  if (K.id === 'abrguard') abrGuardTick(V, K, dt); else if (K.id === 'abrcbk') abrCbkTick(V, K, dt); else if (K.id === 't99fire') t99FireTick(V, K, dt); else if (K.id === 'kv2mt') kvMtTick(V, K, dt);
+  else if (K.id === 'kv2rk') kvRkTick(V, K, dt); else if (K.id === 'losguard') losGuardTick(V, K, dt); else if (K.id === 'tgheavy') tgHeavyTick(V, K, dt); else if (K.id === 'tgrk') tgRkTick(V, K, dt);
+}
 function tankKitTick(dt) {
   if (wsWeldT > 0) wsWeldT -= dt;
-  if (trainVeh && trainVeh.equipCd > 0) { const c0 = Math.ceil(trainVeh.equipCd * 10); trainVeh.equipCd = Math.max(0, trainVeh.equipCd - dt); if (player && player.ride === trainVeh && Math.ceil(trainVeh.equipCd * 10) !== c0) updateSkill(); }
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 'abrguard') abrGuardTick(trainVeh, trainVeh.equip, dt);
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 'abrcbk') abrCbkTick(trainVeh, trainVeh.equip, dt);
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 't99fire') t99FireTick(trainVeh, trainVeh.equip, dt);
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 'kv2mt') kvMtTick(trainVeh, trainVeh.equip, dt);
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 'kv2rk') kvRkTick(trainVeh, trainVeh.equip, dt);
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 'losguard') losGuardTick(trainVeh, trainVeh.equip, dt);
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 'tgheavy') tgHeavyTick(trainVeh, trainVeh.equip, dt);
-  if (trainVeh && trainVeh.equip && trainVeh.equip.id === 'tgrk') tgRkTick(trainVeh, trainVeh.equip, dt);
+  if (trainVeh) tankKitVTick(trainVeh, dt);
   tkFireTick(dt);
   dronesTick(dt);
   for (const s of tkTracers) s.t += dt; for (const B of tkBeams) B.t += dt;
@@ -18837,6 +18891,7 @@ $('godBtn').addEventListener('click', () => { colGod = !colGod; $('godBtn').text
 $('boardBtn').addEventListener('click', () => { if (state === 'play') { if (drillMode) drillUse(); else if (phase && phase.collapse) caveHeal(); else if (isTrain()) { if (!vehUse()) openTrainPanel(); } else openDefPanel(); } });
 $('dsClose').addEventListener('click', () => { $('drillShop').hidden = true; });
 $('drillShop').addEventListener('click', drillShopClick);
+$('drillKit').addEventListener('click', drillKitClick); $('dkClose').addEventListener('click', () => { $('drillKit').hidden = true; });
 $('trainClose').addEventListener('click', () => { $('trainPanel').hidden = true; });
 $('defBoardClose').addEventListener('click', () => { $('defBoard').hidden = true; });
 $('defNetClose').addEventListener('click', () => { $('defNet').hidden = true; });
