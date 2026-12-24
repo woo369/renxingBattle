@@ -5104,7 +5104,8 @@ function mapSolidAt(x, y, r, bullet) {
     if (o.noHit) continue;
     if (o.kind === 'npc' && bullet) continue;   // 倖存人形：擋人不擋子彈
     if (o.kind === 'log') { if (bullet) continue; const ux = Math.cos(o.ang), uy = Math.sin(o.ang), t = clamp((x - o.x) * ux + (y - o.y) * uy, -o.len / 2, o.len / 2); if (Math.hypot(x - o.x - ux * t, y - o.y - uy * t) < o.th + r) return o; continue; }   // 倒下的樹：擋人，子彈從上面飛過
-    if (o.kind === 'forest' || (bullet && (o.kind === 'lake' || o.kind === 'river' || o.kind === 'lowrock' || o.kind === 'lowwall' || o.kind === 'rubble' || o.kind === 'bush' || o.kind === 'cliff'))) continue;   // 子彈可以飛過湖、河、半磚掩體   // 子彈可以飛過湖和河
+    if (o.kind === 'forest' || (o.kind === 'bush' && !o.dry)) continue;   // 樹林範圍、綠色小草叢：人和子彈都可以穿過去
+    if ((bullet && (o.kind === 'lake' || o.kind === 'river' || o.kind === 'lowrock' || o.kind === 'lowwall' || o.kind === 'rubble' || o.kind === 'bush' || o.kind === 'cliff'))) continue;   // 子彈可以飛過湖、河、半磚掩體   // 子彈可以飛過湖和河
     if (bullet && (o.kind === 'tent' || o.kind === 'pit' || o.kind === 'ironfence')) continue;   // 帳篷、砲擊線的深坑：擋人不擋子彈
     if (o.kind === 'tent') { const dx = (x - o.x) / (o.w / 2 + r), dy = (y - (o.y + o.h / 2 - 28)) / (34 + r); if (dx * dx + dy * dy < 1) return o; continue; }   // 帳篷：碰撞是貼著畫面上帳篷底部的橢圓（不是整個方框）
     if (o.w) { if (Math.abs(x - o.x) < o.w / 2 + r && Math.abs(y - o.y) < o.h / 2 + r) return o; }
@@ -6625,6 +6626,8 @@ function genDrillMap() {
     for (let i = 0; i < k; i++) { const a = rnd() * 6.28, d = rnd() * R * 0.8, bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d * 0.7, br = R * rr(0.35, 0.6); blobs.push({ x: bx, y: by, r: br, kind: 'rockg' }, { x: -bx, y: by, r: br, kind: 'rockg' }); }
     n++;
   }
+  const jn = blobs.filter((o) => o.kind === 'rockg' && blobs.some((t) => t.kind === 'trail' && Math.hypot(t.x - o.x, t.y - o.y) < t.r + o.r));   // 跟土路接在一起的岩石地（路口）：上面不放樹、草叢、碎石
+  const onJn = (x, y, m) => jn.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + m);
   // ── 上路中段北側：礦石採集區（岩石地＋礦石山 ore0～ore2，work/ore/ore.py）；之後採集資源用
   const QRAMP = [-990, 0, 990], nearRamp = (x, y, m = 0) => QRAMP.some((r) => Math.abs(x - r) < 150 + m) && Math.abs(y + drillLaneY(x, HW) + D.laneHalf) < 260 + m;   // 坡道上下不放樹、石頭
   // 台地南緣：沿著上路北緣、加不規則的起伏；兩端（|x| 1300～2000）往北彎上去接到地圖上緣，不會方方正正
@@ -6649,7 +6652,7 @@ function genDrillMap() {
     for (let x = -QX + 120; x < -60; x += rr(150, 260)) {
       if (QRAMP.some((r) => Math.abs(x - r) < 190)) continue; const fy = qEdge(x) + 52 + cliffBulge(x);
       if (rnd() < 0.55) { const dw = rr(80, 130); both({ kind: 'dprop', key: 'srock' + Math.floor(rnd() * 2), x, y: fy + 4, dw, w: dw * 0.8, h: 24 }); }
-      for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n; k++) { const rx = x + rr(-70, 70); if (QRAMP.some((r) => Math.abs(rx - r) < 170)) continue; both({ kind: 'rubble', sk: 'srock' + Math.floor(rnd() * 2), x: rx, y: qEdge(rx) + 52 + cliffBulge(rx) + rr(18, 50), r: rr(10, 16), s: rnd() }); }
+      for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n; k++) { const rx = x + rr(-70, 70); if (QRAMP.some((r) => Math.abs(rx - r) < 170)) continue; both({ kind: 'rubble', cliffFoot: true, sk: 'srock' + Math.floor(rnd() * 2), x: rx, y: qEdge(rx) + 52 + cliffBulge(rx) + rr(18, 50), r: rr(10, 16), s: rnd() }); }
     }
     // 地圖上緣外：一整排大岩石山（看得到、碰不到），沿著整個台地
     for (let i = 0, x = -2600; x <= 2600; x += 650, i++) solids.push({ kind: 'ridge', key: 'ridge' + (i % 4), x, y: -HH + 30, dw: 1150, r: 0, noHit: true });
@@ -6813,6 +6816,7 @@ function genDrillMap() {
   for (let i = 0, t = 0; i < 70 && t < 4000; t++) { const x = rr(-HW + BW + 100, -100), y = rr(-HH + 150, HH - 150); if (!okR(x, y, 30)) continue; both({ kind: 'bush', x, y, r: 18, s: rnd(), dry: rnd() < 0.3 }); i++; }
   for (let i = 0, t = 0; i < 60 && t < 4000; t++) { const x = rr(-HW + BW + 100, -100), y = rr(-HH + 150, HH - 150); if (!okR(x, y, 20)) continue; both({ kind: 'rubble', sk: 'srock' + Math.floor(rnd() * 2), x, y, r: rr(14, 24), s: rnd() }); i++; }
   for (const f of forests) solids.push(f);
+  { const kt = trees.filter((t) => !onJn(t.x, t.y, 40)); trees.length = 0; trees.push(...kt); const ks = solids.filter((o) => !((o.kind === 'bush' || (o.kind === 'rubble' && !o.cliffFoot)) && onJn(o.x, o.y, 20))); solids.length = 0; solids.push(...ks); }   // 路口清乾淨（樹、草叢、碎石拿掉；左右對稱的岩石地所以兩邊一起拿掉）
   const M = finishVsMap({ hw: HW, hh: HH, cellsX: CX, cellsY: CY, label: '模擬演習地圖・森林岩地　100 × 50 格', theme: 'woods', bases, blobs, solids, trees, ground, forests });
   // 偵察直升機的停機坪：車庫雜物區左邊（兩邊各一個）
   M.heliPad = { x: -HW + 925, y: -1070 };
@@ -11312,7 +11316,7 @@ function drawCamoNet(o) {   // part：back＝後面的網牆＋地上的影子�
    ・小隊從柏林防空塔（要塞）大門走出來，附贈 2 名一次性護航小兵（隨機，可能是高級）；整隊走到砲擊陣地的空砲位，部署後開始砲擊
      路上被打：護航小兵只還擊襲擊者、不戀戰；到了砲位，護航小兵守在旁邊。小隊全滅後護航小兵變成一般小兵（不算進小兵上限）
    ・目前只有藍方能招募（玩家或藍方的指揮型 AI）；紅方的重裝小隊之後再做 */
-const DHSQ = { cores: 5, batt: 150, pool: ['m2', 'm2b14', 'ags30', 'mk47'], max: 4, pitMax: 2, rk: ['rpg29', 'at4'], rkMax: 2, useR: 170 };   // 最多 4 隊：砲擊陣地 2 隊（榴彈砲、迫擊砲）＋機動作戰的反坦克火箭 2 隊
+const DHSQ = { cores: 5, batt: 150, pool: ['m2', 'm2b14', 'ags30', 'mk47'], max: 4, pitMax: 2, rk: ['rpg29', 'at4'], rkMax: 2, rkRange: 1.2, useR: 170 };   // 最多 4 隊：砲擊陣地 2 隊（榴彈砲、迫擊砲）＋機動作戰的反坦克火箭 2 隊
 const drillHsqSt = (s = DRILL_SIDE) => { const H = MAPGEN.hsq; return H ? { x: s < 0 ? H.x : -H.x, y: H.y } : drillPt(s, 'camp'); };   // 重裝小隊招募處（展示櫃）
 const drillHsqKid = (s = DRILL_SIDE) => trainKids.find((k) => k.hsqRec === s);
 const drillNearFood = () => { const o = drillHsqSt(), k = drillHsqKid(); return Math.hypot(player.x - o.x, player.y - (o.y + 40)) < DHSQ.useR || (!!k && Math.hypot(player.x - k.x, player.y - k.y) < 110); };
@@ -11365,7 +11369,7 @@ function drillRkMission(u, dt) {
   if (!T) { let bd = 1e9; for (const V of drillTanks) { if (V.side !== -s || V.hp <= 0 || !V.rider || !seen(V) || !help(V)) continue; const d = Math.hypot(V.x - u.x, V.y - u.y); if (d < bd) { bd = d; T = V; } } }
   if (T !== u.hunt) floatText(u.x, u.y - 90, T ? '發現坦克，出擊' : '回到駐守點', '#ffd27a');
   u.hunt = T;
-  const P = T ? (() => { const d = Math.hypot(u.x - T.x, u.y - T.y) || 1, R = sqDef(u).lockRange * DRK.stand; return { x: T.x + (u.x - T.x) / d * R, y: T.y + (u.y - T.y) / d * R }; })() : u.station;
+  const P = T ? (() => { const d = Math.hypot(u.x - T.x, u.y - T.y) || 1, R = sqLR(u) * DRK.stand; return { x: T.x + (u.x - T.x) / d * R, y: T.y + (u.y - T.y) / d * R }; })() : u.station;
   if (Math.hypot(P.x - u.pad.x, P.y - u.pad.y) > (T ? 160 : 10)) { u.pad = P; u.arrived = false; }
 }
 function drillHsqTick(u, dt) {   // 招募來的重裝小隊：先走到砲位（不停下來打），到了部署，之後只在砲位上打
@@ -12478,7 +12482,7 @@ const squadCrit = (u) => critRate(sqDef(u)) + effSumFrom(u, 'crit', 'self') + ef
 const squadImmune = (u) => { const D = u === player ? cfg : u && u.def, Q = squadOf(D); return !!(Q && Q.noAtkDown); };
 const hasShield = (e) => (e.gold && e.gold.length > 0) || (e.shield ?? (e.shieldMax || (e.boss ? e.B.shield : e.T && e.T.shield) || 0)) > 0;
 const sqOnPad = (u) => !!(drillMode && u && drillPadOk(sqDef(u)) && protoPb(u).dep >= 1 && drillPadNear(u));   // 演習：在重裝砲位上部署完成
-const sqLR = (u) => sqDef(u).lockRange * (drillCalcOn(u) ? DCALC.mul : sqOnPad(u) ? DPIT.rangeMul : 1);   // 重裝小隊目前的射程（砲位上 ×1.5；砲擊演算員加持 ×1.75）
+const sqLR = (u) => sqDef(u).lockRange * (drillCalcOn(u) ? DCALC.mul : sqOnPad(u) ? DPIT.rangeMul : 1) * (drillMode && DHSQ.rk.includes(sqDef(u).id) ? DHSQ.rkRange : 1);   // 演習：反坦克火箭射程 ×1.2   // 重裝小隊目前的射程（砲位上 ×1.5；砲擊演算員加持 ×1.75）
 const sqClampR = (u, p) => { const R = sqLR(u), d = Math.hypot(p.x - u.x, p.y - u.y); return d > R ? { x: u.x + (p.x - u.x) / d * R, y: u.y + (p.y - u.y) / d * R } : { x: p.x, y: p.y }; };
 // 玩家操控：skill＝技能（電腦版優先滑鼠位置）；一般攻擊優先鎖定的敵人。超過射程就拉回射程邊緣
 function squadAimPtPlayer(skill) {
