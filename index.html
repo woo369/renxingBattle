@@ -7970,7 +7970,7 @@ function vsMaybeSkill(f, tgt, vis, force) {
       if (!f.liuMode) liuSetMode(f, sk, 'normal'); return;
     }
     case 'mars': {   // 卡爾卡諾M1891：交戰中（目標在射程內）、身邊有友方步槍人形就放
-      const n = liveAllies(f).filter((a) => a !== f && a.hp > 0 && Math.hypot(a.x - f.x, a.y - f.y) <= sk.radius && marsDefOf(a)?.weapon?.class === 'RF').length;
+      const n = liveAllies(f).filter((a) => a !== f && a.hp > 0 && Math.hypot(a.x - f.x, a.y - f.y) <= sk.radius && marsDefOf(a)?.weapon?.class === 'RF').reduce((s, a) => s + 1 + enhHeads(a), 0);   // 每人算 1＋強化段數
       if (!force && !(inRange && n >= 1)) return;
       castMars(f, sk); f.skillCd = sk.cooldown; break;
     }
@@ -17172,7 +17172,7 @@ const NIGHT_HG_ACC = 0.2;   // 隊伍增益：隊伍裡每有一名手槍人形�
 const nightAcc = () => (isNight() && !phase.day && player && (state === 'play' || state === 'pause') ? NIGHT_HG_ACC * nightOrder().filter((u) => u.def.weapon.class === 'HG').length : 0);
 const enhMul = (u) => (u && u.guardMul) || (u && (u.def || (u === player ? cfg : null) || {}).squad ? 1 + SQUAD_ENH * (u.enh || 0) : Math.pow(NIGHT_ENH.mul, (u && u.enh) || 0));   // 重裝小隊：每段 +10% 傷害（不加生命）
 const SQUAD_ENH = 0.1;   // guardMul：滅星行動的防禦人形（固定倍率）
-const enhHeads = (u) => Math.min(4, (u && u.enh) || 0);   // 技能判定人數時：強化 N 段＝擴編 N 次（五段也只算 4 次）
+const enhHeads = (u) => Math.min(4, (u && (u.liuSup ? player && player.enh : u.enh)) || 0);   // 劉氏步槍的支援人形：用本體的強化段數   // 技能判定人數時：強化 N 段＝擴編 N 次（五段也只算 4 次）
 const guardCount = () => (isDef() ? clones.filter((c) => c.defGuard && c.hp > 0).length : 0);   // 防禦人形：每個只算一個人頭
 let nightComms = 0, commItems = [], commClock = 0, station = null, nightSwapCd = 0, nightTeam = [];
 // 隊伍順序＝加入順序（出擊的人形排第一）；只留還活著的
@@ -19642,7 +19642,7 @@ function slugSweep(b, dt) {
    ・被動：每次攻擊 40% → 同列（以自己為中心，上下各 200、左右各 50）的友方（含自己）暴擊率、射速 +4%，2 秒 */
 const marsDefOf = (u) => (u === player ? cfg : u && (u.def || (u.lead && u.lead.def)) || null);
 function castMars(u, sk) {
-  const n = Math.min(sk.maxStack, liveAllies(u).filter((a) => a !== u && a.hp > 0 && Math.hypot(a.x - u.x, a.y - u.y) <= sk.radius && marsDefOf(a)?.weapon?.class === 'RF').length);
+  const n = Math.min(sk.maxStack, liveAllies(u).filter((a) => a !== u && a.hp > 0 && Math.hypot(a.x - u.x, a.y - u.y) <= sk.radius && marsDefOf(a)?.weapon?.class === 'RF').reduce((s, a) => s + 1 + enhHeads(a), 0));   // 每人算 1＋強化段數（強化 1 次＝2 個）
   const v = sk.per * n;
   addEffect(u, { id: 'mars', name: '瑪爾斯號角 ' + n + ' 層：暴擊率、射速 +' + Math.round(v * 100) + '%', mark: '號', color: '#ff8a65', crit: v, rate: v, time: sk.time }, u);
   rings.push({ x: u.x, y: u.y, r: sk.radius, life: 0.5, max: 0.5, color: '#ff8a65', inner: '#ffe0d0', linear: true });
@@ -27657,7 +27657,7 @@ function update(dt) {
   const aegisOn = !rtsCam && (cfg.id === 'sp9' || (team && team.ids.includes('sp9') && !team.down[team.ids.indexOf('sp9')]));
   if (aegisOn) {
     const sk = CHARACTERS.sp9.skill;
-    const aegN = clones.filter((c) => !c.nightAlly && !c.mech && !c.defGuard).length + guardCount() + enhHeads(cfg.id === 'sp9' ? player : (nightAllies().find((u) => u.def.id === 'sp9') || player));   // 擴編人數＋防禦人形＋強化段數
+    const aegN = clones.filter((c) => !c.nightAlly && !c.mech && !c.defGuard).reduce((s, c) => s + 1 + (c.liuSup ? enhHeads(c) : 0), 0) + guardCount() + enhHeads(cfg.id === 'sp9' ? player : (nightAllies().find((u) => u.def.id === 'sp9') || player));   // 擴編人數＋防禦人形＋強化段數
     if (aegN >= sk.needClones) {
       aegisT += dt;
       if (aegisT >= sk.shieldEvery) {
