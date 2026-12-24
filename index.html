@@ -25758,15 +25758,16 @@ function eleuDrawWorld() {   // 坍塌污染（地上）
 }
 function eleuDrawOver() {   // 坍塌榴彈（平射，飛在砲口高度）
   for (const s of eleuFx.shells) {
-    const q = proj(s.x, s.y), L = 34 * q.k, Wd = 12 * q.k, lift = s.h * q.k;
-    ctx.fillStyle = 'rgba(4,24,32,0.4)'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 9 * q.k, 3 * q.k, 0, 0, Math.PI * 2); ctx.fill();
+    const q = proj(s.x, s.y), L = 17 * q.k, Wd = 6 * q.k, lift = s.h * q.k;   // 榴彈大小 ×0.5
+    ctx.fillStyle = 'rgba(4,24,32,0.4)'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 4.5 * q.k, 1.5 * q.k, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(q.x, q.y - lift); ctx.rotate(Math.atan2(Math.sin(s.a) * VIEW3D.squash, Math.cos(s.a)));
-    ctx.shadowColor = '#b8ff4a'; ctx.shadowBlur = 14; ctx.drawImage(BULLET_SPR.shell, -L * 0.95, -Wd / 2, L, Wd);
-    ctx.fillStyle = 'rgba(150,110,255,0.85)'; ctx.beginPath(); ctx.arc(0, 0, 4 * q.k, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.shadowColor = '#b8ff4a'; ctx.shadowBlur = 7; ctx.drawImage(BULLET_SPR.shell, -L * 0.95, -Wd / 2, L, Wd);
+    ctx.fillStyle = 'rgba(150,110,255,0.85)'; ctx.beginPath(); ctx.arc(0, 0, 2 * q.k, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
 }
 function updateEleu(e, dt, toward, dist) {
   const B = e.B, S = B.special; e.angle = toward; e.phase += dt; e.fixed = true; e.vx = e.vy = 0; e.moving = false;
+  bossTail(e, dt, dist);   // 血條、碰撞傷害（原本漏了：血條一直顯示滿血）
   const live = player && player.hp > 0 && !vsDead(), inR = live && dist <= B.lockRange;
   if (!e.st) {   // 待機：主砲收起；冷卻好了、目標在範圍內就開始攻擊
     e.cool = (e.cool ?? 0.6) - dt;
