@@ -17408,7 +17408,7 @@ function feralBlast(x, y, r, dmg) {   // 敵人的落地爆炸也炸得到中立
 function nightEnemyTarget(e) {
   if (phase && phase.collapse) return colEnemyTarget(e);
   if (isDef()) return defEnemyTarget(e);
-  const A = [...nightAllies(), ...(isTrain() ? trainFriends() : [])], crew = isTrain() && trainCrew && !trainCrew.dead ? trainCrew : null; if (!A.length && !crew) return player;   // 訓練場：坦克駕駛員（開著坦克時就是坦克）也會被鎖定
+  const A = [...nightAllies(), ...(isTrain() ? trainFriends() : []), ...liuSups().filter((c) => !c.nightAlly && c.revealT >= 1)], crew = isTrain() && trainCrew && !trainCrew.dead ? trainCrew : null; if (!A.length && !crew) return player;   // 訓練場：坦克駕駛員（開著坦克時就是坦克）也會被鎖定
   if (e.ntg && (e.ntg === player || (e.ntg.hp > 0 && (clones.includes(e.ntg) || A.includes(e.ntg))) || (e.ntg === crew)) && gameTime < (e.ntT || 0)) return e.ntg;
   let best = player, bd = Math.hypot(player.x - e.x, player.y - e.y);
   for (const c of crew ? [...A, crew] : A) { const d = Math.hypot(c.x - e.x, c.y - e.y) * 1.1; if (d < bd) { bd = d; best = c; } }
@@ -18089,14 +18089,14 @@ function defJobGoal(f, tgt, goal) {
 // 沒有能打的目標：在基地外就走向左右出入口；進到基地裡就攻擊控制室
 function defEnemyTarget(e) {
   if (e.defJup && e.doom) {   // 全圖打擊：目標不受基地限制，隨機挑一名隊員（每 6 秒換一次）
-    const U = [player, ...nightAllies(), ...clones.filter((c) => c.mech || c.defGuard)].filter((u) => u.hp > 0 && !u.defDown);
+    const U = [player, ...nightAllies(), ...clones.filter((c) => c.mech || c.defGuard || c.liuSup)].filter((u) => u.hp > 0 && !u.defDown);
     if (!e.ntg || e.ntg.fake || e.ntg.hp <= 0 || e.ntg.defDown || !U.includes(e.ntg) || gameTime > (e.ntT || 0)) { e.ntg = U[Math.floor(Math.random() * U.length)] || player; e.ntT = gameTime + 6; }
     return e.ntg;
   }
   const lr = (e.boss ? e.B.lockRange : e.T.lockRange) || 200;
   if (e.sentry) {   // 據點守軍：只打進到警戒範圍（以崗位為中心）的人形，沒有目標就回崗位待命
     const Q = e.sentry; let best = null, bd = Infinity;
-    for (const u of [player, ...nightAllies(), ...clones.filter((c) => c.mech || c.defGuard)]) { if (u.hp <= 0 || u.defDown || Math.hypot(u.x - Q.x, u.y - Q.y) > DEF.sentry.alert) continue; const d = Math.hypot(u.x - e.x, u.y - e.y); if (d < bd) { bd = d; best = u; } }
+    for (const u of [player, ...nightAllies(), ...clones.filter((c) => c.mech || c.defGuard || c.liuSup)]) { if (u.hp <= 0 || u.defDown || Math.hypot(u.x - Q.x, u.y - Q.y) > DEF.sentry.alert) continue; const d = Math.hypot(u.x - e.x, u.y - e.y); if (d < bd) { bd = d; best = u; } }
     e.sentryIdle = false;
     if (best) { e.ntg = best; return best; }
     const P = e.wp || (e.wp = { r: 14, hp: 1, maxHp: 1, invT: 99, fake: true, effects: [], def: cfg, vx: 0, vy: 0, clone: true }), d = Math.hypot(Q.x - e.x, Q.y - e.y) || 1;
@@ -18104,7 +18104,7 @@ function defEnemyTarget(e) {
   }
   const eIn = inBase(e) || nearGate(e), R = e.dGoal === 'hunt' ? Infinity : Math.max(DEF.detect, lr + 150);
   let best = null, bd = Infinity;
-  for (const u of [player, ...nightAllies(), ...clones.filter((c) => c.mech || c.defGuard)]) {
+  for (const u of [player, ...nightAllies(), ...clones.filter((c) => c.mech || c.defGuard || c.liuSup)]) {
     if (u.hp <= 0 || u.defDown || inSafe(u) || (inBase(u) && !eIn) || (e.y < DEF.yb && u.y > DEF.yb - 10)) continue;   // 基地北面的敵人隔著後牆打不到裡面
     const d = Math.hypot(u.x - e.x, u.y - e.y) * (u === player ? 1 : 1.1); if (d < R && d < bd) { bd = d; best = u; }
   }
@@ -19044,6 +19044,13 @@ function liuSupDef(D, sk) {   // 支援人形的數值（同樣的圖，沒有�
   return D._liuSup || (D._liuSup = { ...D, skill: null, liuSupOf: D, maxHp: Math.round(D.maxHp * sk.supHp), weapon: { ...D.weapon, damage: D.weapon.damage * sk.supDmg, cooldown: D.weapon.cooldown / sk.supRate } });
 }
 const liuSups = () => clones.filter((c) => c.liuSup && c.hp > 0);
+function liuEnemyTarget(e) {   // 敵人鎖定：玩家和支援人形裡最近的（支援人形距離 ×1.1，鎖定 1.2 秒才換）；出現動畫中的不算
+  const S = liuSups().filter((c) => c.revealT >= 1);
+  if (e.ntg && (e.ntg === player || S.includes(e.ntg)) && gameTime < (e.ntT || 0)) return e.ntg;
+  let best = player, bd = Math.hypot(player.x - e.x, player.y - e.y);
+  for (const c of S) { const d = Math.hypot(c.x - e.x, c.y - e.y) * 1.1; if (d < bd) { bd = d; best = c; } }
+  e.ntg = best; e.ntT = gameTime + 1.2; return best;
+}
 function liuSpawn(n, sk) {
   const D = liuSupDef(cfg, sk), have = liuSups().length;
   for (let i = 0; i < n; i++) {
@@ -19069,7 +19076,7 @@ function liuSupShoot(c, A) {   // 用自己的武器朝 A 開火（隊伍＝玩�
   for (let i = 0; i < wp.pellets; i++) {
     const a = A + (i - mid) * wp.spread + rand(-wp.jitter, wp.jitter), sp = rand(wp.speed[0], wp.speed[1]), life = bulletRange(D) / sp;
     bullets.push({ x: mz.x, y: mz.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, maxLife: life, r: wp.radius, team: 'p', pellet: wp.pellets > 1, dist: 0, fromClone: true, src: c, def: D,
-      buff: 1 + effSum(c, 'dmg'), res: 1 + effSum(c, 'dmg'), crit: critRate(D) + effSumFrom(c, 'crit', 'self') + effSumFrom(c, 'crit', 'other'), purple: false });
+      buff: (1 + effSum(c, 'dmg')) * enhMul(player), res: 1 + effSum(c, 'dmg'), crit: critRate(D) + effSumFrom(c, 'crit', 'self') + effSumFrom(c, 'crit', 'other'), purple: false });
   }
   c.ammo--; c.cool = wp.cooldown / Math.max(0.2, 1 + effSum(c, 'rate')); c.shot = c.shotMax = wp.anim; burst(mz.x, mz.y, '#f6cb76', 4);
   playShot('RF', 0.5 * clamp(1 - Math.hypot(c.x - player.x, c.y - player.y) / 1400, 0.2, 1), 'liuSup');
@@ -19078,6 +19085,7 @@ function liuSupShoot(c, A) {   // 用自己的武器朝 A 開火（隊伍＝玩�
 function liuSupTick(c, dt) {
   if (c.revealT < 1) { c.revealT = Math.min(1, c.revealT + dt / ((liuSk(c.def.liuSupOf) || {}).reveal || 1.2)); c.moving = false; c.invT = Math.max(c.invT || 0, 0.2); return; }
   const D = c.def, wp = D.weapon;
+  { const mh = Math.round(D.maxHp * enhMul(player)); if (c.maxHp !== mh) { c.hp = c.hp * mh / c.maxHp; c.maxHp = mh; } }   // 強化：支援人形繼承本體強化後的 50% 生命（傷害在開火時乘上本體的強化倍率）
   c.cool = (c.cool || 0) - dt; c.shot = Math.max(0, (c.shot || 0) - dt); c.invT = Math.max(0, (c.invT || 0) - dt); c.rollT = (c.rollT || 0) - dt; c.moving = false; c.firing = false;
   if (c.ammo == null) c.ammo = wp.magazine;
   if (c.reload > 0) { c.reload -= dt; if (c.reload <= 0) { c.reload = 0; c.ammo = wp.magazine; } }
@@ -27854,7 +27862,7 @@ function update(dt) {
     if (enemies[i].npcFoe) { if (!enemies[i].ride) npcStep(enemies[i], dt, true); continue; }   // 演習：開著坦克的駕駛員由坦克處理   // 訓練場召喚的敵對 NPC
     if (enemies[i].dummy) continue;   // 訓練場標靶：不動、不攻擊（傷害在 trainDummyTick 結算）
     if (enemies[i].hp0 == null) enemies[i].hp0 = enemies[i].hp;   // 出場時的生命（機巧士判斷要不要維修用）
-    const eO = enemies[i], nbF = bullets.length, C0 = clones; let nT = isNight() || isTrain() || (phase && phase.collapse) ? nightEnemyTarget(enemies[i]) : null;   // 夜戰：敵人會鎖定離自己最近的人形（含 AI 隊友）
+    const eO = enemies[i], nbF = bullets.length, C0 = clones; let nT = isNight() || isTrain() || (phase && phase.collapse) ? nightEnemyTarget(enemies[i]) : liuSups().length && !vs && !drillMode ? liuEnemyTarget(enemies[i]) : null;   // 劉氏步槍的支援人形：一般模式也會被敵人鎖定   // 夜戰：敵人會鎖定離自己最近的人形（含 AI 隊友）
     if (feralOn) { const ft = feralRetarget(enemies[i], nT || P0, P0, C0); if (ft) nT = ft; }   // 中立敵對：互相攻擊
     if (nT && nT !== P0) { player = nT; clones = C0.filter((c) => c !== nT); nightProxy = nT; }
     try {
@@ -29081,7 +29089,7 @@ function colEnemyTarget(e) {
   { const LS = liveNpcs().filter((n) => n.lastStand); let bl = null, bdl = lr + 500; for (const n of LS) { const d = Math.hypot(n.x - e.x, n.y - e.y); if (d < bdl) { bdl = d; bl = n; } } if (bl) { e.ctg = bl; e.ctT = gameTime + 0.6; e.navX = bl.x; e.navY = bl.y; return colAim(e, bl); } }   // 殿後的倖存人形：敵人優先打他們
   if (e.colSquad === 3 || (e.B && e.B.ai === 'typhon' && (e.colSquad || e.colBoss))) { let bs = null, bds = e.B && e.B.ai === "typhon" ? 1400 : lr * 1.5; /* 提豐（第一隊以外）也先打鐵血 */ for (const o of enemies) { if (o.fac !== 'sv' || o.hp <= 0) continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bds) { bds = d; bs = o; } } if (bs) { e.ctg = bs; e.ctT = gameTime + 0.6; e.navX = bs.x; e.navY = bs.y; return colAim(e, bs); } }   // 第三追擊隊：遇到鐵血先打鐵血
   if (e.ctg && gameTime < (e.ctT || 0) && (e.ctg === player ? player.hp > 0 && !inCave(player) : e.ctg.hp > 0 && !e.ctg.dead)) return colAim(e, e.ctg);
-  const U = [player, ...nightAllies(), ...liveNpcs().filter((n) => n.joined)].filter((u) => u.hp > 0 && !inCave(u));   // 還沒跟隨玩家的倖存人形是無敵的：不當目標
+  const U = [player, ...nightAllies(), ...liuSups(), ...liveNpcs().filter((n) => n.joined)].filter((u) => u.hp > 0 && !inCave(u));   // 還沒跟隨玩家的倖存人形是無敵的：不當目標
   const F = e.fac && !(e.B && e.B.ai === 'typhon' && e.fac === 'kcco' && !e.colSquad && !e.colBoss) ? enemies.filter((o) => o !== e && o.fac && o.fac !== e.fac && o.hp > 0) : [];
   let best = null, bd = Infinity;
   const near = (u) => !home || Math.hypot(u.x - home.x, u.y - home.y) < R;
