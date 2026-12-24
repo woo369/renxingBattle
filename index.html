@@ -25695,7 +25695,7 @@ function eleuAccDown(u, A) {   // 命中率 −90%：不疊加，時間累加
 }
 function eleuShoot(e) {   // 光束：帶隨機散佈，穿過目標繼續飛
   const B = e.B, m = B.assets.meta, mz = spritePoint(e, m, m.muzzle), ang = Math.atan2(player.y - 20 - mz.y, player.x - mz.x) + rand(-1, 1) * B.spread;
-  bullets.push({ x: mz.x, y: mz.y, vx: Math.cos(ang) * B.bulletSpeed, vy: Math.sin(ang) * B.bulletSpeed, age: 0, life: B.lockRange * 1.15 / B.bulletSpeed, r: B.bulletR, team: 'e', dmg: B.bulletDmg * atkMulNow, boss: true, own: e, elec: true, thruE: true, style: 'beam', eleuAcc: B.accDown });
+  bullets.push({ x: mz.x, y: mz.y, vx: Math.cos(ang) * B.bulletSpeed, vy: Math.sin(ang) * B.bulletSpeed, age: 0, life: B.lockRange * 1.15 / B.bulletSpeed, r: B.bulletR, team: 'e', dmg: B.bulletDmg * atkMulNow, boss: true, own: e, elec: true, noSpark: true, thruE: true, style: 'plasma', thin: 0.55, eleuAcc: B.accDown });   // 流線型光束（跟漢陽造 88 的電漿子彈同一種外觀）
   burst(mz.x, mz.y, '#9fe8ff', 5);
 }
 function eleuGrenade(e) {   // 坍塌榴彈：平射，帶隨機散佈
@@ -27984,7 +27984,7 @@ function update(dt) {
       let a = Math.atan2(b.vy, b.vx), want = Math.atan2(player.y - b.y, player.x - b.x), d = Math.atan2(Math.sin(want - a), Math.cos(want - a));
       a += clamp(d, -b.home.turn * dt, b.home.turn * dt); b.vx = Math.cos(a) * b.home.speed; b.vy = Math.sin(a) * b.home.speed + 34 * dt;
     }
-    if (b.elec) { b.vy -= 34 * dt; if (Math.random() < 0.8) particles.push({ x: b.x + rand(-5, 5), y: b.y + rand(-5, 5), vx: rand(-40, 40) - b.vx * 0.05, vy: rand(-40, 40) - b.vy * 0.05, life: 0.3, max: 0.3, color: Math.random() < 0.5 ? '#7fd4ff' : '#c8f0ff' }); }
+    if (b.elec) { b.vy -= 34 * dt; if (!b.noSpark && Math.random() < 0.8) particles.push({ x: b.x + rand(-5, 5), y: b.y + rand(-5, 5), vx: rand(-40, 40) - b.vx * 0.05, vy: rand(-40, 40) - b.vy * 0.05, life: 0.3, max: 0.3, color: Math.random() < 0.5 ? '#7fd4ff' : '#c8f0ff' }); }
     // 陣營保險：子彈記下射手所屬的陣營（第一次檢查時決定）；射手是我方的子彈不會傷到我方（玩家、隊友、坦克），射手是敵方的子彈不會傷到敵人
     if (b.faction === undefined) b.faction = unitFaction(b.src || b.own) ?? (b.team === 'p' ? unitFaction(player) : null);   // 沒記射手的我方子彈＝玩家打的   // 子彈記下射手的陣營（第一次檢查時）
     const bFac = b.reflected ? null : b.faction;   // 被反彈的子彈：不套陣營判斷（反彈者的子彈照打）
@@ -28686,8 +28686,8 @@ function draw(t) {
       ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#4ac8ff'; ctx.shadowBlur = 18; ctx.beginPath(); ctx.arc(q.x, y, r * 1.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       continue;
     }
-    if (b.elec) {
-      // 夢想家的雷電球：藍白色發光球，外圈閃爍電弧
+    if (b.elec && !b.noSpark) {
+      // 夢想家的雷電球：藍白色發光球，外圈閃爍電弧（有指定外觀的電磁子彈照外觀畫，例如厄琉息斯秘儀的流線型光束）
       const r = b.r * q.k, y = q.y - lift * q.k;
       ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#4aa8ff';
       ctx.beginPath(); ctx.arc(q.x - b.vx * 0.02 * q.k, y - b.vy * 0.02 * q.k, r * 1.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
