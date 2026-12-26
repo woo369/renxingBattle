@@ -4988,6 +4988,25 @@ const KCCO_LEGIONS = [
   { name: '正面推進團', w: 10, w3: 11.3, list: [[HYDRA, 5]] },
   { name: '精銳弓箭手團', w: 10, w3: 11.3, list: [[CHIRON, 3], [NESSUS, 2]] },
 ];
+// 帕拉蒂斯的兵團（等級＝成員最高階級，由程式自動算出）；重型機甲團、重型推進團比較強勢，權重較低
+const PAR_LEGIONS = [
+  { name: '異構體集群', w: 10, list: [[DUNFIT, 4]] },                                   // 一階
+  { name: '普通小隊', w: 10, list: [[PGUN, 3], [SENTRY, 2]] },                          // 二階
+  { name: '一般小隊', w: 10, list: [[PGUN, 3], [GRENADIER, 2]] },
+  { name: '突擊小隊', w: 10, list: [[SENTRY, 2], [SWORDSHIELD, 3]] },
+  { name: '火力小隊', w: 10, list: [[HEAVYGUN, 2], [GRENADIER, 3]] },
+  { name: '衝鋒涅托團', w: 10, list: [[NETO, 4], [NWING, 1]] },                         // 三階
+  { name: '格鬥涅托團', w: 10, list: [[NHAM, 4], [NWING, 1]] },
+  { name: '殲滅涅托團', w: 10, list: [[NEYE, 4], [NWING, 1]] },
+  { name: '常規涅托團', w: 10, list: [[NETO, 2], [NHAM, 2], [NEYE, 1], [NWING, 1]] },
+  { name: '機械偵查團', w: 10, list: [[SCOUT, 2], [ORGAN, 3]] },
+  { name: '火力打擊團', w: 10, list: [[SCEPTER, 2], [LIGHTCANNON, 3]] },
+  { name: '正面衝鋒團', w: 10, list: [[HAMMER, 2], [SENTRY, 3], [ENGINEER, 1]] },
+  { name: '戰術補給團', w: 10, list: [[TROY, 1], [ENGINEER, 2], [PGUN, 2], [COMMANDER, 1]] },
+  { name: '重型機甲團', w: 5, list: [[TROY, 2], [GLAD, 2], [LANCER, 1]] },
+  { name: '重型推進團', w: 5, list: [[LANCER, 1], [LIGHTCANNON, 2], [COMMANDER, 1], [ENGINEER, 1], [ORGAN, 2]] },
+  { name: '後勤小隊', w: 10, list: [[ENGINEER, 3]] },
+];
 const legionTier = (L) => Math.max(...L.list.map(([T]) => T.tier || 1));
 let nightRoster = 'sf';
 function pickNightRoster() {   // 夜戰開局前：抽這場用哪一份出敵清單，套到三個階段上
@@ -17885,7 +17904,7 @@ function defDoom() {
 // 夜戰的兵團：在玩家遠處（避開地形）整團出現，一起朝隊伍推進
 let nightLegT = 0, nightLegPh = null;
 function nightSpawnLegion() {
-  const R = NIGHT_ROSTERS[nightRoster], LS0 = R.legions === 'DEF' ? DEF_LEGIONS : R.legions === 'KCCO' ? KCCO_LEGIONS : R.legions;
+  const R = NIGHT_ROSTERS[nightRoster], LS0 = R.legions === 'DEF' ? DEF_LEGIONS : R.legions === 'KCCO' ? KCCO_LEGIONS : R.legions === 'PAR' ? PAR_LEGIONS : R.legions;
   const LS = phase.legionTier ? LS0.filter((t) => legionTier(t) <= phase.legionTier) : LS0;   // 正規軍：只出現等級不超過目前階段的兵團
   if (!LS.length) return;
   const wOf = (t) => (phase.legionTier >= 3 && t.w3 != null ? t.w3 : t.w);   // 三階之後：偵查小兵團、邊境防衛團機率降低
