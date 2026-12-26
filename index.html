@@ -22173,6 +22173,7 @@ function breakShield(e) {
   }
 }
 function hitEnemy0(e, dmg, color, small, atkCrit) {
+  if (e.nahisInv) { hitEnemy.lastCrit = false; return 0; }   // 娜希斯刺殺中：無敵
   dmg *= drillPitMul(e);   // 演習：砲擊陣地裡傷害 −50%
   if (e.boss && e.ffT > 0) { if (!(e.ffTxt > gameTime)) { floatText(e.x, e.y - 70, '立場盾', '#9fe8ff'); e.ffTxt = gameTime + 0.4; } hitEnemy.lastCrit = false; return 0; }   // 立場盾（88號超新星機甲的被動）：不受任何傷害
   breakShield(e);   // 破盾值：先削護盾
@@ -26004,6 +26005,7 @@ function updateNahis(e, dt, toward, dist) {
     if (e.dodgeT > 0) { bossTail(e, dt, dist); return; }
   }
   if (e.mode) e.t += dt;
+  e.nahisInv = e.mode === 'vanish' || e.mode === 'strike';   // 刺殺者：整段無敵、沒有碰撞傷害
   if (e.mode === 'throw') {
     if (!e.thrown && e.t >= m.throw.release) { e.thrown = true; if (player.hp > 0 && !vsDead()) nahisThrow(e); }
     if (e.t >= m.throw.dur) { e.mode = null; e.cool = Math.max(0, K.cd - m.throw.dur); e.atkN = (e.atkN || 0) + 1; }
@@ -26017,14 +26019,14 @@ function updateNahis(e, dt, toward, dist) {
     }
   } else if (e.mode === 'strike') {
     if (!e.cut && e.t >= m.strike.hit) { e.cut = true; nahisStrike(e); }
-    if (e.t >= m.strike.dur) { e.mode = null; e.cool = 0.6; e.atkN = 0; }
+    if (e.t >= m.strike.dur) { e.mode = null; e.cool = 0.6; e.atkN = 0; e.nahisInv = false; }
   } else {
     e.faceLeft = Math.cos(toward) < 0;
     if ((e.atkN || 0) >= A.after && player.hp > 0) { e.mode = 'vanish'; e.t = 0; floatText(e.x, e.y - 90, '刺殺者', '#c8b8ff'); }
     else if (dist <= B.lockRange && e.cool <= 0) { e.mode = 'throw'; e.t = 0; e.thrown = false; }
     else if (dist > B.lockRange * 0.85) { e.moving = true; moveWithCover(e, Math.cos(toward) * B.speed * dt, Math.sin(toward) * B.speed * dt); }
   }
-  bossTail(e, dt, dist);
+  bossTail(e, dt, e.nahisInv ? Infinity : dist);   // 刺殺中不觸發碰撞傷害
 }
 function drawNahisImg(e, key, alpha, fl) {
   const m = e.B.assets.meta, box = imgs['boss_' + e.id] || {}, sc = m.scale, b = m.box, im = box[key]; if (!im) return;
@@ -28485,7 +28487,7 @@ function update(dt) {
           }
         }
         if (e.jumpT > 0) continue;   // 偵查士跳躍中：子彈打不到
-        if (e.dodgeT > 0) continue;  // 切割者閃避中：子彈打不到
+        if (e.dodgeT > 0 || e.nahisInv) continue;  // 切割者閃避中、娜希斯刺殺中：子彈打不到
         if (factionsHostile(bFac, unitFaction(e)) === false) continue;   // 陣營：同盟、同陣營、空陣營 → 子彈穿過去
         if (e.dummy ? dummyHitBox(e, b.x, b.y, b.r) : Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {   // 標靶：整張圖的矩形都算
           hitEnemy.bul = b;   /* 普通攻擊：給獵物標記／忤逆小隊羈絆判斷 */
