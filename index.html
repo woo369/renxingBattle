@@ -4842,11 +4842,12 @@ function scaleStats(T, sc) {
     if (T.special && T.special.wave && T.special.wave.dmg) o.special = { ...(o.special || T.special), wave: { ...T.special.wave, dmg: T.special.wave.dmg * sc.dmg } };   // 劊子手的刀鋒
     if (T.combo) o.combo = { ...T.combo, dmg: T.combo.dmg * sc.dmg };      // 緹的連斬
     if (T.thrust) o.thrust = { ...T.thrust, dmg: T.thrust.dmg * sc.dmg };  // 緹的突刺
+    if (T.snipe) o.snipe = { ...T.snipe, dmg: T.snipe.dmg * sc.dmg };      // 鷹眼涅托的貫穿彈
   }
   o.scale = sc;
   return o;
 }
-const SCALE_LABEL = [['hp', '生命'], ['dmg', '攻擊'], ['armor', '護甲'], ['evade', '迴避'], ['speed', '移速'], ['rate', '射速'], ['lock', '鎖敵距離']];
+const SCALE_LABEL = [['hp', '生命'], ['dmg', '攻擊'], ['armor', '護甲'], ['evade', '迴避'], ['speed', '移速'], ['rate', '射速'], ['lock', '鎖敵距離'], ['shield', '護盾']];
 const scaleText = (sc) => !sc ? '' : SCALE_LABEL.filter(([k]) => sc[k] && sc[k] !== 1).map(([k, n]) => n + ' ×' + sc[k]).join('、');
 
 /* 亂序戰事：分階段進攻
@@ -4944,6 +4945,12 @@ const DEF_T3 = [defT3(DINO, 11), defT3(JAGUAR, 7), defT3(WASP, 11), defT3(RIPPER
 const KCCO_SC2 = { spk: { evade: 1.5, speed: 1.2, lock: 1.2 } };   // 一階在二階強度：尖兵
 const KCCO_SC3 = { spk: { evade: 2, speed: 1.5, lock: 1.5, dmg: 2 }, cyc: { hp: 1.2, dmg: 1.2, evade: 2, lock: 1.2 }, meye: { hp: 1.2, armor: 2 },   // 低階在三階強度
   ceye: { hp: 1.2, lock: 1.4, dmg: 1.2 }, cent: { speed: 1.2, lock: 1.2, evade: 1.2 }, orth: { hp: 1.3, evade: 1.2, speed: 1.2 } };
+// 帕拉蒂斯的強度倍率（以動畫名稱對應）
+const PAR_SC2 = { dunfit: { hp: 1.5, speed: 1.5 } };   // 一階在二階強度：廢棄異構體
+const PAR_SC3 = { dunfit: { hp: 2, speed: 2 },          // 低階在三階強度
+  pgun: { hp: 1.2, dmg: 1.2 }, sws: { shield: 1.5, hp: 1.2, lock: 1.1 }, gdp: { hp: 1.4, speed: 1.2 }, hgun: { dmg: 1.5, lock: 1.2 }, gren: { hp: 1.2, lock: 1.1 },
+  neto: { hp: 1.2, dmg: 1.3, speed: 1.2 }, nham: { hp: 1.4, speed: 1.4 }, neye: { dmg: 1.2, lock: 1.1 } };
+const pT2 = (T, w) => ({ T, w, sc: PAR_SC2[T.sprite] }), pT3 = (T, w) => ({ T, w, sc: PAR_SC3[T.sprite] });
 const kT2 = (T, w) => ({ T, w, sc: KCCO_SC2[T.sprite] }), kT3 = (T, w) => ({ T, w, sc: KCCO_SC3[T.sprite] });
 const cpT = (L) => L.map((o) => ({ ...o, sc: o.sc ? { ...o.sc } : undefined }));   // 複製一份（之後改夜戰的不會動到滅星行動）
 const NIGHT_ROSTERS = {
