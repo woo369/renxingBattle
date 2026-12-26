@@ -12639,8 +12639,9 @@ const squadImmune = (u) => { const D = u === player ? cfg : u && u.def, Q = squa
 const hasShield = (e) => (e.gold && e.gold.length > 0) || (e.xsh || 0) > 0 || (e.shield ?? (e.shieldMax || (e.boss ? e.B.shield : e.T && e.T.shield) || 0)) > 0;
 /* 帕拉蒂斯的護盾分兩種：
    ・可恢復護盾（e.shield）：單位本身攜帶的（劍盾士等），打光後一段時間恢復
-   ・一次性護盾（e.xsh）：別人給的（拔摩之筆、機巧士、墨丘蘿絲的行星儀式、輔翼涅托），跟一般護盾一樣先扣，打光就沒了、不會恢復；再被給予時取比較大的值 */
-function giveXsh(o, v) { o.xsh = Math.max(o.xsh || 0, Math.round(v)); }
+   ・一次性護盾（e.xsh）：別人給的（拔摩之筆、機巧士、墨丘蘿絲的行星儀式、輔翼涅托），跟一般護盾一樣先扣，打光就沒了、不會恢復；
+     可以疊加，上限跟一般護盾一樣＝最大生命的 2 倍；跟可恢復護盾同時存在 */
+function giveXsh(o, v) { o.xsh = Math.min((o.xsh || 0) + Math.round(v), Math.round(unitMaxHp(o) * 2)); }
 const sqOnPad = (u) => !!(drillMode && u && drillPadOk(sqDef(u)) && protoPb(u).dep >= 1 && drillPadNear(u));   // 演習：在重裝砲位上部署完成
 const sqLR = (u) => sqDef(u).lockRange * (drillCalcOn(u) ? DCALC.mul : sqOnPad(u) ? DPIT.rangeMul : 1) * (drillMode && DHSQ.rk.includes(sqDef(u).id) ? DHSQ.rkRange : 1);   // 演習：反坦克火箭射程 ×1.2   // 重裝小隊目前的射程（砲位上 ×1.5；砲擊演算員加持 ×1.75）
 const sqClampR = (u, p) => { const R = sqLR(u), d = Math.hypot(p.x - u.x, p.y - u.y); return d > R ? { x: u.x + (p.x - u.x) / d * R, y: u.y + (p.y - u.y) / d * R } : { x: p.x, y: p.y }; };
@@ -26891,7 +26892,6 @@ function mercuCast(e) {
   let nb = 0;
   for (const x of enemies) {
     if (x === e || x.hp <= 0 || !isParadeusUnit(x) || Math.hypot(x.x - e.x, x.y - e.y) > sp.buffR) continue;
-    if ((x.xsh || 0) >= sp.buff) continue;
     giveXsh(x, sp.buff);   // 一次性護盾 50
     nb++; burst(x.x, x.y - 20, '#8fd0ff', 10);
   }
