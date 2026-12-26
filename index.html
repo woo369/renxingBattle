@@ -5389,6 +5389,7 @@ function drawBigMapGround(x0, x1, y0, y1) {
   const HX = MAPGEN.hw, HY = MAPGEN.hh, F = 1e5;
   poly(-F, -F, F, -HY, 'rgba(2,8,12,0.75)'); poly(-F, HY, F, F, 'rgba(2,8,12,0.75)'); poly(-F, -HY, -HX, HY, 'rgba(2,8,12,0.75)'); poly(HX, -HY, F, HY, 'rgba(2,8,12,0.75)');
   poly(-HX, -HY, HX, HY, null, 'rgba(255,214,120,0.7)', 3);
+  if (selectedLevel === 'battle' && !drillMode) { for (const r of battleRes) if (vis(r.x, r.y, 200)) battleDrawRes(r); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 戰局：資源點（地面層最後畫，建築蓋在上面）
 }
 // 立體物件（跟角色一起依前後排序）：樹、平房、佔領點旗桿
 const ACTOR_KIND = { pillbox: 'k', factory: 'k', ironfence: 'k', tree: 't', house: 'h', rock: 'r', igloo: 'i', tower: 'T', log: 'L', cprop: 'C', npc: 'N', safehouse: 'X', tent: 'k', crate: 'k', drum: 'k', rwall: 'w', lowwall: 'w', dprop: 'k', netdesk: 'k', ridge: 'k', medtent: 'k', camonet: 'k', dgen: 'k', bbld: 'k', rubble: 'w', bush: 'w', console: 'w', bar: 'w', bank: 'w', shop: 'w', castle: 'w', cboard: 'w', cprop2: 'w', garage: 'w', guardhouse: 'w', fortress: 'w', wslathe: 'w', wsarm: 'w' };   // 半磚（lowrock）跟全磚畫成同一塊岩石
@@ -6365,6 +6366,7 @@ function drawMapView(x, y, size, full) {
   ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.strokeRect(vx0, vy0, Math.max(2, vx1 - vx0), Math.max(2, vy1 - vy0));
   const dot = (u, col, r) => { const [px, py] = P(u.x, u.y); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); };
   if (selectedLevel === 'battle' && bigMap()) for (const r of battleRes) { const [px, py] = P(r.x, r.y); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(px, py, full ? 4 : 2.2, 0, Math.PI * 2); ctx.fill(); }   // 戰局：資源點
+  if (selectedLevel === 'battle' && bigMap()) for (const u of battleUnits) dot(u, BATTLE_FACS[battleEco[u.owner].fac].col, full ? 2.6 : 1.6);   // 戰局：單位
   if (selectedLevel === 'battle' && bigMap()) for (const B of battleBlds) { const [px, py] = P(B.x, B.y), s = (full ? 9 : 5) * (B.kind === 'hq' ? 1 : 0.6); ctx.fillStyle = '#0b1418'; ctx.fillRect(px - s - 1.5, py - s - 1.5, s * 2 + 3, s * 2 + 3); ctx.fillStyle = BATTLE_FACS[B.fac].col; ctx.fillRect(px - s, py - s, s * 2, s * 2); }   // 戰局：建築（陣營色方塊）
   if (vs) {
     // 對戰：用隊伍顏色；敵人只有被我方看見（附近有我方人形）時才顯示
@@ -6397,7 +6399,7 @@ const fullRect = () => { const top = Math.min(84, H * 0.2), size = Math.round(Ma
 function drawBigMapHud() {
   if (!bigMap() || !player || cine || opening) return;   // 劇情動畫中不畫小地圖
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (rtsOn()) battleDrawFx();   // 戰局：砲塔彈道
+  if (rtsOn()) { battleDrawUnits(); battleDrawFx(); }   // 戰局：無人機（浮空）、砲塔子彈
   if (rtsOn() && !mapOpen) rtsDrawHud();
   if (mapOpen) { ctx.fillStyle = 'rgba(2,10,14,0.72)'; ctx.fillRect(0, 0, W, H); const f = fullRect(); drawMapView(f.x, f.y, f.size, true); }
   else { const m = miniRect(); drawMapView(m.x, m.y, m.size, false); }
@@ -13435,7 +13437,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e186af0938","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"e2e99d6464","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"6ab5759293","codexf_paradeus":"4f0c5eae6f","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048","carc91":"15c7a8f331","liurf":"0bb57f5d83","liukid":"4e533d982e","sav99":"3bb77e10f9","savkid":"07126c057c","kar98k":"a06e51bb12","zb26":"5fb793b1e4","mg3":"f9796bb033","lamg":"86176eceb3","m240l":"e5d6588ace","ump9":"bae2c0fbaa","ump9kid":"a8264530b9","g36c":"466c699bff","organ":"2ae11c6699","eleu":"a5ebe6097f","hydraE":"642ef6996f","neto":"cad2127b81","nham":"318a5c2790","neye":"2881851e67","nwing":"f4cb904f72","dunfit":"98172ee39f","nahis":"c0141f16e8","bld":"be71f9fa02"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e186af0938","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"e2e99d6464","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"6ab5759293","codexf_paradeus":"4f0c5eae6f","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048","carc91":"15c7a8f331","liurf":"0bb57f5d83","liukid":"4e533d982e","sav99":"3bb77e10f9","savkid":"07126c057c","kar98k":"a06e51bb12","zb26":"5fb793b1e4","mg3":"f9796bb033","lamg":"86176eceb3","m240l":"e5d6588ace","ump9":"bae2c0fbaa","ump9kid":"a8264530b9","g36c":"466c699bff","organ":"2ae11c6699","eleu":"a5ebe6097f","hydraE":"642ef6996f","neto":"cad2127b81","nham":"318a5c2790","neye":"2881851e67","nwing":"f4cb904f72","dunfit":"98172ee39f","nahis":"c0141f16e8","bld":"d2b505cfd6"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -18867,8 +18869,9 @@ const BATTLE_MAPS = [{ id: 'cross', name: '戰局地圖（2 人）', get: () => 
 const BATTLE_TEAMS = ['A', 'B', 'C', 'D'], BATTLE_TEAMCOL = { A: '#5aaaff', B: '#ff6e64', C: '#ffd25a', D: '#c58cff' }, BATTLE_FFACOL = ['#5aaaff', '#ff6e64', '#ffd25a', '#c58cff', '#7dff9a', '#ff9ad5', '#9af3ff', '#ffffff'];
 const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布）；gy：畫布上的地面線；w／h：碰撞範圍
   hq: { name: '指揮中心', hp: 5000, dw: 440, gy: 531, w: 360, h: 110, income: 5 },
-  extractor: { name: '鑽井平臺', hp: 1200, dw: 330, gy: 498, w: 200, h: 80, cost: 600, buildT: 20, income: 8, onRes: true },   // 只能蓋在資源點上
-  turret: { name: '防衛砲塔', hp: 1500, dw: 300, gy: 494, w: 120, h: 70, cost: 400, buildT: 15, range: 650, dmg: 10, gap: 1 / 6, piv: [300, 262], gun: 'turret_gun', gunPiv: [88, 62], gunK: 1.8 },   // 砲身＝虎式重裝套件的四聯防空砲（圖上槍管上翹 27.5°），畫在底座的轉軸上，可以左右翻、上下擺（B.faceLeft、B.el）
+  extractor: { name: '鑽井平臺', hp: 1200, dw: 330, gy: 498, w: 200, h: 80, cost: 400, buildT: 20, income: 8, onRes: true },   // 只能蓋在資源點上
+  parts: { name: '零件工廠', img: 'partsFactory', hp: 1000, dw: 380, gy: 502, w: 300, h: 90, cost: 500, buildT: 25, partsIncome: 1 },   // 零件：之後拿來生產戰鬥單位
+  turret: { name: '防衛砲塔', hp: 600, dw: 300, gy: 494, w: 120, h: 70, cost: 800, buildT: 15, range: 700, dmg: 28, gap: 0.125, bulletSpd: 900,piv: [300, 262], gun: 'turret_gun', gunPiv: [88, 62], gunK: 1.8 },   // 砲身＝虎式重裝套件的四聯防空砲（圖上槍管上翹 27.5°），畫在底座的轉軸上，可以左右翻、上下擺（B.faceLeft、B.el）   // 射程、傷害、射速照虎式四聯防空機槍原本的數據（射程 700、子彈 28、4 管各 0.5 秒＝每秒 8 發、彈速 900）
 };
 let battleCfg = null, battleBlds = [];
 const battleDefault = () => ({ map: 'cross', mode: 'team', players: [{ ai: false, spawn: 0, team: 'A', fac: null }, { ai: true, spawn: 1, team: 'B', fac: 'random' }] });
@@ -18938,12 +18941,12 @@ function battleGridPut(o, add) {
 function battleSetupBlds() {
   const C = battleCfg || (battleCfg = battleDefault()); battleFix();
   for (const o of MAPGEN.solids.filter((o) => o.kind === 'bbld')) battleGridPut(o, false);
-  MAPGEN.solids = MAPGEN.solids.filter((o) => o.kind !== 'bbld'); battleBlds = []; battleEco = {}; battleFx = []; battlePlace = null; battleRes = battleResPoints(); battleOver = false;
+  MAPGEN.solids = MAPGEN.solids.filter((o) => o.kind !== 'bbld'); battleBlds = []; battleEco = {}; battleFx = []; battleUnits = []; battlePlace = null; battleRes = battleResPoints(); battleOver = false;
   const facs = Object.keys(BATTLE_FACS);
   C.players.forEach((p, i) => {
     const b = MAPGEN.bases[p.spawn]; if (!b) return;
     const fac = p.ai ? (p.fac === 'random' || !BATTLE_FACS[p.fac] ? facs[Math.floor(Math.random() * facs.length)] : p.fac) : (C.myFac || 'griffin'), T = BATTLE_BLD.hq;
-    battleEco[i] = { money: BECO.start, team: C.mode === 'ffa' ? 'P' + i : p.team, fac, ai: p.ai, alive: true, thinkT: 1 + i * 0.7, hitT: {} };
+    battleEco[i] = { parts: 0, money: BECO.start, team: C.mode === 'ffa' ? 'P' + i : p.team, fac, ai: p.ai, alive: true, thinkT: 1 + i * 0.7, hitT: {} };
     battleAddBld('hq', i, b.x, b.y, true);
     if (!p.ai) { player.x = b.x; player.y = b.y - 140; cam = { x: player.x, y: player.y }; }   // 鏡頭對準自己的指揮中心
   });
@@ -18956,9 +18959,13 @@ function battleSetupBlds() {
      ・鑽井平臺：基礎 0.7、全圖還沒有 +0.3、離自己越遠扣分 → 一個接一個往外擴張據點
      ・防衛砲塔：基礎 0.25、這個據點還沒有 +0.17、推薦每個據點 1 座（沒達到 0.35）、每個據點最多 2 座（指揮中心 4 座）、20 秒內被攻擊過 +0.4，蓋在據點朝敵人的那側
    第二層（部隊的集結／挑目標進攻／撤退）等有可以生產的單位再接上 */
-const BECO = { start: 1500, buildR: 1800, think: 2.5, resR: 170, hqKeep: 1500 };   // hqKeep：AI 不在敵方指揮中心這個距離內蓋鑽井平臺
+const BECO = { start: 1500, buildR: 1800, think: 2.5, resR: 170, hqKeep: 1500, droneR: 150, dronesPerSite: 3 };
+// 單位：建造無人機（浮空，飛過任何地形）。指揮中心生產；建築只有在無人機旁邊施工時才會長（每多一台加快，最多 3 台）
+const BATTLE_UNIT = { drone: { name: '建造無人機', hp: 80, cost: 200, buildT: 5, spd: 250, acc: 250, dw: 150, alt: 95 } };   // acc：每秒加速 250 → 1 秒到最高速
+let battleUnits = [];   // hqKeep：AI 不在敵方指揮中心這個距離內蓋鑽井平臺
 const BAI = {
   extractor: { base: 0.7, noneGlobal: 0.3, distPen: 0.00012 },
+  parts: { base: 0.3, noneGlobal: 0.3, maxGlobal: 2 },
   turret: { base: 0.25, noneInBase: 0.17, recNum: 1, recPri: 0.35, maxEach: 1, maxHq: 3, threat: 0.4, threatMax: 2 },   // 被攻擊過的據點上限 +1
 };
 let battleEco = {}, battleRes = [], battleFx = [], battlePlace = null, battleOver = false;
@@ -18996,6 +19003,7 @@ function battleCanPlace(o, k, x, y) {   // 回傳 { x, y } 或 { err }
   const T = BATTLE_BLD[k], E = battleEco[o];
   if (!E || !E.alive) return { err: '已經被擊敗' };
   if (E.money < T.cost) return { err: '資金不足（需要 ' + T.cost + '）' };
+  if (!battleUnits.some((u) => u.owner === o && u.kind === 'drone')) return { err: '需要建造無人機（在指揮中心生產）' };
   if (T.onRes) { const r = battleResAt(x, y, 260); if (!r) return { err: '鑽井平臺要蓋在資源點上' }; if (battleResTaken(r)) return { err: '這個資源點已經有鑽井平臺' }; x = r.x; y = r.y; }
   else if (!battleFits(k, x, y)) return { err: '這裡放不下' };
   if (!battleInRange(o, x, y)) return { err: '太遠了：要在自己建築 ' + BECO.buildR + ' 範圍內' };
@@ -19022,7 +19030,7 @@ function battleDrawPlace() {   // 放建築：滑鼠位置的預覽（綠＝可�
   for (const B of battleBlds) if (B.owner === me && battleDone(B)) { ground(proj(B.x, B.y), B.x, B.y); ctx.strokeStyle = 'rgba(120,255,150,0.18)'; ctx.lineWidth = 3; ctx.setLineDash([16, 14]); ctx.beginPath(); ctx.arc(B.x, B.y, BECO.buildR, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
   ground(proj(x, y), x, y); ctx.fillStyle = P.err ? 'rgba(255,90,70,0.25)' : 'rgba(120,255,150,0.25)'; ctx.strokeStyle = P.err ? 'rgba(255,90,70,0.9)' : 'rgba(120,255,150,0.9)'; ctx.lineWidth = 3; ctx.fillRect(x - T.w / 2, y - T.h / 2, T.w, T.h); ctx.strokeRect(x - T.w / 2, y - T.h / 2, T.w, T.h);
   if (T.range) { ctx.setLineDash([8, 10]); ctx.beginPath(); ctx.arc(x, y, T.range, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-  const im = (imgs.bld || {})[battlePlace + '_' + battleEco[me].fac], by = y + T.h / 2, q = proj(x, by), s = T.dw / 600;
+  const im = (imgs.bld || {})[(T.img || battlePlace) + '_' + battleEco[me].fac], by = y + T.h / 2, q = proj(x, by), s = T.dw / 600;
   if (im) { upright(q, x, by); ctx.globalAlpha = 0.45; ctx.drawImage(im, x - T.dw / 2, by - T.gy * s, T.dw, T.dw); ctx.globalAlpha = 1; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
@@ -19033,7 +19041,7 @@ function battleHit(B, dmg, by) {   // 建築受傷：記錄被攻擊的時間（
 function battleKill(B) {
   B.hp = 0; battleBlds = battleBlds.filter((x) => x !== B); battleGridPut(B.solid, false); MAPGEN.solids = MAPGEN.solids.filter((o) => o !== B.solid); rtsGrid = new Map(); navSolid.clear();
   burst(B.x, B.y - 60, '#ffb070', 30); shake = Math.max(shake, 8); floatText(B.x, B.y - 120, B.name + ' 被摧毀', '#ff8f83');
-  if (B.kind === 'hq') { const E = battleEco[B.owner]; if (E && E.alive) { E.alive = false; for (const x of battleBlds.filter((x) => x.owner === B.owner)) battleKill(x); floatText(B.x, B.y - 170, (B.ai ? 'AI 電腦 ' + B.owner : '你') + ' 被擊敗', '#ffd36a'); } battleCheckEnd(); }
+  if (B.kind === 'hq') { const E = battleEco[B.owner]; if (E && E.alive) { E.alive = false; for (const x of battleBlds.filter((x) => x.owner === B.owner)) battleKill(x); for (const u of battleUnits.filter((u) => u.owner === B.owner)) battleHitUnit(u, 1e9); floatText(B.x, B.y - 170, (B.ai ? 'AI 電腦 ' + B.owner : '你') + ' 被擊敗', '#ffd36a'); } battleCheckEnd(); }
 }
 function battleCheckEnd() {
   const teams = new Set(Object.values(battleEco).filter((E) => E.alive).map((E) => E.team)); if (battleOver || teams.size > 1) return;
@@ -19041,45 +19049,56 @@ function battleCheckEnd() {
 }
 function battleTick(dt) {
   if (!battleBlds.length) return;
-  for (const [o, E] of Object.entries(battleEco)) if (E.alive) E.money += battleIncome(+o) * dt;   // 收入
+  for (const [o, E] of Object.entries(battleEco)) if (E.alive) { E.money += battleIncome(+o) * dt; E.parts += battleBlds.reduce((s, B) => s + (B.owner === +o && battleDone(B) ? BATTLE_BLD[B.kind].partsIncome || 0 : 0), 0) * dt; }   // 收入：資金、零件
+  for (const u of battleUnits) battleDroneTick(u, dt);
   for (const B of battleBlds) {
     const T = BATTLE_BLD[B.kind];
-    if (B.prog != null && B.prog < 1) { const d = dt / T.buildT; B.prog = Math.min(1, B.prog + d); B.hp = Math.min(B.maxHp, B.hp + B.maxHp * 0.9 * d); if (B.prog >= 1) { B.prog = null; if (B.owner === battleMe()) floatText(B.x, B.y - 120, B.name + ' 完工', '#7dff9a'); } continue; }
+    if (B.queue && B.queue.length && battleDone(B)) { const U = BATTLE_UNIT[B.queue[0]]; B.qT = (B.qT || 0) + dt; if (B.qT >= U.buildT) { B.qT = 0; battleSpawnUnit(B.queue.shift(), B.owner, B.x + rand(-60, 60), B.y + T.h / 2 + 90); } }   // 生產佇列
+    if (B.prog != null && B.prog < 1) { const nd = Math.min(BECO.dronesPerSite, battleUnits.filter((u) => u.kind === 'drone' && u.owner === B.owner && u.site === B && u.scan).length); B.scanning = nd > 0; if (!nd) continue; const d = dt / T.buildT * nd; B.prog = Math.min(1, B.prog + d); B.hp = Math.min(B.maxHp, B.hp + B.maxHp * 0.9 * d); if (B.prog >= 1) { B.prog = null; if (B.owner === battleMe()) floatText(B.x, B.y - 120, B.name + ' 完工', '#7dff9a'); } continue; }
     if (B.kind === 'turret') battleTurretTick(B, dt);
   }
-  for (const f of battleFx) f.t -= dt; battleFx = battleFx.filter((f) => f.t > 0);
+  for (const f of battleFx) { f.e += dt; if (!f.hit && f.e >= f.dur) { f.hit = true; if (f.tg.hp > 0) (f.tg.unit ? battleHitUnit : battleHit)(f.tg, f.dmg); } }   // 子彈飛到才扣血
+  battleFx = battleFx.filter((f) => f.e < f.dur + 0.05);
   for (const [o, E] of Object.entries(battleEco)) if (E.ai && E.alive && (E.thinkT -= dt) <= 0) { E.thinkT = BECO.think; battleAiThink(+o); }
 }
 // 砲塔：射程內最近的敵方建築（之後也打敵方單位）；砲身轉向目標，四管輪流開火
 function battleTurretTick(B, dt) {
   const T = BATTLE_BLD.turret; let tg = null, bd = T.range;
-  for (const X of battleBlds) if (battleFoe(B.owner, X.owner)) { const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }
+  for (const X of battleUnits) if (battleFoe(B.owner, X.owner)) { const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }   // 先打單位（無人機）
+  if (!tg) for (const X of battleBlds) if (battleFoe(B.owner, X.owner)) { const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }
   B.fireT = Math.max(0, B.fireT - dt); if (!tg) return;
-  const s = T.dw / 600, px = B.x + (T.piv[0] - 300) * s, py = B.y + T.h / 2 + (T.piv[1] - T.gy) * s, dx = tg.x - px, dy = (tg.y - 60) - py;
+  const s = T.dw / 600, px = B.x + (T.piv[0] - 300) * s, py = B.y + T.h / 2 + (T.piv[1] - T.gy) * s, dx = tg.x - px, dy = (tg.y - (tg.unit ? BATTLE_UNIT[tg.kind].alt : 60)) - py;   // 瞄準高度：無人機在空中
   B.faceLeft = dx < 0; const want = Math.atan2(-dy, Math.abs(dx)) - 27.5 * Math.PI / 180; B.el = clamp(want, -0.65, 0.35);
   if (B.fireT > 0) return; B.fireT = T.gap; B.barrel = ((B.barrel || 0) + 1) % 4;
   const a = 27.5 * Math.PI / 180 + B.el, L = 128 * T.gunK * s, mx = px + (B.faceLeft ? -1 : 1) * Math.cos(a) * L, my = py - Math.sin(a) * L - (B.barrel - 1.5) * 4;
-  const by = B.y + T.h / 2, tb = tg.y + BATTLE_BLD[tg.kind].h / 2; battleFx.push({ a: [B.x, by, mx - B.x, my - by], b: [tg.x, tb, rand(-60, 60), -rand(40, 140)], t: 0.12 });   // 起點：砲口（砲塔底部的立起座標）；終點：目標建築身上
-  battleHit(tg, T.dmg, B);
+  const by = B.y + T.h / 2, tb = tg.unit ? tg.y : tg.y + BATTLE_BLD[tg.kind].h / 2, a0 = [B.x, by, mx - B.x, my - by], b0 = tg.unit ? [tg.x, tb, 0, -BATTLE_UNIT[tg.kind].alt] : [tg.x, tb, rand(-60, 60), -rand(40, 140)];
+  battleFx.push({ a: a0, b: b0, e: 0, dur: Math.hypot(tg.x - B.x, tg.y - B.y) / T.bulletSpd, tg, dmg: T.dmg });   // 子彈（彈速 900，飛到才扣血）
 }
-function battleDrawFx() { if (!battleFx.length) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const pt = (A) => { const q = proj(A[0], A[1]); return { x: q.x + A[2] * q.k, y: q.y + A[3] * q.k }; }; for (const f of battleFx) { const a = pt(f.a), b = pt(f.b); ctx.strokeStyle = 'rgba(255,220,140,' + (f.t / 0.12) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } }
+function battleDrawFx() { if (!battleFx.length) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const pt = (A) => { const q = proj(A[0], A[1]); return { x: q.x + A[2] * q.k, y: q.y + A[3] * q.k }; }; for (const f of battleFx) { if (f.hit) continue; const a = pt(f.a), b = pt(f.b), p1 = Math.min(1, f.e / f.dur), p0 = Math.max(0, p1 - 0.25); ctx.strokeStyle = 'rgba(255,225,150,0.95)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(a.x + (b.x - a.x) * p0, a.y + (b.y - a.y) * p0); ctx.lineTo(a.x + (b.x - a.x) * p1, a.y + (b.y - a.y) * p1); ctx.stroke(); } }   // 子彈：一小段亮線飛過去
 // ── AI 第一層：建造／擴張 ──
 const battleAnchors = (o) => battleBlds.filter((B) => B.owner === o && (B.kind === 'hq' || B.kind === 'extractor'));   // 據點＝指揮中心、每座鑽井平臺
 function battleAnchorOf(B) { let best = null, bd = 1e9; for (const A of battleAnchors(B.owner)) { const d = Math.hypot(A.x - B.x, A.y - B.y); if (d < bd) { bd = d; best = A; } } return best ? best.x + ',' + best.y : 'x'; }
 function battleAiThink(o) {
   const E = battleEco[o], acts = [], mine = battleBlds.filter((B) => B.owner === o), hq = mine.find((B) => B.kind === 'hq'); if (!hq) return;
   const foes = battleBlds.filter((B) => battleFoe(o, B.owner)), P = BAI.extractor, Q = BAI.turret;
+  // 建造無人機：數量目標＝1＋每 4 座建築多 1 台（最多 4）；一台都沒有時最優先
+  const nd = battleUnits.filter((u) => u.owner === o && u.kind === 'drone').length + (hq.queue || []).length, wantD = Math.min(4, 1 + Math.floor(mine.length / 4));
+  if (nd < wantD && (hq.queue || []).length < 1) { if (!nd) { if (E.money >= BATTLE_UNIT.drone.cost) battleQueue(o, 'drone'); return; } acts.push({ k: 'drone', s: 0.65 }); }
+  const sites = mine.filter((B) => !battleDone(B)).length, drones = battleUnits.filter((u) => u.owner === o && u.kind === 'drone').length, canSite = sites < drones;   // 同時施工的工地不超過無人機數
+  // 零件工廠：全圖最多 2 座，蓋在指揮中心背向敵人的那側
+  const np = mine.filter((B) => B.kind === 'parts').length;
+  if (canSite && np < BAI.parts.maxGlobal) { const F0 = foes.find((F) => F.kind === 'hq'), away = F0 ? Math.atan2(hq.y - F0.y, hq.x - F0.x) : 0; let spot = null; for (let i = 0; i < 20 && !spot; i++) { const a = away + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3, d = 520 + (i % 3) * 90, x = hq.x + Math.cos(a) * d, y = hq.y + Math.sin(a) * d * 0.8; if (battleFits('parts', x, y) && battleInRange(o, x, y)) spot = { x, y }; } if (spot) acts.push({ k: 'parts', x: spot.x, y: spot.y, s: BAI.parts.base + (np ? 0 : BAI.parts.noneGlobal) }); }
   // 鑽井平臺：每個能蓋的空資源點打一個分數（越近越高）
   const hasEx = mine.some((B) => B.kind === 'extractor');
   for (const r of battleRes) {
-    if (battleResTaken(r) || !battleInRange(o, r.x, r.y)) continue;
+    if (!canSite || battleResTaken(r) || !battleInRange(o, r.x, r.y)) continue;
     const d = Math.min(...mine.map((B) => Math.hypot(B.x - r.x, B.y - r.y))), danger = foes.some((F) => F.kind === 'turret' && Math.hypot(F.x - r.x, F.y - r.y) < BATTLE_BLD.turret.range + 100);
     if (danger || foes.some((F) => F.kind === 'hq' && Math.hypot(F.x - r.x, F.y - r.y) < BECO.hqKeep)) continue;   // 在敵方砲塔射程內、太靠近敵方指揮中心：不去
     acts.push({ k: 'extractor', x: r.x, y: r.y, s: P.base + (hasEx ? 0 : P.noneGlobal) - d * P.distPen });
   }
   // 防衛砲塔：每個據點檢查數量
   for (const A of battleAnchors(o)) {
-    if (!battleDone(A)) continue;
+    if (!canSite || !battleDone(A)) continue;
     const hit = gameTime - (E.hitT[A.x + ',' + A.y] ?? -1e9) < 20, n = mine.filter((B) => B.kind === 'turret' && Math.hypot(B.x - A.x, B.y - A.y) < 600).length, max = (A.kind === 'hq' ? Q.maxHq : Q.maxEach) + (hit ? Q.threatMax : 0); if (n >= max) continue;
     let s = Q.base + (n === 0 ? Q.noneInBase : 0) + (n < Q.recNum ? Q.recPri : 0) + (hit ? Q.threat : 0);
     const F = foes.reduce((b, X) => (!b || Math.hypot(X.x - A.x, X.y - A.y) < Math.hypot(b.x - A.x, b.y - A.y) ? X : b), null), base = F ? Math.atan2(F.y - A.y, F.x - A.x) : 0;
@@ -19088,16 +19107,71 @@ function battleAiThink(o) {
   }
   if (!acts.length) return;
   acts.sort((a, b) => b.s - a.s);
-  const best = acts[0], pick = E.money >= BATTLE_BLD[best.k].cost ? best : acts.find((a) => a.s >= best.s * 0.8 && E.money >= BATTLE_BLD[a.k].cost);   // 買不起最想要的：存錢（除非有分數夠高、買得起的）
-  if (pick) battleBuild(o, pick.k, pick.x, pick.y);
+  const cost = (a) => (BATTLE_UNIT[a.k] || BATTLE_BLD[a.k]).cost, best = acts[0], pick = E.money >= cost(best) ? best : acts.find((a) => a.s >= best.s * 0.8 && E.money >= cost(a));   // 買不起最想要的：存錢（除非有分數夠高、買得起的）
+  if (pick) { if (BATTLE_UNIT[pick.k]) battleQueue(o, pick.k); else battleBuild(o, pick.k, pick.x, pick.y); }
+}
+// ── 單位：建造無人機 ──
+function battleQueue(o, k) {   // 指揮中心排生產（先扣錢）
+  const E = battleEco[o], U = BATTLE_UNIT[k], hq = battleBlds.find((B) => B.owner === o && B.kind === 'hq');
+  if (!E || !hq) return '沒有指揮中心'; if (E.money < U.cost) return '資金不足（需要 ' + U.cost + '）'; if ((hq.queue || []).length >= 5) return '生產佇列已滿（5）';
+  E.money -= U.cost; (hq.queue || (hq.queue = [])).push(k); return '';
+}
+function battleSpawnUnit(k, o, x, y) {
+  const U = BATTLE_UNIT[k], u = { unit: true, kind: k, owner: o, x, y, vx: 0, vy: 0, hp: U.hp, maxHp: U.hp, site: null, scan: false, bob: Math.random() * 6, home: { x, y } };
+  battleUnits.push(u); if (o === battleMe()) floatText(x, y - 120, U.name + ' 完成', '#7dff9a'); return u;
+}
+function battleHitUnit(u, dmg) { if (u.hp <= 0) return; u.hp -= dmg; if (u.hp <= 0) { battleUnits = battleUnits.filter((x) => x !== u); burst(u.x, u.y - BATTLE_UNIT[u.kind].alt, '#ffb070', 14); } }
+function battleDroneTick(u, dt) {   // 找自己最近、還沒滿 3 台的工地 → 飛過去 → 在旁邊施工（藍色掃描光）；沒事就回指揮中心旁邊待命
+  const U = BATTLE_UNIT.drone;
+  if (u.site && (u.site.hp <= 0 || battleDone(u.site) || !battleBlds.includes(u.site))) { u.site = null; u.scan = false; }
+  if (!u.site) {
+    let best = null, bd = 1e9; for (const B of battleBlds) if (B.owner === u.owner && !battleDone(B) && battleUnits.filter((x) => x.site === B).length < BECO.dronesPerSite) { const d = Math.hypot(B.x - u.x, B.y - u.y); if (d < bd) { bd = d; best = B; } }
+    u.site = best;
+  }
+  let tx, ty;
+  if (u.site) { const i = battleUnits.filter((x) => x.site === u.site).indexOf(u), a = -Math.PI / 2 + (i - 1) * 0.9; tx = u.site.x + Math.cos(a) * 130; ty = u.site.y + BATTLE_BLD[u.site.kind].h / 2 + 40 + Math.sin(a) * 20; }
+  else { const hq = battleBlds.find((B) => B.owner === u.owner && B.kind === 'hq'); if (hq) { u.home = u.home || { x: hq.x, y: hq.y + 200 }; if (Math.hypot(u.home.x - hq.x, u.home.y - hq.y) > 400) u.home = { x: hq.x + rand(-180, 180), y: hq.y + rand(140, 260) }; } tx = u.home.x; ty = u.home.y; }
+  const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy), sp = Math.hypot(u.vx, u.vy), stopD = sp * sp / (2 * U.acc);
+  if (d > 6) { const want = d > stopD + 4 ? U.spd : Math.max(0, Math.sqrt(2 * U.acc * Math.max(0, d - 4))), nvx = dx / d * want, nvy = dy / d * want, ax = nvx - u.vx, ay = nvy - u.vy, am = Math.hypot(ax, ay), lim = U.acc * dt; if (am > lim) { u.vx += ax / am * lim; u.vy += ay / am * lim; } else { u.vx = nvx; u.vy = nvy; } }   // 加速度 250：1 秒加到最高速 250，靠近目標時減速停下
+  else { u.vx *= 0.8; u.vy *= 0.8; }
+  const s2 = Math.hypot(u.vx, u.vy); if (s2 > U.spd) { u.vx *= U.spd / s2; u.vy *= U.spd / s2; }
+  u.x += u.vx * dt; u.y += u.vy * dt; u.bob += dt * 3;
+  const wantAlt = u.site ? U.alt + BATTLE_BLD[u.site.kind].dw * 0.42 : U.alt; u.altNow = (u.altNow || U.alt) + (wantAlt - (u.altNow || U.alt)) * Math.min(1, dt * 2);   // 施工時飛高到建築上方往下掃
+  u.scan = !!u.site && Math.hypot(u.site.x - u.x, u.site.y + BATTLE_BLD[u.site.kind].h / 2 - u.y) < BECO.droneR + 60;
+}
+function battleDrawUnitShadows() { for (const u of battleUnits) { const q = proj(u.x, u.y); if (!onScreen(q, 200)) continue; ground(q, u.x, u.y); ctx.fillStyle = 'rgba(5,12,16,0.35)'; ctx.beginPath(); ctx.ellipse(u.x, u.y, 42, 26, 0, 0, Math.PI * 2); ctx.fill(); } ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+function battleDrawUnits() {   // 無人機（浮空，畫在建築上面）＋施工的藍色掃描光
+  const I = imgs.bld || {}, t = performance.now() / 1000;
+  for (const u of battleUnits) {
+    const U = BATTLE_UNIT[u.kind], q = proj(u.x, u.y); if (!onScreen(q, 300)) continue;
+    const alt = (u.altNow || U.alt) + Math.sin(u.bob) * 6, im = I[u.kind + '_' + battleEco[u.owner].fac];
+    if (u.scan && u.site) {   // 掃描光：從機腹鏡頭打到工地，一條掃描線在建築上來回掃
+      const B = u.site, T = BATTLE_BLD[B.kind], s = T.dw / 600, by = B.y + T.h / 2, qb = proj(B.x, by), lx = q.x, ly = q.y - (alt - U.dw * 0.075) * q.k;
+      const half = T.w * 0.5 * qb.k, top = qb.y - T.dw * 0.75 * s * qb.k * 1.0, bp = B.prog || 0, sy = qb.y - (qb.y - top) * (0.15 + 0.85 * ((Math.sin(t * 2.2 + u.bob) + 1) / 2)) * Math.max(0.25, bp);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const g = ctx.createLinearGradient(lx, ly, qb.x, sy); g.addColorStop(0, 'rgba(95,208,255,0.55)'); g.addColorStop(1, 'rgba(95,208,255,0.08)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(lx - 4, ly); ctx.lineTo(lx + 4, ly); ctx.lineTo(qb.x + half, sy); ctx.lineTo(qb.x - half, sy); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,230,255,0.95)'; ctx.lineWidth = 2.5; ctx.shadowColor = '#5fd0ff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.moveTo(qb.x - half, sy); ctx.lineTo(qb.x + half, sy); ctx.stroke(); ctx.shadowBlur = 0;
+    }
+    upright(q, u.x, u.y);
+    if (im) ctx.drawImage(im, u.x - U.dw / 2, u.y - alt - U.dw / 2, U.dw, U.dw);
+    if (u.hp < u.maxHp) { const bw = 50; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - bw / 2, u.y - alt - 42, bw, 6); ctx.fillStyle = battleEco[u.owner].ai ? '#ff7a6e' : '#6dff9a'; ctx.fillRect(u.x - bw / 2 + 1, u.y - alt - 41, (bw - 2) * u.hp / u.maxHp, 4); }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
 }
 function drawBattleBld(o) {   // 建築圖（底部對齊碰撞範圍前緣）＋名牌、生命條
-  const B = o.B, T = BATTLE_BLD[B.kind], by = o.y + o.h / 2, q = proj(o.x, by), I = imgs.bld || {}, im = I[B.kind + '_' + B.fac], s = T.dw / 600;
+  const B = o.B, T = BATTLE_BLD[B.kind], by = o.y + o.h / 2, q = proj(o.x, by), I = imgs.bld || {}, im = I[(T.img || B.kind) + '_' + B.fac], s = T.dw / 600;
   upright(q, o.x, by); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   const X = (cx) => o.x + (cx - 300) * s, Y = (cy) => by + (cy - T.gy) * s;   // 畫布座標 → 世界座標
   const bp = B.prog == null ? 1 : B.prog;   // 施工中：半透明＋施工進度條
-  if (im) { if (bp < 1) ctx.globalAlpha = 0.35 + 0.4 * bp; ctx.drawImage(im, X(0), Y(0), T.dw, T.dw); ctx.globalAlpha = 1; }
-  if (bp < 1) { const bw2 = T.dw * 0.5, y2 = by + 14; ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(o.x - bw2 / 2, y2, bw2, 9); ctx.fillStyle = '#ffd36a'; ctx.fillRect(o.x - bw2 / 2 + 1, y2 + 1, (bw2 - 2) * bp, 7); ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9b0'; ctx.fillText('施工中 ' + Math.floor(bp * 100) + '%', o.x, y2 + 24); }
+  if (im) {
+    if (bp < 1) {   // 施工中：整棟淡淡的藍色虛影，蓋好的部分（由下往上）是實體
+      ctx.globalAlpha = 0.28; ctx.drawImage(im, X(0), Y(0), T.dw, T.dw); ctx.globalAlpha = 1;
+      const top = Y(T.gy - 470), cut = by - (by - top) * bp; ctx.save(); ctx.beginPath(); ctx.rect(X(0), cut, T.dw, by + 200 - cut); ctx.clip(); ctx.drawImage(im, X(0), Y(0), T.dw, T.dw); ctx.restore();
+      if (B.scanning) { ctx.strokeStyle = 'rgba(150,230,255,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(o.x - T.w * 0.6, cut); ctx.lineTo(o.x + T.w * 0.6, cut); ctx.stroke(); }
+    } else ctx.drawImage(im, X(0), Y(0), T.dw, T.dw);
+  }
+  if (bp < 1) { const bw2 = T.dw * 0.5, y2 = by + 14; ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(o.x - bw2 / 2, y2, bw2, 9); ctx.fillStyle = '#ffd36a'; ctx.fillRect(o.x - bw2 / 2 + 1, y2 + 1, (bw2 - 2) * bp, 7); ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9b0'; ctx.fillText((B.scanning ? '施工中 ' : '等待無人機 ') + Math.floor(bp * 100) + '%', o.x, y2 + 24); }
   if (T.gun && I[T.gun] && bp >= 1) {   // 砲塔：砲身（轉軸對準底座）＋轉軸蓋
     const g = I[T.gun], k = T.gunK * s, px = X(T.piv[0]), py = Y(T.piv[1]);
     ctx.save(); ctx.translate(px, py); if (B.faceLeft) ctx.scale(-1, 1); ctx.rotate(-(B.el || 0)); ctx.drawImage(g, -T.gunPiv[0] * k, -T.gunPiv[1] * k, g.width * k, g.height * k); ctx.restore();
@@ -19495,12 +19569,14 @@ function rtsPanel() {
   $('rtsExpV').textContent = '零件 ' + RTS.expandCost;
   const PB = $('rtsPatrolBtn'); PB.disabled = !sel.length; PB.classList.toggle('on', rtsPatrolPick);
   const me = battleMe(), E = me != null ? battleEco[me] : null;   // 戰局：資金、建造按鈕
-  $('rtsEco').textContent = E ? '資金 ' + Math.floor(E.money) + '（每秒 +' + battleIncome(me) + '）' + (battlePlace ? '　點地面放「' + BATTLE_BLD[battlePlace].name + '」（再按一次取消）' : '') : '';
-  for (const b of $('rtsBuild').children) { const k = b.dataset.k; b.disabled = !E || !E.alive || E.money < BATTLE_BLD[k].cost && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }
+  const hq0 = me != null ? battleBlds.find((B) => B.owner === me && B.kind === 'hq') : null, pin = me != null ? battleBlds.reduce((s, B) => s + (B.owner === me && battleDone(B) ? BATTLE_BLD[B.kind].partsIncome || 0 : 0), 0) : 0, nd = battleUnits.filter((u) => u.owner === me).length;
+  $('rtsEco').textContent = E ? '資金 ' + Math.floor(E.money) + '（每秒 +' + battleIncome(me) + '）　零件 ' + Math.floor(E.parts) + '（每秒 +' + pin + '）　無人機 ' + nd + (hq0 && hq0.queue && hq0.queue.length ? '（生產中 ' + hq0.queue.length + '，' + Math.ceil(BATTLE_UNIT.drone.buildT - (hq0.qT || 0)) + ' 秒）' : '') + (battlePlace ? '　點地面放「' + BATTLE_BLD[battlePlace].name + '」（再按一次取消）' : '') : '';
+  for (const b of $('rtsBuild').children) { if (b.dataset.u) { b.disabled = !E || !E.alive || E.money < BATTLE_UNIT.drone.cost; continue; } const k = b.dataset.k; b.disabled = !E || !E.alive || E.money < BATTLE_BLD[k].cost && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }
 }
 function rtsPanelInit() {
   const bb = $('rtsBuild');
-  for (const k of ['extractor', 'turret']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = k === 'extractor' ? '蓋在資源點上，每秒 +' + T.income + ' 資金；要在自己建築 ' + BECO.buildR + ' 範圍內' : '射程 ' + T.range + '，攻擊範圍內的敵方建築與單位；要在自己建築 ' + BECO.buildR + ' 範圍內'; tapBtn(b, () => { battlePlace = battlePlace === k ? null : k; rtsPanel(); }); bb.append(b); }
+  { const U = BATTLE_UNIT.drone, b = document.createElement('button'); b.type = 'button'; b.dataset.u = 'drone'; b.innerHTML = U.name + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '在指揮中心生產；建築要有無人機在旁邊才會施工（最多 3 台一起加快）'; tapBtn(b, () => { const me = battleMe(), err = battleQueue(me, 'drone'); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }
+  for (const k of ['extractor', 'turret', 'parts']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { battlePlace = battlePlace === k ? null : k; rtsPanel(); }); bb.append(b); }
   tapBtn($('rtsDesel'), () => { rtsSel = []; rtsPanel(); });
   tapBtn($('rtsAuto'), () => { if (!rtsSel.length) return; const all = rtsSel.every((u) => u.rtsAuto !== false); for (const u of rtsSel) u.rtsAuto = !all; rtsPanel(); });   // 全部開著 → 全部關；否則全部開
   tapBtn($('rtsExp'), () => {});
@@ -29368,7 +29444,7 @@ function draw(t) {
   for (const m of medkits) drawMedkit(m);
   for (const e of enemies) if (e.boss && !e.B.ai) drawBossTargets(e);
   drawNpcCorpses();   // 倒下的敵對 NPC（訓練場）：畫在地上，其他角色會蓋過去
-  if (rtsOn()) { const vb = viewBounds(); for (const r of battleRes) if (Math.abs(r.x - cam.x) < vb.hw + 300 && r.y > cam.y + vb.t - 300 && r.y < cam.y + vb.b + 300) battleDrawRes(r); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); rtsDrawGround(); battleDrawPlace(); }   // 戰局（RTS）：資源點（蓋在地面層最上面）、選取圈、移動標記、放建築的預覽
+  if (rtsOn()) { battleDrawUnitShadows(); rtsDrawGround(); battleDrawPlace(); }   // 戰局（RTS）：資源點（蓋在地面層最上面）、選取圈、移動標記、放建築的預覽
   const actors = [...mapActors(), ...(isTrain() || drillMode ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() || drillMode ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(drillMode ? drillTanks.filter((V) => V.rider !== player).map((it) => ({ it, k: 'V' })) : []), ...(player && state !== 'menu' ? [...(!vsDead() && !rtsOn() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
   drawLater = []; drawMiniBossLater = [];
   const occP = occPlayerRect();
