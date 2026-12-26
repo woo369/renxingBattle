@@ -5345,7 +5345,7 @@ function drawBigMapGround(x0, x1, y0, y1) {
   poly(-HX, -HY, HX, HY, null, 'rgba(255,214,120,0.7)', 3);
 }
 // 立體物件（跟角色一起依前後排序）：樹、平房、佔領點旗桿
-const ACTOR_KIND = { pillbox: 'k', factory: 'k', ironfence: 'k', tree: 't', house: 'h', rock: 'r', igloo: 'i', tower: 'T', log: 'L', cprop: 'C', npc: 'N', safehouse: 'X', tent: 'k', crate: 'k', drum: 'k', rwall: 'w', lowwall: 'w', dprop: 'k', netdesk: 'k', ridge: 'k', medtent: 'k', camonet: 'k', rubble: 'w', bush: 'w', console: 'w', bar: 'w', bank: 'w', shop: 'w', castle: 'w', cboard: 'w', cprop2: 'w', garage: 'w', guardhouse: 'w', fortress: 'w', wslathe: 'w', wsarm: 'w' };   // 半磚（lowrock）跟全磚畫成同一塊岩石
+const ACTOR_KIND = { pillbox: 'k', factory: 'k', ironfence: 'k', tree: 't', house: 'h', rock: 'r', igloo: 'i', tower: 'T', log: 'L', cprop: 'C', npc: 'N', safehouse: 'X', tent: 'k', crate: 'k', drum: 'k', rwall: 'w', lowwall: 'w', dprop: 'k', netdesk: 'k', ridge: 'k', medtent: 'k', camonet: 'k', dgen: 'k', rubble: 'w', bush: 'w', console: 'w', bar: 'w', bank: 'w', shop: 'w', castle: 'w', cboard: 'w', cprop2: 'w', garage: 'w', guardhouse: 'w', fortress: 'w', wslathe: 'w', wsarm: 'w' };   // 半磚（lowrock）跟全磚畫成同一塊岩石
 function mapActors() {
   if (!bigMap() && !isNight() && !isTrain()) return [];
   const vb = viewBounds(), [x0, x1, y0, y1] = viewClip(cam.x - vb.hw - 300, cam.x + vb.hw + 300, cam.y + vb.t - 300, cam.y + vb.b + 400), out = [];
@@ -5449,11 +5449,34 @@ function drawNetDesk(o) {   // 網路控制區的桌子：桌面圖（net_table 
   drawDProp('net_radar', o.x + 42, top, 50, false);
   drawDProp('net_laptop', o.x - 34, top + 6, 64, false);
 }
+function drawDrillGen(o) {   // 發電機：底座、機身（散熱格柵、控制面板、油箱）、排氣管；運轉中會震動、冒煙、指示燈閃綠
+  const s = Math.sign(o.x), on = drillMode && drillGenOn(s), by = o.y + o.h / 2, q = proj(o.x, by), L = o.x - o.w / 2, Wd = o.w;
+  ground(q, o.x, by); ctx.fillStyle = 'rgba(5,15,20,0.4)'; ctx.fillRect(L + 8, by - 10, Wd, 20); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  upright(q, o.x, by); const j = on ? Math.sin(gameTime * 60) * 0.8 : 0; ctx.translate(j, 0);
+  ctx.fillStyle = '#3a3d36'; ctx.fillRect(L - 6, by - 10, Wd + 12, 10);   // 底座
+  ctx.fillStyle = '#5d6b45'; ctx.fillRect(L, by - 62, Wd, 52);   // 機身
+  ctx.fillStyle = '#4a5636'; ctx.fillRect(L + Wd - 22, by - 62, 22, 52);   // 側面陰影
+  ctx.fillStyle = '#6f7f53'; ctx.fillRect(L - 2, by - 70, Wd + 4, 9);   // 頂蓋
+  ctx.fillStyle = '#2b2f27'; for (let i = 0; i < 6; i++) ctx.fillRect(L + 8, by - 54 + i * 6, 34, 3);   // 散熱格柵
+  ctx.fillStyle = '#d9c46a'; ctx.fillRect(L + 50, by - 54, 22, 16); ctx.fillStyle = '#2b2f27'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⚡', L + 61, by - 46);   // 警告牌
+  ctx.fillStyle = '#23272a'; ctx.fillRect(L + 50, by - 32, 22, 14);   // 控制面板
+  ctx.fillStyle = on ? (Math.sin(gameTime * 8) > 0 ? '#6dff8a' : '#2f8a45') : '#c4483c'; ctx.beginPath(); ctx.arc(L + 56, by - 25, 3, 0, Math.PI * 2); ctx.fill();   // 指示燈
+  ctx.fillStyle = '#9aa3a8'; ctx.beginPath(); ctx.arc(L + 66, by - 25, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#8a3a2c'; ctx.fillRect(L + 8, by - 84, 26, 14); ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(L + 8, by - 84, 26, 4);   // 油箱
+  ctx.fillStyle = '#4b4f52'; ctx.fillRect(L + Wd - 18, by - 100, 8, 32); ctx.fillStyle = '#2f3235'; ctx.fillRect(L + Wd - 20, by - 104, 12, 5);   // 排氣管
+  if (on) for (let i = 0; i < 4; i++) { const t = (gameTime * 0.9 + i / 4) % 1; ctx.fillStyle = 'rgba(190,190,180,' + (0.45 * (1 - t)).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(L + Wd - 14 + t * 14, by - 108 - t * 46, 5 + t * 10, 0, Math.PI * 2); ctx.fill(); }   // 排煙
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!drillMode) return;
+  upright(q, o.x, by); const t = on ? '發電中 ' + Math.ceil(drillGenT[s] - gameTime) + ' 秒' : '發電機 ' + drillGenFund[s] + '/' + DGEN.cores + ' 核心';
+  ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(t).width + 12, y = by - 128;
+  ctx.fillStyle = 'rgba(10,30,44,0.78)'; ctx.fillRect(o.x - w / 2, y - 9, w, 18); ctx.fillStyle = on ? '#8ff0a0' : '#ffe28a'; ctx.fillText(t, o.x, y + 1); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
 function drawCamp(o) {
   if (o.kind === 'camonet') { drawCamoNet(o); return; }
   if (o.kind === 'dprop') { if (o.gone) return; drawDProp(o.key, o.x, o.y + o.h / 2, o.dw, true, o.flip); return; }
   if (o.kind === 'ridge') { drawDProp(o.key, o.x, o.y, o.dw, false); return; }
   if (o.kind === 'netdesk') { drawNetDesk(o); return; }
+  if (o.kind === 'dgen') { drawDrillGen(o); return; }
   if (o.kind === 'medtent') { drawMedTent(o); return; }
   if (o.kind === 'pillbox') { drawPillbox(o); return; }
   if (o.kind === 'factory') { drawFactory(o); return; }
@@ -6839,6 +6862,7 @@ function genDrillMap() {
   both({ kind: 'dprop', key: 'net_counter', x: nc.x + 40, y: nc.gy - 18, dw: 120, w: 112, h: 26 });
   both({ kind: 'dprop', key: 'net_chair', x: nc.x - 190, y: nc.gy - 12, dw: 44, w: 34, h: 18 });   // 桌子正中間後面
   both({ kind: 'netdesk', x: nc.x - 190, y: nc.gy + 48, w: 150, h: 30 });
+  both({ kind: 'dgen', x: -HW + 1735, y: 40, w: 100, h: 46 });   // 發電機（招募帳篷右邊、營區圍牆內側）
   both({ kind: 'crate', x: camp.x - 250, y: camp.y + 120, r: 36, n: 2, s: 0.3 }); both({ kind: 'drum', x: camp.x + 260, y: camp.y + 110, r: 22, n: 1, col: 1, s: 0.5 });
   // 車庫（上方，靠上路出口）
   both({ kind: 'garage', x: -HW + 1500, y: -1080, w: 300, h: 90 });   // 右上方
@@ -10709,6 +10733,33 @@ function drillRationBuy(s, who) {
   if (s === DRILL_SIDE) sfx.reload();
   return true;
 }
+/* 發電機（營區圍牆內側、招募帳篷右邊）：用核心啟動，可以分次出資（全隊累積，同坦克套組）
+   ・湊滿 5 核心 → 運轉 1 分鐘，每 10 秒這一方 +15 電池；運轉中不能出資，停下後重新累積
+   ・一般型 AI：核心有多（留 5 個之外）就把多的捐進去；指揮型不捐 */
+const DGEN = { cores: 5, time: 60, every: 10, batt: 15, useR: 150 };
+let drillGenFund = { '-1': 0, '1': 0 }, drillGenT = { '-1': 0, '1': 0 }, drillGenK = { '-1': 0, '1': 0 };
+const drillGenOf = (s = DRILL_SIDE) => MAPGEN.solids.find((o) => o.kind === 'dgen' && Math.sign(o.x) === s);
+const drillGenPt = (s = DRILL_SIDE) => { const o = drillGenOf(s); return o ? { x: o.x, y: o.y + 60 } : null; };
+const drillGenOn = (s) => gameTime < (drillGenT[s] || 0);
+const drillNearGen = () => { const P = drillGenPt(); return !!P && Math.hypot(player.x - P.x, player.y - P.y) < DGEN.useR; };
+function drillGenGive(s, who, n = Infinity) {   // 出資最多 n 核心（補到 5 為止）
+  const me = who === player, o = drillGenOf(s); if (!o) return 0;
+  if (drillGenOn(s)) { if (me) floatText(player.x, player.y - 80, '發電機運轉中（剩 ' + Math.ceil(drillGenT[s] - gameTime) + ' 秒）', '#ff8f83'); return 0; }
+  const have = (me ? player.dCores : who.dCores) || 0, put = Math.max(0, Math.min(n, have, DGEN.cores - drillGenFund[s]));
+  if (!put) { if (me) floatText(player.x, player.y - 80, '需要核心', '#ff8f83'); return 0; }
+  if (me) { player.dCores -= put; updDrillHud(); } else who.dCores -= put;
+  drillGenFund[s] += put; const c = s === DRILL_SIDE ? '#ffe28a' : '#ffc0a0';
+  if (drillGenFund[s] >= DGEN.cores) { drillGenFund[s] = 0; drillGenT[s] = gameTime + DGEN.time; drillGenK[s] = 0; floatText(o.x, o.y - 120, '發電機啟動：每 ' + DGEN.every + ' 秒 +' + DGEN.batt + ' 電池（' + DGEN.time + ' 秒）', c); burst(o.x, o.y - 40, c, 16); if (s === DRILL_SIDE) sfx.skill(); }
+  else { floatText(o.x, o.y - 120, (me ? '' : who.def.name + ' ') + '出資 ' + put + ' 核心（發電機 ' + drillGenFund[s] + '/' + DGEN.cores + '）', c); if (s === DRILL_SIDE) sfx.reload(); }
+  return put;
+}
+function drillGenTick(dt) {
+  for (const s of [-1, 1]) {
+    if (!drillGenT[s]) continue; const o = drillGenOf(s), el = Math.min(DGEN.time, DGEN.time - (drillGenT[s] - gameTime)), k = Math.floor(el / DGEN.every + 1e-6);   // 最後一次（第 60 秒）也算
+    while (drillGenK[s] < k) { drillGenK[s]++; drillBatt[s] += DGEN.batt; if (s === DRILL_SIDE) { updDrillHud(); if (o) floatText(o.x, o.y - 100, '電池 +' + DGEN.batt, '#8ff0dc'); } }
+    if (!drillGenOn(s)) drillGenT[s] = 0;   // 運轉結束
+  }
+}
 function drillUse() {
   if (!player || player.harvT > 0) return;
   if (drillTankUse()) return;   // 坦克：下車／駕駛／解鎖
@@ -10721,6 +10772,7 @@ function drillUse() {
   if (!player.crystal && drillNearRecruit()) { drillTentUp(DRILL_SIDE, player); return; }   // 招募帳篷：升級
   if (!player.crystal && drillNearCalc()) { drillCalcStart(DRILL_SIDE, player); return; }   // 偽裝網帳篷：叫醒砲擊演算員
   if (!player.crystal && drillNearRation()) { drillRationBuy(DRILL_SIDE, player); return; }   // 糧食補給員：買糧食
+  if (!player.crystal && drillNearGen()) { drillGenGive(DRILL_SIDE, player); return; }   // 發電機：出資核心
   if (!player.crystal && drillNearFood()) { drillHsqRecruit(DRILL_SIDE, player); return; }   // 糧食補給處：招募重裝小隊
   if (player.crystal) { floatText(player.x, player.y - 80, '已經帶著晶體了', '#ff8f83'); return; }
   const o = drillNearJar(); if (o && o.harvBy && !o.harvBy.dead && o.harvBy.hp > 0 && (drillNpcs.includes(o.harvBy) || (o.harvBy.aiMine && drillAIs.some((f) => f.mineP === o.harvBy)))) { floatText(player.x, player.y - 80, '採礦員正在採這一罐', '#ff8f83'); return; }
@@ -10732,6 +10784,7 @@ function drillTick(dt) {
   if (drillPend) { drillPend = false; drillReset(); heliReset(); }
   heliTick(dt);   // 偵察直升機
   drillClockTick(dt);   // 日夜
+  drillGenTick(dt);   // 發電機
   drillTankTick(dt);   // 坦克
   drillNpcTick(dt);   // NPC 小兵
   drillReviveTick(dt);   // 倒下的人形、擴編：10 秒後復活
@@ -10765,10 +10818,11 @@ function drillTick(dt) {
   const ck = drillCalcKid(), calc = !give && !jar && !pad && !tent && !shop && !rec && !player.crystal && drillNearCalc() && ck && ck.st === 'sleep';
   const ration = !give && !jar && !pad && !tent && !shop && !rec && !calc && !player.crystal && drillNearRation();
   const food = !give && !jar && !pad && !tent && !shop && !rec && !calc && !ration && !player.crystal && drillNearFood();
-  const any0 = give || jar || pad || tent || shop || rec || calc || ration || food, ta = drillTankAct();
+  const gen = !give && !jar && !pad && !tent && !shop && !rec && !calc && !ration && !food && !player.crystal && drillNearGen();
+  const any0 = give || jar || pad || tent || shop || rec || calc || ration || food || gen, ta = drillTankAct();
   if (ta && !(any0 && ta.id === 'unlock')) { $('boardBtn').hidden = false; $('boardBtn').firstChild.textContent = ta.label; boardKey('B'); $('drillCheat').hidden = false; return; }   // 坦克（駕駛中只顯示下車）
   const any = any0;
-  $('boardBtn').hidden = !any; if (any) { $('boardBtn').firstChild.textContent = give ? '交付晶體' : jar ? '採集晶體' : pad ? '啟動直升機（' + HELI.cost + ' 電池）' : shop ? '軍火補給處' : rec ? '升級招募帳篷 Lv' + rl + '→' + (rl + 1) + '（' + DTENT.cores + ' 核心＋' + DTENT.batt + ' 電池）' : calc ? '叫醒砲擊演算員（' + DCALC.cost + ' 電池，' + DCALC.time + ' 秒）' : ration ? (drillRationOn(DRILL_SIDE) ? '糧食效果中（剩 ' + Math.ceil(drillRationT[DRILL_SIDE] - gameTime) + ' 秒）' : '購買糧食（' + DRATION.cores + ' 核心）') : food ? '招募重裝小隊（' + DHSQ.cores + ' 核心＋' + DHSQ.batt + ' 電池，' + drillHsqOf(DRILL_SIDE).length + '/' + DHSQ.max + '）' : '召喚專業採礦員（' + DPRO.parts + ' 零件＋' + DPRO.cores + ' 核心）'; boardKey('B'); }
+  $('boardBtn').hidden = !any; if (any) { $('boardBtn').firstChild.textContent = give ? '交付晶體' : jar ? '採集晶體' : pad ? '啟動直升機（' + HELI.cost + ' 電池）' : shop ? '軍火補給處' : rec ? '升級招募帳篷 Lv' + rl + '→' + (rl + 1) + '（' + DTENT.cores + ' 核心＋' + DTENT.batt + ' 電池）' : calc ? '叫醒砲擊演算員（' + DCALC.cost + ' 電池，' + DCALC.time + ' 秒）' : ration ? (drillRationOn(DRILL_SIDE) ? '糧食效果中（剩 ' + Math.ceil(drillRationT[DRILL_SIDE] - gameTime) + ' 秒）' : '購買糧食（' + DRATION.cores + ' 核心）') : food ? '招募重裝小隊（' + DHSQ.cores + ' 核心＋' + DHSQ.batt + ' 電池，' + drillHsqOf(DRILL_SIDE).length + '/' + DHSQ.max + '）' : gen ? (drillGenOn(DRILL_SIDE) ? '發電機運轉中（剩 ' + Math.ceil(drillGenT[DRILL_SIDE] - gameTime) + ' 秒）' : '發電機出資核心（' + drillGenFund[DRILL_SIDE] + '/' + DGEN.cores + '）') : '召喚專業採礦員（' + DPRO.parts + ' 零件＋' + DPRO.cores + ' 核心）'; boardKey('B'); }
   $('drillCheat').hidden = false;
 }
 /* ───────── 演習：坦克（第一批：裝卸臺、車庫管理員解鎖、玩家駕駛、自動維修）─────────
@@ -12135,6 +12189,7 @@ function drillAiGoal(f, tgt, goal) {   // 取代 nightLeash：演習裡 AI 人�
   }
   if (!tgt && (!f.dgrp || f.dgrp.st === 'muster') && (f.dCores || 0) > DGRP.readyCores + DDRV.cost && !drillDrvNeed(s) && drillKitWant(s)) { const k = drillEngKid(s); if (k) { const P = { x: k.x, y: k.y + 30 }; if (Math.hypot(f.x - P.x, f.y - P.y) < DKIT.useR - 10) drillKitGive(s, f, drillKitWant(s), f.dCores - DGRP.readyCores); return go(P); } }   // 一般型：多的核心捐給工程師湊坦克套組（駕駛員優先）
   if (!tgt && (!f.dgrp || f.dgrp.st === 'muster') && !drillRationOn(s) && (f.dCores || 0) >= DGRP.readyCores + DRATION.cores && drillRationPt(s)) { const P = drillRationPt(s); if (Math.hypot(f.x - P.x, f.y - P.y) < DRATION.useR - 20) drillRationBuy(s, f); return go(P); }   // 一般型：核心有多（留 5 個之外）就去買糧食
+  if (!tgt && (!f.dgrp || f.dgrp.st === 'muster') && !drillGenOn(s) && (f.dCores || 0) > DGRP.readyCores && drillGenPt(s)) { const P = drillGenPt(s); if (Math.hypot(f.x - P.x, f.y - P.y) < DGEN.useR - 20) drillGenGive(s, f, f.dCores - DGRP.readyCores); return go(P); }   // 一般型：多的核心（留 5 個）捐給發電機
   if (!tgt && (!f.dgrp || f.dgrp.st === 'muster') && drillDrvNeed(s) && (f.dCores || 0) >= DGRP.readyCores + DDRV.cost) { const k = drillDrvKid(s); if (k) { const P = { x: k.x, y: k.y + 30 }; if (Math.hypot(f.x - P.x, f.y - P.y) < DDRV.useR - 10) drillDrvBuy(s, f); return go(P); } }   // 一般型：核心有多（留 5 個之外）就去雇坦克駕駛員
   if (!tgt && drillAiWantGear(f) && (!f.dgrp || f.dgrp.st === 'muster')) {   // 去軍火補給處買裝備
     const id = f.gearPick || (f.gearPick = drillAiGearPick(f)), B = drillBank(s);
@@ -12383,7 +12438,7 @@ const drillSeen = (e, S = drillSeers()) => drillNight() ? drillSeenNight(e, DRIL
    ・晚上：畫面像夜戰一樣變暗，只看得到自己這一方的視野；所有單位迴避率 +20%（同夜戰）
    ・視野：人形 手槍 500／其他 280（夜視配件 visPct 加成）、NPC 小兵 160、觀察員 650、兩種採礦員 380、坦克 850、自己的砲擊陣地、自己基地內部整個看得到
    ・AI 人形的視野縮成一半（夜視配件照加）；小兵鎖敵距離 ×0.7；AI 晚上會優先去買夜視配件 */
-const DNIGHT = { day: 420, night: 180, fade: 6, aiView: 0.5, npcLock: 0.7, doll: { HG: 500, other: 280 }, npc: 160, obs: 650, miner: 380, tank: 850, pit: 560 };
+const DNIGHT = { day: 420, night: 180, fade: 6, aiView: 0.5, npcLock: 0.7, doll: { HG: 500, other: 280 }, npc: 160, obs: 650, miner: 380, tank: 850, pit: 560, heli: 1000 };   // heli：直升機晚上的視野
 let drillClock = 0, drillNightOn = false, drillDayBgm = [];
 const drillCyc = () => drillClock % (DNIGHT.day + DNIGHT.night);
 const drillNight = () => !!(drillMode && drillCyc() >= DNIGHT.day);
@@ -12394,7 +12449,7 @@ function drillDarkK() {   // 黑幕濃度（入夜、天亮各淡入淡出 6 秒
 }
 function drillClockTick(dt) {
   drillClock += dt; const n = drillNight();
-  if (n !== drillNightOn) { drillNightOn = n; bgmSwitch(n ? bgmPick('purgatory', 3) : (drillDayBgm.length ? drillDayBgm : bgmPick('normal', 5)));   // 晚上：煉獄歌單 3 首輪播；白天換回普通歌單那 5 首
+  if (n !== drillNightOn) { drillNightOn = n; bgmSwitch(n ? bgmPick('purgatory', 3) : (drillDayBgm.length ? bgmShuffle(drillDayBgm) : bgmPick('normal', 5)));   // 晚上：煉獄歌單隨機 3 首；白天換回普通歌單那 5 首（每次重新洗牌，不會每天都從同一首開始）
  floatText(player.x, player.y - 120, n ? '入夜了：視野變小，所有單位更難被打中' : '天亮了', n ? '#9fb7ff' : '#ffe9a0'); sfx.reload(); for (const f of drillAIs) f.gearPick = null; }
 }
 const drillAiView = (f) => DAI.view * (drillNight() ? DNIGHT.aiView * (1 + effSum(f, 'visPct')) : 1);
@@ -12434,7 +12489,7 @@ function drawDrillDark() {   // 演習的晚上：黑幕＋自己這一方的視
   if (!vsDead()) light(player.x, player.y - 10, drillVisR(player) * 1.1);
   for (const c of clones) if (c.hp > 0) light(c.x, c.y - 10, drillVisR(c) * 1.05, 0.95);
   for (const n of drillNpcs) if (n.side === s && !n.dead && n.hp > 0 && !n.ride) light(n.x, n.y - 10, drillVisR(n), 0.9);
-  if (heli && heli.state !== 'parked') light(heli.x, heli.y, 300, 0.8);
+  if (heli && heli.state !== 'parked') light(heli.x, heli.y, DNIGHT.heli, 0.8);
   for (const b of bullets) if (b.team === 'p') light(b.x, b.y, 18, 0.35);   // 我方子彈的曳光
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkCv, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
@@ -12488,7 +12543,7 @@ function heliTick1(H, dt) {
     let near = null, nd = Infinity; const foes = heliFoes(H);
     for (const e of foes) {
       const d = Math.hypot(e.x - H.x, e.y - H.y);
-      if (d <= HELI.sight) { e[kS] = true; e[kT] = (e[kT] || 0) + dt; e[kV] = e[kT] >= HELI.vulnAfter; if (d < nd && !heliInFoeBase(e.x, s)) { nd = d; near = e; } }   // 對方基地裡的不追
+      if (d <= (drillNight() ? DNIGHT.heli : HELI.sight)) { e[kS] = true; e[kT] = (e[kT] || 0) + dt; e[kV] = e[kT] >= HELI.vulnAfter; if (d < nd && !heliInFoeBase(e.x, s)) { nd = d; near = e; } }   // 對方基地裡的不追
       else { e[kS] = false; e[kT] = 0; e[kV] = false; }
       if (s !== DRILL_SIDE && e[kV] && (e === player || clones.includes(e))) { const ex = (e.effects || []).find((x) => x.id === HELI_RVULN.id); if (!ex || ex.t < 0.4) addEffect(e, HELI_RVULN, null); }   // 紅方直升機：人形易傷
     }
@@ -12591,7 +12646,7 @@ function netKidStep(k, dt) {   // 直接移動（不跟櫃臺、椅子碰撞）
 let drillMode = false;
 function drillKidsReset() {
   DRILL_SIDE = drillLobbyFix().team === 'red' ? 1 : -1;   // 名單上選的隊伍
-  drillMode = true; trainKids = []; trainKid = null; drillRationT = { '-1': 0, '1': 0 };
+  drillMode = true; trainKids = []; trainKid = null; drillRationT = { '-1': 0, '1': 0 }; drillGenFund = { '-1': 0, '1': 0 }; drillGenT = { '-1': 0, '1': 0 }; drillGenK = { '-1': 0, '1': 0 };
   for (const o of MAPGEN.solids) if (o.kind === 'bank' || o.kind === 'shop') { delete o.kidLoad; delete o.kidId; }
   // 同一個陣營裡的小將不重複：網路控制區 → 糧食補給區 → 車庫（只有藍方）→ 收晶體 → 招募員；軍火補給處固定是格琳娜
   const used = { '-1': new Set([BANK.kid]), '1': new Set([BANK.kid]) }, kp = (x) => { const p = x.pack || x; return KID_SAME[p] || p; }, pick = (sg, list) => { const c = list.filter((x) => !used[sg].has(kp(x))); const v = c[Math.floor(Math.random() * c.length)] || list[0]; used[sg].add(kp(v)); return v; };
@@ -12656,7 +12711,7 @@ function drawTrainKid(k) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  const role = k.camp ? '晶體接收員' : k.garage ? '車庫管理員' : k.drvKid ? '駕駛調動員' : k.engKid ? '工程師' : k.hsqRec ? '重裝招募員' : k.recruit ? '招募員' : k.calc ? '砲擊演算員' : '';
+  const role = k.camp ? '晶體接收員' : k.garage ? '車庫管理員' : k.drvKid ? '駕駛調動員' : k.engKid ? '工程師' : k.hsqRec != null || k.recruit != null ? '' : k.calc ? '砲擊演算員' : '';   // 招募員、重裝招募員的名牌由 drillDrawStatusIcons 畫（含帳篷等級），這裡不重複
   if (role) {   // 演習有職務的小將：頭上顯示職務名稱
     upright(q, k.x, k.y); ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const t = role, w = ctx.measureText(t).width + 12, y = k.y - (m.cy - b[1]) * sc - 14;
