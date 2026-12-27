@@ -19078,10 +19078,9 @@ function battleTryPlace(sx, sy) {
   for (const u of battleSel) { u.site = r.B; u.hold = null; }   // 有選無人機：選的那幾台去蓋
   rtsMarks.push({ x: r.B.x, y: r.B.y, t: 0.7 }); battlePlace = null; rtsPanel();
 }
-function battleDrawPlace() {   // 放建築：滑鼠位置的預覽（綠＝可以、紅＝不行）＋自己的建造範圍
+function battleDrawPlace() {   // 放建築：滑鼠位置的預覽（綠＝可以、紅＝不行）；建造範圍不畫虛線（投影後對不準）
   if (!battlePlace || document.body.classList.contains('touch') || !mouse.seen) return;
   const me = battleMe(), T = BATTLE_BLD[battlePlace], w = unproj(mouse.x, mouse.y), P = battleCanPlace(me, battlePlace, w.x, w.y), x = P.err ? w.x : P.x, y = P.err ? w.y : P.y;
-  for (const B of battleBlds) if (B.owner === me && battleDone(B)) { ground(proj(B.x, B.y), B.x, B.y); ctx.strokeStyle = 'rgba(120,255,150,0.18)'; ctx.lineWidth = 3; ctx.setLineDash([16, 14]); ctx.beginPath(); ctx.arc(B.x, B.y, BECO.buildR, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
   ground(proj(x, y), x, y); ctx.fillStyle = P.err ? 'rgba(255,90,70,0.25)' : 'rgba(120,255,150,0.25)'; ctx.strokeStyle = P.err ? 'rgba(255,90,70,0.9)' : 'rgba(120,255,150,0.9)'; ctx.lineWidth = 3; ctx.fillRect(x - T.w / 2, y - T.h / 2, T.w, T.h); ctx.strokeRect(x - T.w / 2, y - T.h / 2, T.w, T.h);
   if (T.range || T.healR) { ctx.setLineDash([8, 10]); ctx.beginPath(); ctx.arc(x, y, T.range || T.healR, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }   // 砲塔射程／修復塔範圍
   const im = T.sprite ? battleSpriteFrame(T.sprite, 'c00', battleEco[me].col) : (imgs.bld || {})[battleImgKey(T.img || battlePlace, battleEco[me].fac, battleEco[me].col)], by = y + T.h / 2, q = proj(x, by), s = T.dw / (T.crop || 600);
