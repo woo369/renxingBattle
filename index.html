@@ -10554,6 +10554,7 @@ function trainFriendsTick(dt) {   // 友方 NPC：跟隨（小隊護衛跟著小
   trainNpcAllies = trainNpcAllies.filter((n) => !n.gone);
 }
 function aiSquadTick(u, dt) {
+  if (u.bsq) return battleSqTick(u, dt);   // 戰局：綜合機甲工廠生產的重裝小隊
   if (u.dsq) return drillHsqTick(u, dt);   // 演習：招募來的重裝小隊
   const D = u.def, Q = SQUAD[D.id], pb = protoPb(u);
   if (u.hp <= 0) {   // 陣亡：整組消失（護衛改跟玩家）
@@ -13293,8 +13294,8 @@ function protoShellStep(s, i, dt) {   // 一顆砲彈／炸彈／魔法球的一
 function protoWorld(dt) {
   if (pAnts.length) protoAntsTick(dt);
   for (let i = pShells.length - 1; i >= 0; i--) {
-    const s = pShells[i], sw = s.own && s.own.rsq ? rsqSwapIn(s.own) : null;   // 對方的重裝小隊：砲彈打我方
-    try { protoShellStep(s, i, dt); } finally { if (sw) rsqSwapOut(sw); }
+    const s = pShells[i], sw = s.own && s.own.rsq ? rsqSwapIn(s.own) : null, bw = s.own && s.own.bsq ? battleSwapIn(s.own) : null;   // 對方的重裝小隊：砲彈打我方；戰局的重裝小隊：打戰局的敵人
+    try { protoShellStep(s, i, dt); } finally { if (bw) battleSwapOut(bw); if (sw) rsqSwapOut(sw); }
   }
   // 燃燒：一般敵人每秒 3% 最大生命（每秒最多 5）；精英每秒 3% 當前生命（越燒越少），剩不到 3% 最大生命就直接燒死
   for (let j = enemies.length - 1; j >= 0; j--) {
@@ -13462,7 +13463,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e186af0938","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"e2e99d6464","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"db8b51bcf3","codexf_paradeus":"4f0c5eae6f","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048","carc91":"15c7a8f331","liurf":"0bb57f5d83","liukid":"4e533d982e","sav99":"3bb77e10f9","savkid":"07126c057c","kar98k":"a06e51bb12","zb26":"5fb793b1e4","mg3":"f9796bb033","lamg":"86176eceb3","m240l":"e5d6588ace","ump9":"bae2c0fbaa","ump9kid":"a8264530b9","g36c":"466c699bff","organ":"2ae11c6699","eleu":"a5ebe6097f","hydraE":"642ef6996f","neto":"cad2127b81","nham":"318a5c2790","neye":"2881851e67","nwing":"f4cb904f72","dunfit":"98172ee39f","nahis":"c0141f16e8","bld":"658c8044be","compass":"33550a682d","aa02":"dd36d885ad"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e186af0938","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"e2e99d6464","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"db8b51bcf3","codexf_paradeus":"4f0c5eae6f","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048","carc91":"15c7a8f331","liurf":"0bb57f5d83","liukid":"4e533d982e","sav99":"3bb77e10f9","savkid":"07126c057c","kar98k":"a06e51bb12","zb26":"5fb793b1e4","mg3":"f9796bb033","lamg":"86176eceb3","m240l":"e5d6588ace","ump9":"bae2c0fbaa","ump9kid":"a8264530b9","g36c":"466c699bff","organ":"2ae11c6699","eleu":"a5ebe6097f","hydraE":"642ef6996f","neto":"cad2127b81","nham":"318a5c2790","neye":"2881851e67","nwing":"f4cb904f72","dunfit":"98172ee39f","nahis":"c0141f16e8","bld":"3be724b8a3","compass":"33550a682d","aa02":"dd36d885ad"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -18908,6 +18909,8 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
   // 格里芬的人形工廠：生產人形（一級：手槍、衝鋒槍、突擊步槍、步槍；二級解鎖較重裝的機槍、霰彈槍）。人形的數值、價格之後再加
   doll: { name: '人形工廠', img: 'dollFactory', faction: 'griffin', hp: 1500, dw: 400, gy: 505, w: 310, h: 90, cost: 1000, buildT: 30,
     classes: ['HG', 'SMG', 'RF', 'AR'], up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, classes: ['MG', 'SG'] } },
+  // 綜合機甲工廠（四個勢力都能蓋，各自的圖）：格里芬可以生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（其他勢力的生產內容之後再加）
+  mech: { name: '綜合機甲工廠', img: 'mechFactory', hp: 2500, dw: 470, gy: 510, w: 380, h: 110, cost: 2000, buildT: 45 },
   // 戰地修復塔（各勢力都能蓋；目前都用格里芬的圖，鐵血、正規軍的版本之後畫）：650 範圍內的自己單位、建築（蓋好的）每秒修復 20 生命；多座修復塔不疊加；不修自己
   repair: { name: '戰地修復塔', img: 'repairTower', hp: 1000, dw: 300, gy: 500, w: 150, h: 70, cost: 1200, parts: 10, buildT: 20, healR: 650, heal: 20, beams: 6, scanP: { griffin: [300, 144], sangvis: [300, 146], kcco: [300, 196], paradeus: [300, 144] } },   // scanP：各勢力圖上掃描頭的位置（畫布座標），修復時從這裡打藍色掃描光
   turret: { name: '防衛砲塔', hp: 600, dw: 300, gy: 494, w: 120, h: 70, cost: 800, buildT: 15, range: 550, dmg: 25, gap: 0.125, bulletSpd: 900,piv: [300, 262], gun: 'turret_gun', gunPiv: [88, 62], gunK: 1.8, gunBody: 'turret_gun_body', bars: [{ img: 'turret_bar0', tip: [182.9, 8.9], u: [0.932, -0.362] }, { img: 'turret_bar1', tip: [209.2, 7.4], u: [0.941, -0.337] }, { img: 'turret_bar2', tip: [187.9, 34.4], u: [0.93, -0.369] }, { img: 'turret_bar3', tip: [214.9, 32.3], u: [0.938, -0.347] }], fireOrder: [0, 3, 1, 2], native: 0.363, turn: 2.5, elMin: -0.6, elMax: 0.35, aimTol: 0.08, recoil: 7, recIn: 0.035, recOut: 0.2 },   // 四聯裝：砲管各自後座、輪流開火；native＝砲管原本的仰角（20.8°）；搖擺範圍 elMin～elMax（-34°～+20°），每秒擺 2.5 弧度  // 砲身＝虎式重裝套件的四聯防空砲（圖上槍管上翹 27.5°），畫在底座的轉軸上，可以左右翻、上下擺（B.faceLeft、B.el）   // 射程、傷害、射速照虎式四聯防空機槍原本的數據（射程 700、子彈 28、4 管各 0.5 秒＝每秒 8 發、彈速 900）
@@ -19005,9 +19008,19 @@ function battleSetupBlds() {
 const BECO = { start: 1500, buildR: 1800, think: 2.5, resR: 170, hqKeep: 1500, droneR: 150, dronesPerSite: 3 };
 BECO.droneRepairR = 900; BECO.droneRepair = 20;   // 無人機修理：自動去修 900 內受損的自己建築，每台每秒 20 生命（最多 3 台），不修單位
 // 單位：建造無人機（浮空，飛過任何地形）。指揮中心生產；建築只有在無人機旁邊施工時才會長（每多一台加快，最多 3 台）
-const BATTLE_UNIT = { drone: { name: '建造無人機', hp: 80, cost: 200, buildT: 5, spd: 250, acc: 250, dw: 150, alt: 95 }, inf: { name: '小兵', cost: 500, buildT: 10, faction: 'griffin', dw: 60, alt: 0 }, doll: { name: '人形', cost: 800, buildT: 15 } };   // doll：人形工廠生產（選槍種，隨機一個非王牌人形，可以重複）
+const BATTLE_UNIT = { drone: { name: '建造無人機', hp: 80, cost: 200, buildT: 5, spd: 250, acc: 250, dw: 150, alt: 95 }, inf: { name: '小兵', cost: 500, buildT: 10, faction: 'griffin', dw: 60, alt: 0 }, doll: { name: '人形', cost: 800, buildT: 15 }, elite: { name: '精英', dw: 110, alt: 0 } };
+const BATTLE_MECH = { nova: { name: '88號超新星機甲', cost: 3000, buildT: 40 }, maid88: { name: '狂飆武裝女僕-88', cost: 2500, buildT: 35 }, hsq: { name: '重裝小隊', cost: 1500, buildT: 25, pool: ['bgm71', 'mk47', 'ags30', 'm2', 'rpg29', 'at4', 'm2b14'] } };   // 綜合機甲工廠（格里芬）
+const battleQU = (q) => q.startsWith('elite:') ? BATTLE_MECH[q.slice(6)] : q.startsWith('sq:') ? BATTLE_MECH.hsq : BATTLE_UNIT[battleQK(q)];   // 佇列項目的價格、時間   // doll：人形工廠生產（選槍種，隨機一個非王牌人形，可以重複）
 const battleDollPool = (cls) => Object.values(CHARACTERS).filter((d) => d.weapon && d.weapon.class === cls && !d.gold && !d.proto && !d.squad && !d.npc && d.codexCls !== 'NPC' && d.assets);
 const battleReady = new Set();   // 素材載完的人形（生產時才載入；還沒載完就等）
+const battleCropCache = {};
+function battleCropPreview(D) {   // 重裝小隊、精英：用動畫的一張（圖本身已經裁好人物範圍），縮成頭像
+  if (battleCropCache[D.id]) return battleCropCache[D.id];
+  const A = D.squad ? D.assets : ASSETS[D.sprite], box = imgs[packBox[packOf(A)]] || {}, im = box[D.squad ? D.frames.preview : D.id === 'nova' ? 'i01' : 'w01'] || box[Object.keys(box)[0]];
+  if (!im || !im.complete || !im.naturalWidth) return null;
+  const cv = document.createElement('canvas'), k = 96 / Math.max(im.naturalWidth, im.naturalHeight); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+  cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); return (battleCropCache[D.id] = cv.toDataURL());
+}
 const battleNpcPreview = (D) => { const A = ASSETS[D.sprite]; if (!A || !A.imgs) return null; const ks = Object.keys(A.imgs), k = ks.find((x) => /idle|stand/.test(x)) || ks[0]; return k ? A.imgs[k] : null; };   // inf：格里芬指揮中心的小兵（隨機一個一般 NPC，不含機槍、霰彈槍；生命、武器照 NPC 本身）
 const battleInfPool = () => Object.keys(NPC_DEFS).filter((k) => NPC_DEFS[k].tier !== 'high' && !['MG', 'SG'].includes(NPC_DEFS[k].weapon.class));
 const battleQK = (q) => q.split(':')[0];   // 生產佇列：'drone'／'inf:<NPC id>'   // acc：每秒加速 250 → 1 秒到最高速
@@ -19111,11 +19124,11 @@ function battleCheckEnd() {
 function battleTick(dt) {
   if (!battleBlds.length) return;
   for (const [o, E] of Object.entries(battleEco)) if (E.alive) { E.money += battleIncome(+o) * dt; E.parts += battleBlds.reduce((s, B) => s + (B.owner === +o ? battlePartsInc(B) : 0), 0) * dt; }   // 收入：資金、零件
-  for (const u of [...battleUnits]) if (u.kind === 'inf') battleInfTick(u, dt); else battleDroneTick(u, dt);
+  for (const u of [...battleUnits]) if (u.kind === 'inf') battleInfTick(u, dt); else if (u.kind === 'elite') battleEliteTick(u, dt); else battleDroneTick(u, dt);
   battleInfAi(dt);
   for (const B of battleBlds) {
     const T = BATTLE_BLD[B.kind];
-    if (B.queue && B.queue.length && battleDone(B)) { const q0 = B.queue[0], U = BATTLE_UNIT[battleQK(q0)], nd = q0.startsWith('inf:') ? NPC_DEFS[q0.slice(4)] : null; B.qT = Math.min(U.buildT, (B.qT || 0) + dt); if (B.qT >= U.buildT && (!nd || (ASSETS[nd.sprite] && imgs['enemy_' + nd.sprite])) && (!q0.startsWith('doll:') || battleReady.has(q0.slice(5)))) { B.qT = 0; battleSpawnUnit(B.queue.shift(), B.owner, B.x + rand(-60, 60), B.y + T.h / 2 + (nd ? 50 : 90)); } }   // 小兵：素材還沒載完就等一下   // 生產佇列
+    if (B.queue && B.queue.length && battleDone(B)) { const q0 = B.queue[0], U = battleQU(q0), nd = q0.startsWith('inf:') ? NPC_DEFS[q0.slice(4)] : null; B.qT = Math.min(U.buildT, (B.qT || 0) + dt); if (B.qT >= U.buildT && (!nd || (ASSETS[nd.sprite] && imgs['enemy_' + nd.sprite])) && (!q0.startsWith('doll:') || battleReady.has(q0.slice(5))) && (!/^(elite|sq):/.test(q0) || battleReady.has(q0))) { B.qT = 0; battleSpawnUnit(B.queue.shift(), B.owner, B.x + rand(-60, 60), B.y + T.h / 2 + (nd ? 50 : 90)); } }   // 小兵：素材還沒載完就等一下   // 生產佇列
     if (B.prog != null && B.prog < 1) { const nd = Math.min(BECO.dronesPerSite, battleUnits.filter((u) => u.kind === 'drone' && u.owner === B.owner && u.site === B && u.scan).length); B.scanning = nd > 0; if (!nd) continue; const d = dt / T.buildT * nd; B.prog = Math.min(1, B.prog + d); B.hp = Math.min(B.maxHp, B.hp + B.maxHp * 0.9 * d); if (B.prog >= 1) { B.prog = null; if (B.owner === battleMe()) floatText(B.x, B.y - 120, B.name + ' 完工', '#7dff9a'); } continue; }
     if (B.hp < B.maxHp) { const nr = Math.min(BECO.dronesPerSite, battleUnits.filter((u) => u.kind === 'drone' && u.owner === B.owner && u.site === B && u.scan).length); if (nr) B.hp = Math.min(B.maxHp, B.hp + BECO.droneRepair * nr * dt); }   // 無人機修理受損的建築
     if (battleIsTurret(B)) battleTurretTick(B, dt);
@@ -19146,7 +19159,7 @@ function battleTurretTick(B, dt) {
   battleFx.push({ a: [B.x, by, mz.x - B.x, mz.y - by], b: b0, e: 0, dur: Math.hypot(tg.x - B.x, tg.y - B.y) / T.bulletSpd, tg, dmg: T.dmg, vx: tg.x - B.x });   // 子彈從那一根砲管的砲口射出（彈速 900，飛到才扣血）
   if (AC && !muted) { const d = Math.hypot(B.x - cam.x, B.y - cam.y), vol = 0.55 * clamp(1 - (d - 200) / 900, 0, 1); if (vol >= 0.03) playShot('M2', vol, 'bturret', 0.06); }
 }
-const battleAimH = (X) => X.kind === 'inf' || X.clone ? 34 : BATTLE_UNIT[X.kind].alt;   // 單位的瞄準高度：小兵打身體，無人機在空中
+const battleAimH = (X) => X.kind === 'elite' ? 60 : X.kind === 'inf' || X.clone ? 34 : BATTLE_UNIT[X.kind].alt;   // 單位的瞄準高度：小兵打身體，無人機在空中
 function battleTurretMount(B) {   // 砲身轉軸在螢幕上的位置
   const T = BATTLE_BLD.turret, s = T.dw / 600, q = proj(B.x, B.y + T.h / 2);
   return { x: q.x + (T.piv[0] - 300) * s * q.k, y: q.y + (T.piv[1] - T.gy) * s * q.k, k: q.k };
@@ -19266,6 +19279,13 @@ function battleDollOrder(B, cls) {   // 人形工廠：按一下＝排一個（�
   Promise.all([ensurePack(packOf(D.assets)), ensureClass(cls)]).then(() => battleReady.add(D.id)).catch(() => {});
   E.money -= U.cost; (B.queue || (B.queue = [])).push('doll:' + D.id); return '';
 }
+function battleMechOrder(B, k) {   // 綜合機甲工廠（格里芬）：精英機甲／重裝小隊（隨機一種），照按的順序生產
+  const E = battleEco[B.owner], U = BATTLE_MECH[k];
+  if (!battleDone(B)) return '還在施工'; if (E.fac !== 'griffin') return '這個勢力還不能生產'; if (E.money < U.cost) return '資金不足（需要 ' + U.cost + '）'; if ((B.queue || []).length >= 10) return '生產佇列已滿（10）';
+  const q = k === 'hsq' ? 'sq:' + U.pool[Math.floor(Math.random() * U.pool.length)] : 'elite:' + k, A = k === 'hsq' ? CHARACTERS[q.slice(3)].assets : BOSSES[k].assets;
+  ensurePack(packOf(A)).then(() => battleReady.add(q)).catch(() => {});
+  E.money -= U.cost; (B.queue || (B.queue = [])).push(q); return '';
+}
 function battleQueue(o, k) {   // 指揮中心排生產（先扣錢）
   const E = battleEco[o], U = BATTLE_UNIT[k], hq = battleBlds.find((B) => B.owner === o && B.kind === 'hq' && battleDone(B));
   if (!E || !hq) return '沒有指揮中心'; if (U.faction && E.fac !== U.faction) return '這個勢力不能生產'; if (E.money < U.cost) return '資金不足（需要 ' + U.cost + '）'; if ((hq.queue || []).length >= 5) return '生產佇列已滿（5）';
@@ -19273,6 +19293,12 @@ function battleQueue(o, k) {   // 指揮中心排生產（先扣錢）
   E.money -= U.cost; (hq.queue || (hq.queue = [])).push(k); return '';
 }
 function battleSpawnUnit(k, o, x, y) {
+  if (k.startsWith('elite:')) return battleSpawnElite(k.slice(6), o, x, y);
+  if (k.startsWith('sq:')) {   // 重裝小隊：用完整的小隊程式（部署、開火、技能），目標換成戰局的敵人
+    const D = CHARACTERS[k.slice(3)], u = makePlayer(D);
+    Object.assign(u, { x, y, hp: D.maxHp, maxHp: D.maxHp, clone: true, aiSq: true, bsq: true, rts: true, rtsAuto: true, owner: o, faction: FACTION.PLAYER, slot: [0, 0], invT: 0.6, hold: { x, y }, path: null, faceLeft: false, angle: 0, trail: [], effects: u.effects || [] });
+    protoPb(u); clones.push(u); if (o === battleMe()) floatText(x, y - 90, D.name + ' 小組完成', '#7dff9a'); return u;
+  }
   if (k.startsWith('doll:')) {   // 人形：跟開局選的人形一樣的戰鬥單位（技能、擴編、指令）
     const D = CHARACTERS[k.slice(5)], c = rtsMakeUnit(D, x, y, battleDolls(o).length); c.owner = o;
     if (o === battleMe()) floatText(x, y - 70, D.name + ' 完成', '#7dff9a'); return c;
@@ -19284,7 +19310,7 @@ function battleSpawnUnit(k, o, x, y) {
   const U = BATTLE_UNIT[k], u = { unit: true, kind: k, owner: o, x, y, vx: 0, vy: 0, hp: U.hp, maxHp: U.hp, site: null, scan: false, bob: Math.random() * 6, home: { x, y } };
   battleUnits.push(u); if (o === battleMe()) floatText(x, y - 120, U.name + ' 完成', '#7dff9a'); return u;
 }
-function battleHitUnit(u, dmg, vx) { if (u.hp <= 0) return; u.hp -= dmg; if (u.hp <= 0) { battleUnits = battleUnits.filter((x) => x !== u); battleSel = battleSel.filter((x) => x !== u); if (u.kind === 'inf') { const c = { def: u.def, x: u.x, y: u.y, dead: true, atkT: 9, keep: 0, faceLeft: u.faceLeft, aimA: u.aimA }; npcDie(c, vx); const dm = ASSETS[u.def.sprite].meta.death; c.keep = (dm ? dm.dur : 0) + 3; npcCorpses.push(c); return; }   /* 小兵倒下：播 NPC 的死亡動畫 */ burst(u.x, u.y - BATTLE_UNIT[u.kind].alt, '#ffb070', 14); } }
+function battleHitUnit(u, dmg, vx) { if (u.hp <= 0) return; if (u.kind === 'elite') { if (u.ffT > 0) return; (u.dmgWin || (u.dmgWin = [])).push({ t: gameTime, d: dmg }); } u.hp -= dmg; if (u.hp <= 0) { battleUnits = battleUnits.filter((x) => x !== u); battleSel = battleSel.filter((x) => x !== u); if (u.kind === 'elite') { blasts.push({ x: u.x, y: u.y, r: 110, life: 0.6, max: 0.6, level: 0 }); burst(u.x, u.y, '#ff6b3d', 26); burst(u.x, u.y, '#ffd27a', 14); sfx.boom(); if (u.owner === battleMe()) floatText(u.x, u.y - 100, u.B.name + ' 被擊毀', '#ff8f83'); rtsSel = rtsSel.filter((x) => x !== u); return; }   /* 精英倒下：爆炸 */ if (u.kind === 'inf') { const c = { def: u.def, x: u.x, y: u.y, dead: true, atkT: 9, keep: 0, faceLeft: u.faceLeft, aimA: u.aimA }; npcDie(c, vx); const dm = ASSETS[u.def.sprite].meta.death; c.keep = (dm ? dm.dur : 0) + 3; npcCorpses.push(c); return; }   /* 小兵倒下：播 NPC 的死亡動畫 */ burst(u.x, u.y - BATTLE_UNIT[u.kind].alt, '#ffb070', 14); } }
 // ── 單位：小兵（格里芬指揮中心生產）──
 //   待命：打鎖敵範圍內最近的敵人（先打單位、再打建築），追擊不超過待命點 250；一般移動：只管走，到了才開火；點敵人＝紅線攻擊（追過去打）
 //   AI 的小兵：攻擊移動（路上遇到敵人先打）；子彈跟砲塔一樣用 battleFx（飛到才扣血）
@@ -19309,8 +19335,8 @@ function battleDollFoes(f) {   // 人形（AI 戰鬥）看得到的敵人：敵�
 }
 function battleBulletHit(b) {   // 我方人形的子彈打到敵方單位／建築（建築本身也會擋子彈：在擋之前先算傷害）
   const me = battleMe();
-  for (const u of battleUnits) if (battleFoe(me, u.owner) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (u.kind === 'inf' ? 16 : 40)) { battleBulletDmg(b, u); return true; }
-  for (const B of battleBlds) { if (!battleFoe(me, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) { battleBulletDmg(b, B); return true; } }
+  for (const u of battleUnits) if (battleFoe(b.bel ?? me, u.owner) && !(b.missedB && b.missedB.has(u)) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (u.kind === 'drone' ? 40 : u.r || 16)) { battleBulletDmg(b, u); if (b.thruE) { (b.missedB || (b.missedB = new Set())).add(u); return false; } return true; }   // 穿透子彈（電漿、電磁）：打中單位後繼續飛
+  for (const B of battleBlds) { if (!battleFoe(b.bel ?? me, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) { battleBulletDmg(b, B); return true; } }
   return false;
 }
 function battleBulletDmg(b, X) {
@@ -19413,6 +19439,184 @@ function battleInfAi(dt) {   // AI 的小兵：在指揮中心前面集合，湊
     idle.forEach((u, i) => { const a = i * 2.4, r = 40 + 30 * Math.floor(i / 3), x = F.x + Math.cos(a) * r, y = F.y + BATTLE_BLD[F.kind].h / 2 + 60 + Math.sin(a) * r * 0.6; rtsClear(u); Object.assign(u, { dest: { x, y }, path: rtsPath(u, x, y), amove: true }); });   // 黃線攻擊移動
   }
 }
+// ── 綜合機甲工廠的單位 ──
+// 指令層（跟人形一樣）：回傳這一幀要打的目標 tg（打得到）和要走去的點 go；walkFire＝能邊走邊打（狂飆武裝女僕-88）
+function battleCmdPick(u, dt, R, walkFire) {
+  const P = u.path; while (P && P.length && Math.hypot(P[0].x - u.x, P[0].y - u.y) < (P.length === 1 ? 10 : 30)) P.shift();
+  if (u.atk && !battleLive(u.atk)) { u.atk = u.rtsFoe = null; u.path = null; u.engaged = false; u.hold = { x: u.x, y: u.y }; }
+  const keepFoe = (r) => { const o = u.rtsFoe; return u.engaged && battleLive(o) && battleEdgeD(u, o) < r ? o : null; };
+  const chase = (X) => { if (!u.cpath || (u.cpathT = (u.cpathT || 0) - dt) <= 0) { u.cpath = rtsPath(u, X.x, X.y) || [{ x: X.x, y: X.y }]; u.cpathT = 1; } const C = u.cpath; while (C.length > 1 && Math.hypot(C[0].x - u.x, C[0].y - u.y) < 24) C.shift(); return C[0] || X; };
+  const engage = (f) => battleEdgeD(u, f) <= R ? { tg: f } : { go: chase(f), tg: null };
+  if (u.atk) { u.rtsFoe = u.atk; u.engaged = true; return engage(u.atk); }
+  if (u.patrol) {
+    const f = keepFoe(R + RTS.patrolAlert + RTS.keep) || battleInfFoe(u, R + RTS.patrolAlert); if (u.engaged && !f) u.wander = null; u.engaged = !!f; u.rtsFoe = f;
+    if (f) return engage(f);
+    const C = u.patrol; if (!u.wander) { if ((u.waitT = (u.waitT || 0) - dt) > 0) return {}; for (let n = 0; n < 12 && !u.wander; n++) { const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * RTS.patrolR, x = C.x + Math.cos(a) * r, y = C.y + Math.sin(a) * r; if (!mapSolidAt(x, y, 30)) u.wander = { x, y, t: 0 }; } if (!u.wander) return {}; u.path = rtsPath(u, u.wander.x, u.wander.y); }
+    u.wander.t += dt; if (!u.path || !u.path.length || u.wander.t > 25) { u.path = null; u.wander = null; u.waitT = rand(3, 7); return {}; }
+    return { go: u.path[0], slow: Math.hypot(u.x - C.x, u.y - C.y) <= RTS.patrolR + 60 };
+  }
+  if (P && !P.length) { u.path = null; u.hold = { x: u.x, y: u.y }; u.amove = false; u.engaged = false; }
+  const moving = !!(u.path && u.path.length);
+  if (u.amove && moving) {
+    const was = u.engaged, f = keepFoe(R + RTS.keep) || battleInfFoe(u, R + RTS.atkPlus); u.engaged = !!f; u.rtsFoe = f;
+    if (was && !f && u.dest) u.path = rtsPath(u, u.dest.x, u.dest.y);
+    if (f) { const r = engage(f); if (r.tg && walkFire && u.path && u.path.length) r.go = null; return r; }
+    return { go: u.path[0] };
+  }
+  if (moving) { u.engaged = false; const f = walkFire ? battleInfFoe(u, R) : null; u.rtsFoe = f; return { go: u.path[0], tg: f }; }
+  const h = u.hold || (u.hold = { x: u.x, y: u.y }), f = keepFoe(R + RTS.keep) || battleInfFoe(u, R + RTS.keep); u.engaged = !!f; u.rtsFoe = f;
+  if (f) { if (battleEdgeD(u, f) <= R) return { tg: f }; if (Math.hypot(f.x - h.x, f.y - h.y) < R + RTS.idleLeash) { const dx = f.x - h.x, dy = f.y - h.y, d = Math.hypot(dx, dy) || 1, g = Math.min(RTS.idleLeash, d); return { go: { x: h.x + dx / d * g, y: h.y + dy / d * g } }; } }
+  return Math.hypot(h.x - u.x, h.y - u.y) > 16 ? { go: h } : {};
+}
+function battleEliteMove(e, go, sp, dt) {   // 往 go 走一步（被擋住沿牆滑；卡住 1 秒重新尋路）
+  const dx = go.x - e.x, dy = go.y - e.y, d = Math.hypot(dx, dy); if (d < 3) return false;
+  const st = Math.min(d, sp * dt), nx = e.x + dx / d * st, ny = e.y + dy / d * st, x0 = e.x, y0 = e.y, rr = 20;
+  if (!mapSolidAt(nx, ny, rr)) { e.x = nx; e.y = ny; } else if (!mapSolidAt(nx, e.y, rr)) e.x = nx; else if (!mapSolidAt(e.x, ny, rr)) e.y = ny;
+  if (Math.hypot(e.x - x0, e.y - y0) < st * 0.2) { if ((e.stuckT = (e.stuckT || 0) + dt) > 1) { e.stuckT = 0; e.cpathT = 0; const g = e.dest || e.hold; if (e.path && g) e.path = rtsPath(e, g.x, g.y); } } else e.stuckT = 0;
+  if (Math.abs(dx) > d * 0.2) e.faceLeft = dx < 0; return true;
+}
+const battleAimPt = (u, X) => X.bproxy || battleIsU(X) ? X : battleProxy(u, X);   // 用子彈打建築：瞄碰撞範圍上最近的點
+function battleAoe(o, x, y, r, dmg) {   // 範圍爆炸：o 的敵方地面單位、人形、建築
+  for (const X of battleFoeUnits(o)) { if (X.kind === 'drone') continue; if (Math.hypot(X.x - x, X.y - y) <= r + (X.r || 16)) { if (X.clone) damageClone(X, dmg); else battleHitUnit(X, dmg, X.x - x); } }
+  for (const B of battleBlds) { if (!battleFoe(o, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.hypot(Math.max(0, Math.abs(x - B.x) - T.w / 2), Math.max(0, Math.abs(y - B.y) - T.h / 2)) <= r) battleHit(B, dmg); }
+}
+function battleSpawnElite(id, o, x, y) {
+  const B = BOSSES[id], pk = packOf(B.assets), e = { unit: true, kind: 'elite', eid: id, id, B, owner: o, x, y, r: B.radius, hp: B.hp, maxHp: B.hp, phase: Math.random() * 3, mode: null, mt: 0, pr: 1, atkT: 9, cool: 0, ammo: B.magazine, reloadT: 0, melCd: 0, shCd: 0, ffT: 0, reloads: 0, magsDone: 0, lift: 0, gunAim: 0, vx: 0, vy: 0, faceLeft: false, hold: { x, y }, path: null, T: { armor: B.armor || 0 }, effects: [],
+    def: { id, name: B.name, sprite: pk, preview: true, speed: B.speed, lockRange: B.lockRange, weapon: { magazine: B.magazine } } };
+  battleUnits.push(e); if (o === battleMe()) floatText(x, y - 110, B.name + ' 完成', '#7dff9a'); return e;
+}
+function battleEliteShot(e, from, X, spd, dmg, style) {   // 精英的子彈：我方隊伍的子彈（打到敵方單位、建築由 battleBulletHit 算）
+  const P = battleAimPt(e, X), a = Math.atan2(P.y - from.y, P.x - from.x) + rand(-0.015, 0.015), life = e.B.lockRange * 1.3 / spd;
+  bullets.push({ x: from.x, y: from.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, age: 0, life, r: 4, team: 'p', pdmg: dmg, crit: 0, src: e, bel: e.owner, ...(style || {}) });
+}
+function battleNovaTick(e, dt) {   // 88號超新星機甲：要移動就起飛（0.385 秒）飛過去，停下來降落站穩才開火；近身用匕首突刺；每換彈兩次導彈齊射；受到集中火力開立場盾
+  const B = e.B, m = B.assets.meta, M = B.melee, S = B.special, Sh = B.shield;
+  e.phase += dt; e.mt += dt; e.atkT += dt; e.melCd -= dt; e.shCd -= dt; e.cool -= dt; if (e.ffT > 0) e.ffT -= dt;
+  if (e.reloadT > 0) { e.reloadT -= dt; if (e.reloadT <= 0) { e.reloadT = 0; e.ammo = B.magazine; } }
+  e.dmgWin = (e.dmgWin || []).filter((h) => gameTime - h.t < 1);
+  if (e.shCd <= 0) { const sum = e.dmgWin.reduce((a, h) => a + h.d, 0), big = Math.max(0, ...e.dmgWin.map((h) => h.d)); if (sum > Sh.sum || big > Sh.single) { e.ffT = Sh.time; e.shCd = Sh.cd; floatText(e.x, e.y - 110, '立場盾', '#9fe8ff'); if (!e.mode) { e.mode = 'shield'; e.mt = 0; e.pr = 1; } } }   // 被動：1 秒內受到的傷害（戰局沒有敵方子彈，用實際受到的傷害判斷）
+  if (e.mode === 'shield' && e.mt >= m.pas.dur) e.mode = null;
+  const C = battleCmdPick(e, dt, B.lockRange, false), tg = C.tg;
+  if (e.mode === 'special') {
+    if (!e.fired && e.mt >= S.release) {
+      e.fired = true; const p = novaPt(e, m.pods), X = e.stg && battleLive(e.stg) ? e.stg : tg, P = X ? (battleIsU(X) ? X : battleAimPt(e, X)) : { x: e.x + (e.faceLeft ? -300 : 300), y: e.y };
+      for (let i = 0; i < S.n; i++) { const rr = Math.sqrt(Math.random()) * S.spread, ra = Math.random() * Math.PI * 2; missiles.push({ sx: e.x, sy: e.y, h0: e.y - p.y, hx: p.x - e.x, tx: P.x + Math.cos(ra) * rr, ty: P.y + Math.sin(ra) * rr * 0.85, t: 0, T: rand(S.tMin, S.tMax), r: S.r, dmg: S.dmg, lob: true, peak: S.peak, bown: e.owner }); }
+      burst(p.x, p.y, '#ffd27a', 14); floatText(e.x, e.y - 110, '導彈齊射', '#ffb08a');
+    }
+    if (e.mt >= m.spec.dur) e.mode = null;
+  }
+  if (e.mode === 'melee') {
+    if (e.mt < M.dashTime && e.dashLeft > 0) { const st = Math.min(e.dashLeft, e.dashLen / M.dashTime * dt); e.dashLeft -= st; battleEliteMove(e, { x: e.x + Math.cos(e.dir) * 40, y: e.y + Math.sin(e.dir) * 40 }, st / dt, dt); }
+    if (!e.cut && e.mt >= M.hit) {
+      e.cut = true;
+      for (const X of battleFoeUnits(e.owner)) { if (X.kind === 'drone') continue; const dx = X.x - e.x, dy = X.y - e.y, d = Math.hypot(dx, dy); if (d > M.r + (X.r || 16)) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - e.dir), Math.cos(Math.atan2(dy, dx) - e.dir))); if (da <= M.arc / 2 * Math.PI / 180 || d < (X.r || 16) + e.r) { if (X.clone) damageClone(X, M.dmg); else battleHitUnit(X, M.dmg, dx); } }
+      burst(e.x + Math.cos(e.dir) * 60, e.y + Math.sin(e.dir) * 60, '#e8f4ff', 8);
+    }
+    if (e.mt >= m.mel.dur) { e.mode = null; e.melCd = M.cd; e.pr = 1; }
+  }
+  if (!e.mode && tg && battleIsU(tg) && tg.kind !== 'drone' && e.melCd <= 0) { const d = Math.hypot(tg.x - e.x, tg.y - e.y); if (d <= M.range) { e.mode = 'melee'; e.mt = 0; e.cut = false; e.dir = Math.atan2(tg.y - e.y, tg.x - e.x); e.faceLeft = Math.cos(e.dir) < 0; e.dashLen = d > M.near ? Math.min(M.dash, Math.max(0, d - ((tg.r || 16) + e.r) - 20)) : 0; e.dashLeft = e.dashLen; } }
+  const busy = !!e.mode; e.moving = false;
+  if (!busy) {
+    if (C.go) { e.prUp = true; e.pr = Math.max(0, e.pr - dt / B.land.up); if (e.pr <= 0) { e.moving = battleEliteMove(e, C.go, B.speed * (C.slow ? 0.5 : 1), dt); } }   // 起飛 → 飛過去
+    else { e.prUp = false; e.pr = Math.min(1, e.pr + dt / B.land.down); }
+    if (tg) e.faceLeft = tg.x < e.x;
+  }
+  if (!busy && !C.go && tg && e.pr >= 1 && !(e.reloadT > 0) && e.ammo > 0 && e.cool <= 0) {   // 步槍：站穩才開火
+    const mz = novaPt(e, m.muzzle); battleEliteShot(e, mz, tg, B.bulletSpeed, B.bulletDmg, { elec: true, thruE: true, style: 'energy', thin: 0.7 });
+    burst(mz.x, mz.y, '#8fd8ff', 6); e.atkT = 0; e.cool = B.fireCooldown;
+    { const d = Math.hypot(e.x - cam.x, e.y - cam.y), vol = ENEMY_SFX_VOL * 2 * clamp(1 - (d - 150) / 650, 0, 1); if (vol > 0.02) playShot('RF', vol, 'RF:bnova'); }
+    if (--e.ammo <= 0) { e.reloadT = B.reload; e.reloads++; if (e.reloads % S.afterReloads === 0) { e.mode = 'special'; e.mt = 0; e.fired = false; e.stg = tg; } }
+  }
+}
+function battleMaidTick(e, dt) {   // 狂飆武裝女僕-88：邊移動邊開槍；換彈時隨機加特林掃射／高速移動／不行動；每打完兩匣丟集束手雷
+  const B = e.B, m = B.assets.meta, G = B.gatling, Cl = B.cluster;
+  e.phase += dt; e.atkT += dt; e.mt += dt; e.cool -= dt;
+  if (e.reloadT > 0) { e.reloadT -= dt; if (e.reloadT <= 0) { e.reloadT = 0; e.ammo = B.magazine; } }
+  const C = battleCmdPick(e, dt, B.lockRange, true), tg = C.tg;
+  if (e.mode === 'gatling' && (e.mt >= G.time || !tg)) e.mode = null;
+  if (e.mode === 'dash' && e.mt >= B.dash.time) { e.mode = null; e.liftUp = false; }
+  if (e.mode === 'idle' && !(e.reloadT > 0)) e.mode = null;
+  if (e.mode === 'throw') {
+    if (!e.thrown && e.mt >= Cl.release) { e.thrown = true; const h = maidPt(e, m.throwHand), X = e.stg && battleLive(e.stg) ? e.stg : tg, P = X ? (battleIsU(X) ? X : battleAimPt(e, X)) : { x: e.x + (e.faceLeft ? -250 : 250), y: e.y }; maidFx.push({ kind: 'lob', sx: h.x, sy: e.y, h0: e.y - h.y, tx: P.x, ty: P.y, t: 0, T: Cl.flight, peak: Cl.peak, C: Cl, bown: e.owner }); floatText(e.x, e.y - 100, '集束手雷', '#ffb08a'); }
+    if (e.mt >= m.throw.dur) e.mode = null;
+  }
+  if (e.mode !== 'throw') { if (tg) e.faceLeft = tg.x < e.x; else if (Math.abs(e.vx) > 30) e.faceLeft = e.vx < 0; }
+  const up = e.mode === 'dash'; e.liftUp = up; e.lift = clamp((e.lift || 0) + (up ? 1 : -1) * dt / B.dash.liftTime, 0, 1);
+  let want = 0, dx = 0, dy = 0;
+  if (C.go && e.mode !== 'throw' && e.mode !== 'idle') { dx = C.go.x - e.x; dy = C.go.y - e.y; const d = Math.hypot(dx, dy); want = d < 8 ? 0 : Math.min(e.mode === 'dash' ? B.dash.speed : e.mode === 'gatling' ? G.speed : B.speed * (C.slow ? 0.5 : 1), d * 4); }
+  const dl = Math.hypot(dx, dy) || 1, wvx = want ? dx / dl * want : 0, wvy = want ? dy / dl * want : 0, k = Math.min(1, B.accel * dt / Math.max(1, Math.hypot(wvx - e.vx, wvy - e.vy)));
+  e.vx += (wvx - e.vx) * k; e.vy += (wvy - e.vy) * k;
+  e.moving = Math.hypot(e.vx, e.vy) > 30; if (e.moving) { const sp = Math.hypot(e.vx, e.vy); battleEliteMove(e, { x: e.x + e.vx / sp * 40, y: e.y + e.vy / sp * 40 }, sp, dt); }
+  if (tg && !(e.reloadT > 0) && e.ammo > 0 && e.cool <= 0 && !e.mode && !(e.lift > 0)) {   // 步槍（電漿、穿透）
+    const mz = maidPt(e, m.muzzle); battleEliteShot(e, mz, tg, B.bulletSpeed, B.bulletDmg, { style: 'plasma', thin: 0.55, thruE: true }); burst(mz.x, mz.y, '#9fe8ff', 5);
+    e.atkT = 0; e.cool = B.fireCooldown;
+    { const d = Math.hypot(e.x - cam.x, e.y - cam.y), vol = ENEMY_SFX_VOL * 2 * clamp(1 - (d - 150) / 650, 0, 1); if (vol > 0.02) playShot('RF', vol, 'RF:bm88'); }
+    if (--e.ammo <= 0) {
+      e.reloadT = B.reload; e.magsDone++;
+      if (e.magsDone % Cl.afterMags === 0) { e.mode = 'throw'; e.mt = 0; e.thrown = false; e.stg = tg; e.vx *= 0.3; e.vy *= 0.3; }
+      else { const r = Math.random(), O = B.onReload; e.mode = r < O.gatling ? 'gatling' : r < O.gatling + O.dash ? 'dash' : 'idle'; e.mt = 0; floatText(e.x, e.y - 100, e.mode === 'gatling' ? '加特林掃射' : e.mode === 'dash' ? '高速移動' : '待機', e.mode === 'idle' ? '#cfd8dc' : '#ffb08a'); }
+    }
+  }
+  const f = maidSeq(e), gp = maidGunPose(e, { ...f });
+  if (e.mode === 'gatling' && tg) {   // 加特林：轉向瞄準（有射界上限），持續掃射
+    const P = battleIsU(tg) ? tg : battleAimPt(e, tg), side = e.faceLeft ? -1 : 1, base = (m[f.k + 'Gun'][f.i] || [0, 0, 0])[2] * Math.PI / 180;
+    const la = clamp(Math.atan2(P.y - gp.piv.y, (P.x - gp.piv.x) * side) - base, -G.maxAim * Math.PI / 180, G.maxAim * Math.PI / 180);
+    e.gunAim += clamp(la - e.gunAim, -G.turn * dt, G.turn * dt); e.gatCool = (e.gatCool || 0) - dt;
+    if (e.gatCool <= 0 && e.mt > 0.25) {
+      e.gatCool += 1 / G.rate; const g2 = maidGunPose(e, f), wa = Math.atan2(Math.sin(g2.a), Math.cos(g2.a) * g2.side) + rand(-G.spread, G.spread);
+      bullets.push({ x: g2.muz.x, y: g2.muz.y, vx: Math.cos(wa) * G.bulletSpeed, vy: Math.sin(wa) * G.bulletSpeed, age: 0, life: B.lockRange * 1.3 / G.bulletSpeed, r: 3.5, team: 'p', pdmg: G.dmg, crit: 0, src: e, bel: e.owner }); burst(g2.muz.x, g2.muz.y, '#ffd27a', 2);
+      const d = Math.hypot(e.x - cam.x, e.y - cam.y), vol = ENEMY_SFX_VOL * 1.6 * clamp(1 - (d - 150) / 650, 0, 1); if (vol > 0.02) playShot('MG', vol, 'MG:bm88');
+    }
+  } else { e.gunAim += clamp(-e.gunAim, -G.turn * dt, G.turn * dt); e.gatCool = 0; }
+}
+const battleEliteTick = (e, dt) => (e.eid === 'nova' ? battleNovaTick : battleMaidTick)(e, dt);
+function battleDrawElite(e) {   // 用原本的動畫；腳下的圈＝玩家顏色（選取中＝綠色）、一般的血條
+  const col = battleSel.includes(e) || rtsSel.includes(e) ? 'rgba(120,255,150,0.95)' : battleEco[e.owner].colHex, g0 = drawBossGround;
+  drawBossGround = (o, q, sw, sh) => { ground(q, o.x, o.y); ctx.fillStyle = 'rgba(4,18,26,0.4)'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 6, sw, sh, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r * 0.9, 0, 0, Math.PI * 2); ctx.stroke(); };
+  try { (e.eid === 'nova' ? drawNova : drawMaid88)(e); } finally { drawBossGround = g0; }
+  if (e.hp < e.maxHp) { const q = proj(e.x, e.y); upright(q, e.x, e.y); const w = 64, k = Math.max(0, e.hp) / e.maxHp, y = e.y - (e.eid === 'nova' ? 128 : 118) - (e.lift || 0) * 20; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 7); ctx.fillStyle = battleEco[e.owner].ai ? '#ff6b6b' : '#7ee08a'; ctx.fillRect(e.x - w / 2, y, w * k, 5); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 一般的血條（不用精英的大血條）
+}
+// 重裝小隊：指令跟人形一樣；要移動先解除部署，停下來就部署，部署好才開火（射程內最近的敵人）；開火、技能、砲彈都用原本的小隊程式，「敵人」換成戰局的敵方單位、建築
+function battleSqFoes(u) {
+  const L = battleUnits.filter((X) => X.kind !== 'drone' && battleFoe(u.owner, X.owner));
+  for (const B of battleBlds) if (battleFoe(u.owner, B.owner) && Math.abs(B.x - u.x) < 2400 && Math.abs(B.y - u.y) < 2400) L.push(battleProxy(u, B));
+  return L;
+}
+function battleHitE(e, dmg, color, small, crit) {   // 替換 hitEnemy：打戰局的敵人
+  const c = Math.random() < (crit || 0), v = dmg * (c ? 1.5 : 1);
+  if (e.bproxy) battleHit(e.bref, v); else if (e.unit) battleHitUnit(e, v, 0);
+  if (c && !small) floatText(e.x, e.y - 40, '暴擊', '#ff4d4d'); hitEnemy.lastCrit = c; return v;
+}
+function battleSwapIn(u) { const S = { en: enemies, he: hitEnemy, ke: killEnemy }; enemies = battleSqFoes(u); hitEnemy = battleHitE; hitEnemy.lastCrit = false; killEnemy = () => {}; return S; }
+function battleSwapOut(S) { enemies = S.en; hitEnemy = S.he; killEnemy = S.ke; }
+function battleSqTick(u, dt) {
+  const D = u.def, Q = SQUAD[D.id], pb = protoPb(u), S = battleSwapIn(u);
+  try {
+    u.invT = Math.max(0, (u.invT || 0) - dt); u.cool = Math.max(0, (u.cool || 0) - dt); u.skillCd = Math.max(0, (u.skillCd || 0) - dt); u.shot = Math.max(0, (u.shot || 0) - dt);
+    tickEffects(u, dt);
+    if (u.stunT > 0) { u.stunT -= dt; u.moving = false; return; }
+    if (u.reload > 0) { u.reload -= dt; if (u.reload <= 0) { u.reload = 0; u.ammo = D.weapon.magazine; } }
+    else if (u.ammo <= 0 && !(pb.srl > 0)) u.reload = reloadOf(u, D);
+    u.moving = false;
+    const R = sqLR(u), C = battleCmdPick(u, dt, R, false), deployed = (pb.dep || 0) >= 1 && !pb.depDir;
+    if (C.go) {   // 要走：先解除部署
+      if ((pb.dep || 0) > 0 || pb.depDir) { if (pb.depDir >= 0) squadToggleDeploy(u); }
+      else { const dx = C.go.x - u.x, dy = C.go.y - u.y, d = Math.hypot(dx, dy) || 1, st = Math.min(d, D.speed * (C.slow ? 0.5 : 1) * dt), x0 = u.x, y0 = u.y; moveWithCover(u, dx / d * st, dy / d * st); keepInMap(u); u.moving = true; u.moveAngle = u.angle = Math.atan2(dy, dx); if (Math.abs(dx) > 1) u.faceLeft = dx < 0;
+        if (Math.hypot(u.x - x0, u.y - y0) < st * 0.2) { if ((u.stuckT = (u.stuckT || 0) + dt) > 1) { u.stuckT = 0; u.cpathT = 0; const g = u.dest || u.hold; if (u.path && g) u.path = rtsPath(u, g.x, g.y); } } else u.stuckT = 0; }
+    } else {
+      if (!deployed && !pb.depDir && !((pb.dep || 0) >= 1)) squadToggleDeploy(u);   // 停下來：部署
+      const tg = C.tg && !(C.tg.kind === 'drone') ? battleAimPt(u, C.tg) : null;
+      u.aiTgt = tg; u.tvx = u.tvy = 0;
+      if (tg && deployed) {
+        u.angle = Math.atan2(tg.y - u.y, tg.x - u.x);
+        if (u.rtsAuto !== false && u.skillCd <= 0 && !Q.skillTbd) { if (Q.superShots) squadMain(u); else if (Q.kind === 'lob') { if (!(pb.burstN > 0) && !(pb.srl > 0)) { pb.aiming = true; squadShoot(u); } } else squadMain(u); }
+        if (u.cool <= 0 && squadShoot(u)) u.cool = D.weapon.cooldown;
+      }
+    }
+    squadTick(u, dt);
+    u.prone = (pb.dep || 0) >= 1 ? 1 : 0; u.curSpeed = u.moving ? D.speed : 0;
+  } finally { battleSwapOut(S); }
+}
 function battleDrawInf(u) {   // 小兵：NPC 的圖；腳下的圈＝玩家顏色（選取中＝綠色）
   u.ringCol = battleSel.includes(u) ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex; u.barCol = battleEco[u.owner].ai ? '#ff6b6b' : '#7ee08a';
   drawNpc(u);
@@ -19456,6 +19660,7 @@ function battleCmdDrones(sx, sy) {
 }
 function battleDrawUnitShadows() {   // 影子＋陣營色圈（選取中＝綠色粗圈）
   for (const u of battleUnits) { const q = proj(u.x, u.y); if (!onScreen(q, 200)) continue; ground(q, u.x, u.y);
+    if (u.kind === 'elite') continue;
     if (u.kind === 'inf') { const tgt = u.atk || u.hold; if (battleSel.includes(u) && tgt) { ctx.setLineDash([6, 8]); ctx.strokeStyle = u.atk ? 'rgba(255,110,100,0.5)' : 'rgba(120,255,150,0.4)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke(); ctx.setLineDash([]); } continue; }   // 小兵：圈畫在 drawNpc 裡，這裡只畫移動／攻擊線
     ctx.fillStyle = 'rgba(5,12,16,0.35)'; ctx.beginPath(); ctx.ellipse(u.x, u.y, 48, 22, 0, 0, Math.PI * 2); ctx.fill();
     const sel = battleSel.includes(u); ctx.strokeStyle = sel ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex; ctx.globalAlpha = sel ? 1 : 0.7; ctx.lineWidth = sel ? 3 : 2; ctx.beginPath(); ctx.ellipse(u.x, u.y, 54, 26, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
@@ -19483,7 +19688,7 @@ function battleDrawUnits() {   // 無人機（浮空，畫在建築上面）＋�
   const I = imgs.bld || {}, t = performance.now() / 1000;
   battleDrawRepairBeams(t);
   for (const u of battleUnits) {
-    if (u.kind === 'inf') continue;   // 小兵跟地上的東西一起排前後
+    if (u.kind === 'inf' || u.kind === 'elite') continue;   // 小兵、精英跟地上的東西一起排前後
     const U = BATTLE_UNIT[u.kind], q = proj(u.x, u.y); if (!onScreen(q, 300)) continue;
     const alt = (u.altNow || U.alt) + Math.sin(u.bob) * 6, im = I[battleImgKey(u.kind, battleEco[u.owner].fac, battleEco[u.owner].col)];
     if (u.scan && u.site) {   // 掃描光：從機腹鏡頭打到工地，一條掃描線在建築上來回掃
@@ -19540,7 +19745,7 @@ function drawBattleBld(o) {   // 建築圖（底部對齊碰撞範圍前緣）�
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 let rtsPatrolPick = false, rtsSel = [], rtsBox = null, rtsMarks = [], rtsPtr = new Map(), rtsPan = null, rtsGrid = null, rtsLastTap = null, rtsPanT = 0, rtsPanKey = '';
-const rtsUnits = () => { const L = clones.filter((c) => c.rts && !c.rtsLead && c.hp > 0); if (selectedLevel === 'battle') for (const u of battleUnits) if (u.kind === 'inf' && u.owner === battleMe()) L.push(u); return L; };   // 可以選的單位＝本體（擴編人形跟著本體）；戰局：自己的小兵也是戰鬥單位，操作跟人形一樣
+const rtsUnits = () => { const L = clones.filter((c) => c.rts && !c.rtsLead && c.hp > 0); if (selectedLevel === 'battle') for (const u of battleUnits) if ((u.kind === 'inf' || u.kind === 'elite') && u.owner === battleMe()) L.push(u); return L; };   // 可以選的單位＝本體（擴編人形跟著本體）；戰局：自己的小兵也是戰鬥單位，操作跟人形一樣
 // 開局前先抽好名單（選的人形＋隨機 6 個），素材在 startGame 的載入階段一起下載（packsFor／rtsLoad），進場後不再載入任何東西
 let rtsRoster = [];
 function rtsPickRoster() {
@@ -19898,7 +20103,7 @@ function rtsPanel() {
   const sel = rtsSel, all = rtsUnits(), groups = new Map();
   for (const u of sel) { const g = groups.get(u.def) || []; g.push(u); groups.set(u.def, g); }
   $('rtsDesel').disabled = !sel.length && !battleSel.length && !battleSelB;
-  { const noDoll = bat && !sel.length, onlyInf = sel.length && sel.every((u) => u.kind === 'inf'); $('rtsGroups').hidden = noDoll; $('rtsPatrolBtn').parentElement.hidden = noDoll; $('rtsEco').hidden = bat; $('rtsAuto').hidden = $('rtsExp').hidden = !!onlyInf; }   // 只選小兵：沒有技能自動、擴編
+  { const noDoll = bat && !sel.length, onlyInf = sel.length && sel.every((u) => !u.clone); $('rtsGroups').hidden = noDoll; $('rtsPatrolBtn').parentElement.hidden = noDoll; $('rtsEco').hidden = bat; $('rtsAuto').hidden = !!onlyInf; $('rtsExp').hidden = !!(sel.length && sel.every((u) => !u.clone || u.bsq)); }   // 只選小兵、精英：沒有技能自動；重裝小隊不能擴編   // 只選小兵：沒有技能自動、擴編
   if (!sel.length) rtsPatrolPick = false;
   el.classList.toggle('multi', groups.size > 1);
   const key = [...groups].map(([D, g]) => D.id + ':' + g.length).join(',');
@@ -19906,7 +20111,7 @@ function rtsPanel() {
     rtsPanKey = key; const box = $('rtsGroups'); box.textContent = '';
     for (const [D, g] of groups) {
       const b = document.createElement('button'); b.className = 'rts-grp'; b.title = '只選取 ' + D.name;
-      const im = document.createElement('img'); im.alt = ''; const src = D.assets ? previewOf(D) : battleNpcPreview(D); if (src) im.src = src;
+      const im = document.createElement('img'); im.alt = ''; const src = D.squad || D.preview ? battleCropPreview(D) : D.assets ? previewOf(D) : battleNpcPreview(D); if (src) im.src = src;   // 小兵、重裝小隊、精英：用動畫的一張
       const t = document.createElement('span'); t.textContent = D.name; const k = document.createElement('em'); k.textContent = '×' + g.length;
       b.append(im, k, t); tapBtn(b, () => { rtsSel = rtsSel.filter((u) => u.def === D); rtsPanel(); }); box.append(b);
     }
@@ -19921,12 +20126,12 @@ function rtsPanel() {
   } else if (bat && battleSelB && !sel.length) {   // 戰局：選取的建築＝顯示它的資訊與功能
     const B = battleSelB, T = BATTLE_BLD[B.kind], nm = B.lv === 2 && T.up ? T.up.name : T.name;
     rows.push(['', nm + (battleDone(B) ? '' : '（施工中 ' + Math.floor((B.prog || 0) * 100) + '%）')], ['生命', Math.ceil(B.hp) + ' / ' + B.maxHp, B.hp / B.maxHp]);
-    const hqq = B.queue && B.queue.length; if (hqq) { const q0 = B.queue[0], U0 = BATTLE_UNIT[battleQK(q0)]; rows.push(['生產中', (q0.startsWith('doll:') ? BATTLE_CLS[CHARACTERS[q0.slice(5)].weapon.class] : U0.name) + '（' + Math.ceil(U0.buildT - (B.qT || 0)) + ' 秒）' + (B.queue.length > 1 ? '，之後還有 ' + (B.queue.length - 1) + ' 個' : '')]); }
+    const hqq = B.queue && B.queue.length; if (hqq) { const q0 = B.queue[0], U0 = battleQU(q0); rows.push(['生產中', (q0.startsWith('doll:') ? BATTLE_CLS[CHARACTERS[q0.slice(5)].weapon.class] : q0.startsWith('sq:') ? '重裝小隊 ' + CHARACTERS[q0.slice(3)].name : U0.name) + '（' + Math.ceil(U0.buildT - (B.qT || 0)) + ' 秒）' + (B.queue.length > 1 ? '，之後還有 ' + (B.queue.length - 1) + ' 個' : '')]); }
   } else if (!sel.length) { if (!bat) rows.push(['', '點單位或拖曳框選']); }
   else if (groups.size === 1) {   // 選取不同人形：只顯示有哪些單位；同一種才顯示狀態
     const hp = sel.reduce((s, u) => s + Math.max(0, u.hp), 0), mh = sel.reduce((s, u) => s + u.maxHp, 0), sh = sel.reduce((s, u) => s + (u.shield || 0), 0);
     rows.push(['生命', Math.ceil(hp) + ' / ' + Math.round(mh) + (sh > 0 ? '（護盾 ' + Math.round(sh) + '）' : ''), hp / mh]);
-    if (sel.length === 1 && sel[0].kind === 'inf') { const u = sel[0], D = u.def; rows.push(['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['彈藥', u.reloadT > 0 ? '換彈中 ' + u.reloadT.toFixed(1) + ' 秒' : u.ammo + ' / ' + D.weapon.magazine]); }   // 小兵：沒有技能、擴編
+    if (sel.length === 1 && (sel[0].kind === 'inf' || sel[0].kind === 'elite')) { const u = sel[0], D = u.def; rows.push(['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['彈藥', u.reloadT > 0 ? '換彈中 ' + u.reloadT.toFixed(1) + ' 秒' : u.ammo + ' / ' + D.weapon.magazine]); }   // 小兵：沒有技能、擴編
     else if (sel.length === 1) {
       const u = sel[0], D = u.def, sk = D.skill;
       rows.push(['護甲', D.armor ? D.armor.value : 0, null, 1], ['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['射程', Math.round(vsRange(D)), null, 1]);
@@ -19946,7 +20151,7 @@ function rtsPanel() {
     if (f != null) { const bar = document.createElement('i'); bar.style.setProperty('--f', clamp(f, 0, 1)); bar.className = f < 0.35 ? 'low' : ''; r.append(bar); }
     info.append(r);
   }
-  const on = sel.filter((u) => u.kind !== 'inf' && u.rtsAuto !== false).length, nDoll = sel.filter((u) => u.kind !== 'inf').length, A = $('rtsAuto');
+  const on = sel.filter((u) => u.clone && u.rtsAuto !== false).length, nDoll = sel.filter((u) => u.clone).length, A = $('rtsAuto');
   A.disabled = !nDoll; A.classList.toggle('on', !!nDoll && on === nDoll); A.classList.toggle('mix', on > 0 && on < nDoll);
   $('rtsAutoV').textContent = !nDoll ? '—' : on === nDoll ? '開' : on ? '部分' : '關';
   $('rtsExpV').textContent = '零件 ' + RTS.expandCost;
@@ -19956,9 +20161,9 @@ function rtsPanel() {
   { const ub = $('rtsUp'), B = battleSelB && battleSelB.hp > 0 && battleBlds.includes(battleSelB) ? battleSelB : (battleSelB = null); ub.hidden = !(B && BATTLE_BLD[B.kind].up); if (B && BATTLE_BLD[B.kind].up) { const U = BATTLE_BLD[B.kind].up; ub.innerHTML = B.lv === 2 ? '已是' + U.name + '<small>' + (U.partsIncome ? '每秒 +' + U.partsIncome + ' 零件' : '已解鎖 ' + U.classes.map((c) => BATTLE_CLS[c]).join('、')) + '</small>' : B.upT != null ? '升級中<small>剩 ' + Math.ceil(U.t - B.upT) + ' 秒</small>' : '升級成' + U.name + '<small>資金 ' + U.cost + '・' + U.t + ' 秒</small>'; ub.disabled = B.lv === 2 || B.upT != null || !battleDone(B) || !E || E.money < U.cost; }
     $('rtsDoll').hidden = true; }   // 選到可升級的建築：升級按鈕；人形工廠另外顯示可生產的種類
   $('rtsEco').textContent = E ? '資金 ' + Math.floor(E.money) + '（每秒 +' + battleIncome(me) + '）　零件 ' + Math.floor(E.parts) + '（每秒 +' + pin + '）　無人機 ' + nd + (hq0 && hq0.queue && hq0.queue.length ? '（生產中 ' + hq0.queue.length + '，' + Math.ceil(BATTLE_UNIT.drone.buildT - (hq0.qT || 0)) + ' 秒）' : '') + (battlePlace ? '　點地面放「' + BATTLE_BLD[battlePlace].name + '」（再按一次取消）' : '') : '';
-  const showBld = !!(battleSel.some((u) => u.kind === 'drone') || battlePlace), showDrone = !!(battleSelB && battleSelB.kind === 'hq'), PB0 = battleSelB && battleSelB.kind === 'doll' && battleSelB.owner === me && battleDone(battleSelB) ? battleSelB : null;
-  $('rtsBuild').hidden = !(showBld || showDrone || PB0);
-  for (const b of $('rtsBuild').children) { if (b.dataset.c) { const c = b.dataset.c, T = BATTLE_BLD.doll; b.hidden = !PB0 || !(T.classes.includes(c) || (PB0.lv === 2 && T.up.classes.includes(c))); if (!b.hidden) { const n = (PB0.queue || []).filter((q) => CHARACTERS[q.slice(5)].weapon.class === c).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !E || E.money < BATTLE_UNIT.doll.cost; } continue; } if (b.dataset.u) { const U = BATTLE_UNIT[b.dataset.u]; b.hidden = !showDrone || !!(U.faction && (!E || E.fac !== U.faction)); b.disabled = !E || !E.alive || E.money < U.cost; continue; } if (!showBld) { b.hidden = true; continue; } const k = b.dataset.k === 'turret' && me != null ? battleTurretKind(me) : b.dataset.k, T = BATTLE_BLD[k]; b.hidden = !!(T.faction && (!E || E.fac !== T.faction)); if (b.dataset.shown !== k) { b.dataset.shown = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + (T.parts ? '＋零件 ' + T.parts : '') + '</small>'; } b.disabled = !E || !E.alive || (E.money < T.cost || E.parts < (T.parts || 0)) && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }   // 勢力專屬建築（人形工廠）：別的勢力不顯示   // 指揮中心：無人機；格里芬另外可以生產小兵
+  const showBld = !!(battleSel.some((u) => u.kind === 'drone') || battlePlace), showDrone = !!(battleSelB && battleSelB.kind === 'hq'), PB0 = battleSelB && battleSelB.kind === 'doll' && battleSelB.owner === me && battleDone(battleSelB) ? battleSelB : null, MB0 = battleSelB && battleSelB.kind === 'mech' && battleSelB.owner === me && battleDone(battleSelB) && E && E.fac === 'griffin' ? battleSelB : null;
+  $('rtsBuild').hidden = !(showBld || showDrone || PB0 || MB0);
+  for (const b of $('rtsBuild').children) { if (b.dataset.m) { const k = b.dataset.m; b.hidden = !MB0; if (MB0) { const n = (MB0.queue || []).filter((q) => (k === 'hsq' ? q.startsWith('sq:') : q === 'elite:' + k)).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !E || E.money < BATTLE_MECH[k].cost; } continue; } if (b.dataset.c) { const c = b.dataset.c, T = BATTLE_BLD.doll; b.hidden = !PB0 || !(T.classes.includes(c) || (PB0.lv === 2 && T.up.classes.includes(c))); if (!b.hidden) { const n = (PB0.queue || []).filter((q) => CHARACTERS[q.slice(5)].weapon.class === c).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !E || E.money < BATTLE_UNIT.doll.cost; } continue; } if (b.dataset.u) { const U = BATTLE_UNIT[b.dataset.u]; b.hidden = !showDrone || !!(U.faction && (!E || E.fac !== U.faction)); b.disabled = !E || !E.alive || E.money < U.cost; continue; } if (!showBld) { b.hidden = true; continue; } const k = b.dataset.k === 'turret' && me != null ? battleTurretKind(me) : b.dataset.k, T = BATTLE_BLD[k]; b.hidden = !!(T.faction && (!E || E.fac !== T.faction)); if (b.dataset.shown !== k) { b.dataset.shown = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + (T.parts ? '＋零件 ' + T.parts : '') + '</small>'; } b.disabled = !E || !E.alive || (E.money < T.cost || E.parts < (T.parts || 0)) && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }   // 勢力專屬建築（人形工廠）：別的勢力不顯示   // 指揮中心：無人機；格里芬另外可以生產小兵
 }
 function rtsResPanel(on) {   // 戰局右上角：資金、零件、無人機數量（＋指揮中心生產中）
   const el = $('rtsRes'); if (!el) return; if (el.hidden === on) el.hidden = !on; if (!on) return;
@@ -19973,7 +20178,8 @@ function rtsPanelInit() {
   { const U = BATTLE_UNIT.drone, b = document.createElement('button'); b.type = 'button'; b.dataset.u = 'drone'; b.innerHTML = U.name + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '在指揮中心生產；建築要有無人機在旁邊才會施工（最多 3 台一起加快）'; tapBtn(b, () => { const me = battleMe(), err = battleQueue(me, 'drone'); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }
   { const U = BATTLE_UNIT.inf, b = document.createElement('button'); b.type = 'button'; b.dataset.u = 'inf'; b.innerHTML = U.name + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '隨機一個一般 NPC 人形（不含機槍、霰彈槍）'; tapBtn(b, () => { const err = battleQueue(battleMe(), 'inf'); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }
   for (const c of ['HG', 'SMG', 'RF', 'AR', 'MG', 'SG']) { const U = BATTLE_UNIT.doll, b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.innerHTML = BATTLE_CLS[c] + '<em></em><small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '隨機一個' + BATTLE_CLS[c] + '人形（非王牌，可以重複）'; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleDollOrder(B, c); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 人形工廠：選槍種生產
-  for (const k of ['extractor', 'turret', 'parts', 'doll', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; battlePlace = battlePlace === kk ? null : kk; rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
+  for (const k of ['nova', 'maid88', 'hsq']) { const U = BATTLE_MECH[k], b = document.createElement('button'); b.type = 'button'; b.dataset.m = k; b.innerHTML = U.name + '<em></em><small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = k === 'hsq' ? '隨機一種重裝小隊' : U.name; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleMechOrder(B, k); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 綜合機甲工廠（格里芬）
+  for (const k of ['extractor', 'turret', 'parts', 'doll', 'mech', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; battlePlace = battlePlace === kk ? null : kk; rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
   tapBtn($('rtsUp'), () => { if (!battleSelB) return; const err = battleUpgrade(battleSelB); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); });
   tapBtn($('rtsDesel'), () => { rtsSel = []; battleSel = []; battleSelB = null; rtsPanel(); });
   tapBtn($('rtsAuto'), () => { if (!rtsSel.length) return; const all = rtsSel.every((u) => u.rtsAuto !== false); for (const u of rtsSel) u.rtsAuto = !all; rtsPanel(); });   // 全部開著 → 全部關；否則全部開
@@ -23874,10 +24080,10 @@ function updateMaidFx(dt) {
     if (f.kind === 'lob') {
       if (f.t < f.T) continue;
       maidFx.splice(i, 1); const C = f.C; burst(f.tx, f.ty, '#ffd27a', 10);
-      for (let j = 0; j < C.n; j++) { const rr = Math.sqrt(Math.random()) * C.r, ra = Math.random() * Math.PI * 2; maidFx.push({ kind: 'sub', x: f.tx + Math.cos(ra) * rr, y: f.ty + Math.sin(ra) * rr * 0.85, t: -j * C.gap - 0.25, r: C.br, dmg: C.dmg }); }
+      for (let j = 0; j < C.n; j++) { const rr = Math.sqrt(Math.random()) * C.r, ra = Math.random() * Math.PI * 2; maidFx.push({ kind: 'sub', x: f.tx + Math.cos(ra) * rr, y: f.ty + Math.sin(ra) * rr * 0.85, t: -j * C.gap - 0.25, r: C.br, dmg: C.dmg, bown: f.bown }); }
       continue;
     }
-    if (f.kind === 'sub' && f.t >= 0) { maidFx.splice(i, 1); maidBlast(f.x, f.y, f.r, f.dmg); }
+    if (f.kind === 'sub' && f.t >= 0) { maidFx.splice(i, 1); if (f.bown != null) { battleAoe(f.bown, f.x, f.y, f.r, f.dmg); blasts.push({ x: f.x, y: f.y, r: f.r, life: 0.4, max: 0.4, level: 0 }); burst(f.x, f.y, '#ff6b3d', 9); burst(f.x, f.y, '#ffb347', 6); sfx.boom(); } else maidBlast(f.x, f.y, f.r, f.dmg); }   // 戰局：我方女僕的集束手雷
   }
 }
 function drawMaidFx() {
@@ -28320,6 +28526,7 @@ function updateMissiles(dt) {
       ms.tx = ms.x; ms.ty = ms.y;
     } else if (ms.t < ms.T) continue;
     missiles.splice(i, 1);
+    if (ms.bown != null) { battleAoe(ms.bown, ms.tx, ms.ty, ms.r, ms.dmg); blasts.push({ x: ms.tx, y: ms.ty, r: ms.r, life: 0.4, max: 0.4, level: 0 }); burst(ms.tx, ms.ty, '#ff6b3d', 10); burst(ms.tx, ms.ty, '#ffb347', 6); sfx.boom(); continue; }   // 戰局：我方 88 號超新星機甲的導彈
     if (ms.team === 'p') { if (ms.foe) foeDo(() => vehBlast(ms.tx, ms.ty, ms.am)); else vehBlast(ms.tx, ms.ty, ms.am); continue; }   // 演習敵方坦克的火箭：炸我方   // 我方火箭（KV-2）：炸敵人
     if (ms.sayeSmoke) { const P = ms.sayeSmoke; sayeFx.smokes.push({ x: ms.tx, y: ms.ty, r: P.smokeR, life: P.life, t: 0, seed: Math.random() * 6 }); burst(ms.tx, ms.ty, '#cfd8dc', 16); continue; }   // 紗耶的煙霧彈
     if (ms.smoke) { smokes.push({ x: ms.tx, y: ms.ty, r: ms.smoke.r, life: ms.smoke.life, t: 0, eff: ms.smoke.eff, seed: Math.random() * 6 }); burst(ms.tx, ms.ty, '#cfd8dc', 14); continue; }   // 干擾煙霧彈
@@ -30006,7 +30213,7 @@ function draw(t) {
   for (const e of enemies) if (e.boss && !e.B.ai) drawBossTargets(e);
   drawNpcCorpses();   // 倒下的敵對 NPC（訓練場）：畫在地上，其他角色會蓋過去
   if (rtsOn()) { battleDrawUnitShadows(); rtsDrawGround(); battleDrawPlace(); }   // 戰局（RTS）：資源點（蓋在地面層最上面）、選取圈、移動標記、放建築的預覽
-  const actors = [...mapActors(), ...(isTrain() || drillMode ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() || drillMode ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...(rtsOn() ? battleUnits.filter((u) => u.kind === 'inf').map((it) => ({ it, k: 'BI' })) : []), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(drillMode ? drillTanks.filter((V) => V.rider !== player).map((it) => ({ it, k: 'V' })) : []), ...(player && state !== 'menu' ? [...(!vsDead() && !rtsOn() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
+  const actors = [...mapActors(), ...(isTrain() || drillMode ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() || drillMode ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...(rtsOn() ? battleUnits.filter((u) => u.kind === 'inf' || u.kind === 'elite').map((it) => ({ it, k: it.kind === 'elite' ? 'BE' : 'BI' })) : []), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(drillMode ? drillTanks.filter((V) => V.rider !== player).map((it) => ({ it, k: 'V' })) : []), ...(player && state !== 'menu' ? [...(!vsDead() && !rtsOn() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
   drawLater = []; drawMiniBossLater = [];
   const occP = occPlayerRect();
   for (const { it, k } of actors) {
@@ -30029,6 +30236,7 @@ function draw(t) {
     if (!onScreen(q, 120 * q.k)) continue;
     if (k === 'e' && (it.stunT > 0 || it.marked || it.atkDownT > 0 || it.jhT > 0 || it.wdT > 0 || it.avT > 0 || preyN(it) || gameTime < (it.mstU || 0) || it.skullT > 0 || (player && it === player.savPrey))) drawLater.push(it);   // 沙維奇99型的獵物標記
     if (k === 'BI') { battleDrawInf(it); continue; }   // 戰局的小兵
+    if (k === 'BE') { battleDrawElite(it); continue; }   // 戰局的精英機甲
     if (k === 'e' && it.dummy) { drawDummy(it); continue; }
     if (k === 'e' && it.npcFoe) { if (it.ride) continue; drawNpc(it); continue; }
     if (it.fighter) { drawFighter(it); continue; }
