@@ -184,6 +184,8 @@ body:not(.touch) .only-touch{display:none}
 
 /* Touch controls */
 #touchui{position:fixed;inset:0;z-index:6;pointer-events:none}
+#rtsRes{position:fixed;z-index:7;padding:6px 10px;border-radius:10px;background:#0a1418e0;border:1px solid #2e4a3c;font:700 13px system-ui,sans-serif;color:#e6ffe9;text-align:right;line-height:1.5;pointer-events:none;white-space:nowrap}
+#rtsRes b{color:#ffd36a;font-weight:800}#rtsRes i{font-style:normal;color:#8fd0ff}#rtsRes small{display:block;color:#8dff9f;font-size:12px}
 #rtsPanel{position:fixed;z-index:7;width:172px;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:10px;background:#0a1418e0;border:1px solid #2e4a3c;overflow:auto;font:600 12px system-ui,sans-serif;color:#d6f5dc;user-select:none;-webkit-user-select:none}   /* 戰局（RTS）：單位面板（參考鐵鏽戰爭） */
 #rtsPanel button{font:inherit;color:#8dff9f;background:#1a2622;border:1px solid #3a5446;border-radius:6px;padding:6px 6px;cursor:pointer;touch-action:manipulation}
 #rtsPanel button:disabled{color:#6d7d74;cursor:default;opacity:.75}
@@ -505,6 +507,7 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
 
 <div id="stage"><canvas id="game" aria-label="人形訓練場遊戲畫面"></canvas></div>
 
+<div id="rtsRes" hidden></div>
 <div id="rtsPanel" hidden>
   <div id="rtsEco"></div>
   <div class="rts-btns" id="rtsBuild"></div>
@@ -14751,7 +14754,7 @@ function syncGodBtn() { const g = $('godBtn'); if (!g) return; if (!g.hidden) g.
 function setState(s) {
   if (s !== 'play') typStopAll();   // 離開遊戲畫面／暫停：激光音效停止
   state = s; syncGodBtn();
-  if (s !== 'play' && s !== 'pause') $('rtsPanel').hidden = true;   // 戰局（RTS）的單位面板
+  if (s !== 'play' && s !== 'pause') { $('rtsPanel').hidden = true; $('rtsRes').hidden = true; }   // 戰局（RTS）的單位面板
   menu.hidden = s !== 'menu'; pauseEl.hidden = s !== 'pause'; overEl.hidden = s !== 'over';
   hud.hidden = !(s === 'play' || s === 'pause'); touchui.hidden = !(s === 'play');
   canvas.style.cursor = (s === 'play' && !isTouch()) ? 'none' : 'default';
@@ -17447,7 +17450,7 @@ function beginGame() {
   drillMode = false;
   MAPGEN = phase && phase.collapse ? genCollapseMap1() /* 每場重新產生：深坑、彈坑會動態加進地圖 */ : phase && phase.drill ? (DRILL_MAP || (DRILL_MAP = genDrillMap())) : phase && phase.versus ? (VS_MAPS[vsMapId()] || (VS_MAPS[vsMapId()] = genVersusMap(vsMapId()))) : phase && phase.train ? TRAIN_MAP : phase && phase.night ? NIGHT_MAP : BATTLE_MAP; miniCanvas = null;
   if (!(phase && phase.bigmap) || (phase && phase.night)) capPoints = [];   // 不是大地圖：不留上一場戰局的佔領點（之前去別的模式還會看到旗子）
-  document.body.classList.remove('rts'); rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null; rtsPanKey = ''; rtsLastTap = null; $('rtsPanel').hidden = true;   // 離開戰局（RTS）：清掉框選、隱藏 HUD 的狀態
+  document.body.classList.remove('rts'); rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null; rtsPanKey = ''; rtsLastTap = null; $('rtsPanel').hidden = true; $('rtsRes').hidden = true; battleSelB = null;   // 離開戰局（RTS）：清掉框選、隱藏 HUD 的狀態
   if (phase && phase.drill) drillKidsReset();   // 演習地圖會重複使用：小將每場重新載入、重新抽
   nightReset();   // 依模式換地圖
   vs = null; aiAllies = []; vsNades = []; vsShells = []; tkNades = []; tkSmokes = []; tkWaves = []; tkTracers = []; tkBeams = []; tkDrones = []; tkFires = [];
@@ -19000,6 +19003,7 @@ function battleSetupBlds() {
      ・防衛砲塔：基礎 0.25、這個據點還沒有 +0.17、推薦每個據點 1 座（沒達到 0.35）、每個據點最多 2 座（指揮中心 4 座）、20 秒內被攻擊過 +0.4，蓋在據點朝敵人的那側
    第二層（部隊的集結／挑目標進攻／撤退）等有可以生產的單位再接上 */
 const BECO = { start: 1500, buildR: 1800, think: 2.5, resR: 170, hqKeep: 1500, droneR: 150, dronesPerSite: 3 };
+BECO.droneRepairR = 900; BECO.droneRepair = 20;   // 無人機修理：自動去修 900 內受損的自己建築，每台每秒 20 生命（最多 3 台），不修單位
 // 單位：建造無人機（浮空，飛過任何地形）。指揮中心生產；建築只有在無人機旁邊施工時才會長（每多一台加快，最多 3 台）
 const BATTLE_UNIT = { drone: { name: '建造無人機', hp: 80, cost: 200, buildT: 5, spd: 250, acc: 250, dw: 150, alt: 95 } };   // acc：每秒加速 250 → 1 秒到最高速
 let battleUnits = [], battleSel = [];   // battleSel：選取中的無人機（自己的）   // hqKeep：AI 不在敵方指揮中心這個距離內蓋鑽井平臺
@@ -19107,6 +19111,7 @@ function battleTick(dt) {
     const T = BATTLE_BLD[B.kind];
     if (B.queue && B.queue.length && battleDone(B)) { const U = BATTLE_UNIT[B.queue[0]]; B.qT = (B.qT || 0) + dt; if (B.qT >= U.buildT) { B.qT = 0; battleSpawnUnit(B.queue.shift(), B.owner, B.x + rand(-60, 60), B.y + T.h / 2 + 90); } }   // 生產佇列
     if (B.prog != null && B.prog < 1) { const nd = Math.min(BECO.dronesPerSite, battleUnits.filter((u) => u.kind === 'drone' && u.owner === B.owner && u.site === B && u.scan).length); B.scanning = nd > 0; if (!nd) continue; const d = dt / T.buildT * nd; B.prog = Math.min(1, B.prog + d); B.hp = Math.min(B.maxHp, B.hp + B.maxHp * 0.9 * d); if (B.prog >= 1) { B.prog = null; if (B.owner === battleMe()) floatText(B.x, B.y - 120, B.name + ' 完工', '#7dff9a'); } continue; }
+    if (B.hp < B.maxHp) { const nr = Math.min(BECO.dronesPerSite, battleUnits.filter((u) => u.kind === 'drone' && u.owner === B.owner && u.site === B && u.scan).length); if (nr) B.hp = Math.min(B.maxHp, B.hp + BECO.droneRepair * nr * dt); }   // 無人機修理受損的建築
     if (battleIsTurret(B)) battleTurretTick(B, dt);
     battleUpgradeTick(B, dt);
   }
@@ -19240,15 +19245,20 @@ function battleSpawnUnit(k, o, x, y) {
 function battleHitUnit(u, dmg) { if (u.hp <= 0) return; u.hp -= dmg; if (u.hp <= 0) { battleUnits = battleUnits.filter((x) => x !== u); battleSel = battleSel.filter((x) => x !== u); burst(u.x, u.y - BATTLE_UNIT[u.kind].alt, '#ffb070', 14); } }
 function battleDroneTick(u, dt) {   // 找自己最近、還沒滿 3 台的工地 → 飛過去 → 在旁邊施工（藍色掃描光）；沒事就回指揮中心旁邊待命
   const U = BATTLE_UNIT.drone;
-  if (u.site && (u.site.hp <= 0 || battleDone(u.site) || !battleBlds.includes(u.site))) { u.site = null; u.scan = false; }
+  const need = (B) => !battleDone(B) || B.hp < B.maxHp;   // 要施工（還沒蓋好）或要修理（受損）
+  if (u.site && (u.site.hp <= 0 || !need(u.site) || !battleBlds.includes(u.site))) { u.site = null; u.scan = false; u.rest = { x: u.x, y: u.y }; }   // 蓋好／修好：停在原地
   if (!u.site && !u.hold) {   // 手動移動過（hold）的無人機不自己找工地，等玩家下一個指令
-    let best = null, bd = 1e9; for (const B of battleBlds) if (B.owner === u.owner && !battleDone(B) && battleUnits.filter((x) => x.site === B).length < BECO.dronesPerSite) { const d = Math.hypot(B.x - u.x, B.y - u.y); if (d < bd) { bd = d; best = B; } }
+    let best = null, bd = 1e9;
+    for (const B of battleBlds) if (B.owner === u.owner && battleUnits.filter((x) => x.site === B).length < BECO.dronesPerSite) {
+      const d = Math.hypot(B.x - u.x, B.y - u.y) + (battleDone(B) ? 0 : -5000);   // 先蓋工地，再修附近受損的建築
+      if (!battleDone(B) ? true : B.hp < B.maxHp && Math.hypot(B.x - u.x, B.y - u.y) < BECO.droneRepairR) { if (d < bd) { bd = d; best = B; } }
+    }
     u.site = best;
   }
   let tx, ty;
   if (u.site) { const i = battleUnits.filter((x) => x.site === u.site).indexOf(u), a = -Math.PI / 2 + (i - 1) * 0.9; tx = u.site.x + Math.cos(a) * 130; ty = u.site.y + BATTLE_BLD[u.site.kind].h / 2 + 40 + Math.sin(a) * 20; }
   else if (u.hold) { tx = u.hold.x; ty = u.hold.y; }
-  else { const hq = battleBlds.find((B) => B.owner === u.owner && B.kind === 'hq'); if (hq) { u.home = u.home || { x: hq.x, y: hq.y + 200 }; if (Math.hypot(u.home.x - hq.x, u.home.y - hq.y) > 400) u.home = { x: hq.x + rand(-180, 180), y: hq.y + rand(140, 260) }; } tx = u.home.x; ty = u.home.y; }
+  else { u.rest = u.rest || { x: u.x, y: u.y }; tx = u.rest.x; ty = u.rest.y; }   // 沒事做：停在原地（不回指揮中心）
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy), sp = Math.hypot(u.vx, u.vy), stopD = sp * sp / (2 * U.acc);
   if (d > 6) { const want = d > stopD + 4 ? U.spd : Math.max(0, Math.sqrt(2 * U.acc * Math.max(0, d - 4))), nvx = dx / d * want, nvy = dy / d * want, ax = nvx - u.vx, ay = nvy - u.vy, am = Math.hypot(ax, ay), lim = U.acc * dt; if (am > lim) { u.vx += ax / am * lim; u.vy += ay / am * lim; } else { u.vx = nvx; u.vy = nvy; } }   // 加速度 250：1 秒加到最高速 250，靠近目標時減速停下
   else { u.vx *= 0.8; u.vy *= 0.8; }
@@ -19260,8 +19270,8 @@ function battleDroneTick(u, dt) {   // 找自己最近、還沒滿 3 台的工�
 }
 const battleDroneScr = (u) => { const q = proj(u.x, u.y), alt = (u.altNow || BATTLE_UNIT[u.kind].alt) + Math.sin(u.bob) * 6; return { x: q.x, y: q.y - alt * q.k, k: q.k }; };   // 無人機在螢幕上的位置（空中）
 function battleDroneAt(sx, sy) { if (selectedLevel !== 'battle') return null; let best = null, bd = 1e9; for (const u of battleUnits) { if (u.owner !== battleMe()) continue; const p = battleDroneScr(u), dx = Math.abs(sx - p.x), dy = Math.abs(sy - p.y); if (dx < 55 * p.k + 6 && dy < 30 * p.k + 6 && dx + dy < bd) { bd = dx + dy; best = u; } } return best; }
-function battleCmd(sx, sy) {   // 選取的無人機：點自己的工地＝去施工；其他＝移動（排開，到了就待命）
-  const w = unproj(sx, sy), B = battleBlds.find((B) => B.owner === battleMe() && !battleDone(B) && Math.abs(w.x - B.x) < BATTLE_BLD[B.kind].w / 2 + 60 && Math.abs(w.y - B.y) < BATTLE_BLD[B.kind].h / 2 + 120);
+function battleCmd(sx, sy) {   // 選取的無人機：點自己的工地＝去施工、點受損的建築＝去修理；其他＝移動（排開，到了就待命）
+  const w = unproj(sx, sy), B = battleBlds.find((B) => B.owner === battleMe() && (!battleDone(B) || B.hp < B.maxHp) && Math.abs(w.x - B.x) < BATTLE_BLD[B.kind].w / 2 + 60 && Math.abs(w.y - B.y) < BATTLE_BLD[B.kind].h / 2 + 120);
   if (B) { for (const u of battleSel) { u.site = B; u.hold = null; } rtsMarks.push({ x: B.x, y: B.y, t: 0.7 }); return; }
   battleSel.forEach((u, i) => { const a = i * 2.4, r = i ? 70 + 20 * Math.floor(i / 4) : 0; u.hold = { x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r * 0.7 }; u.site = null; u.scan = false; });
   rtsMarks.push({ x: w.x, y: w.y, t: 0.7 });
@@ -19296,7 +19306,7 @@ function battleDrawUnits() {   // 無人機（浮空，畫在建築上面）＋�
     const alt = (u.altNow || U.alt) + Math.sin(u.bob) * 6, im = I[battleImgKey(u.kind, battleEco[u.owner].fac, battleEco[u.owner].col)];
     if (u.scan && u.site) {   // 掃描光：從機腹鏡頭打到工地，一條掃描線在建築上來回掃
       const B = u.site, T = BATTLE_BLD[B.kind], s = T.dw / 600, by = B.y + T.h / 2, qb = proj(B.x, by), lx = q.x + (u.faceLeft ? -1 : 1) * U.dw * (battleEco[u.owner].fac === 'paradeus' ? 0.042 : 0.063) * q.k, ly = q.y - (alt - U.dw * (battleEco[u.owner].fac === 'paradeus' ? 0 : 0.12)) * q.k;   // 帕拉蒂斯的無人機（聖歌風琴改）：鏡頭在嘴部   // 掃描發射器：機腹前段
-      const half = T.w * 0.5 * qb.k, top = qb.y - T.dw * 0.75 * s * qb.k * 1.0, bp = B.prog || 0, sy = qb.y - (qb.y - top) * (0.15 + 0.85 * ((Math.sin(t * 2.2 + u.bob) + 1) / 2)) * Math.max(0.25, bp);
+      const half = T.w * 0.5 * qb.k, top = qb.y - T.dw * 0.75 * s * qb.k * 1.0, bp = battleDone(B) ? 1 : B.prog || 0, sy = qb.y - (qb.y - top) * (0.15 + 0.85 * ((Math.sin(t * 2.2 + u.bob) + 1) / 2)) * Math.max(0.25, bp);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       const g = ctx.createLinearGradient(lx, ly, qb.x, sy); g.addColorStop(0, 'rgba(95,208,255,0.55)'); g.addColorStop(1, 'rgba(95,208,255,0.08)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(lx - 4, ly); ctx.lineTo(lx + 4, ly); ctx.lineTo(qb.x + half, sy); ctx.lineTo(qb.x - half, sy); ctx.closePath(); ctx.fill();
@@ -19592,7 +19602,7 @@ function rtsTap(sx, sy) {   // 點一下：點到單位＝選它；有選取時�
   if (battlePlace) { battleTryPlace(sx, sy); return; }   // 戰局：放建築
   const du = battleDroneAt(sx, sy);
   if (du) { battleSel = [du]; battleSelB = null; rtsSel = []; rtsLastTap = null; rtsPanel(); return; }   // 戰局：點自己的無人機＝選它
-  if (!battleSel.length) { const bb = battleBldAt(sx, sy); battleSelB = bb && BATTLE_BLD[bb.kind].up ? bb : null; if (battleSelB) { rtsSel = []; rtsLastTap = null; rtsPanel(); return; } }   // 沒選無人機時點自己的零件工廠＝選它（可以升級）
+  if (!battleSel.length) { const bb = battleBldAt(sx, sy); battleSelB = bb || null; if (battleSelB) { rtsSel = []; rtsLastTap = null; rtsPanel(); return; } }   // 沒選無人機時點自己的零件工廠＝選它（可以升級）
   if (battleSel.length) { battleCmd(sx, sy); return; }   // 有選無人機：點工地＝去施工，點地面＝移動
   const u = rtsUnitAt(sx, sy);
   if (u) { battleSel = []; rtsSel = [u]; rtsLastTap = null; rtsPatrolPick = false; rtsPanel(); return; }
@@ -19679,13 +19689,17 @@ function rtsDrawHud() {   // 框選的方框（已選取數量改到單位面板
 /* 單位面板（參考鐵鏽戰爭）：放在小地圖下面。每 0.2 秒更新；選取的組成變了才重建人形列表 */
 function rtsPanel() {
   const el = $('rtsPanel'); if (!el) return;
-  const show = rtsOn() && !mapOpen; if (el.hidden === show) el.hidden = !show; if (!show) return;
+  const bat = selectedLevel === 'battle';
+  if (battleSelB && !(battleSelB.hp > 0 && battleBlds.includes(battleSelB))) battleSelB = null;
+  rtsResPanel(bat && rtsOn() && !mapOpen);   // 戰局：資金、零件放在右上角
+  const show = rtsOn() && !mapOpen && (!bat || !!(battleSel.length || battleSelB || rtsSel.length || battlePlace)); if (el.hidden === show) el.hidden = !show; if (!show) return;   // 戰局：沒有選取任何東西時整個面板都不顯示
   const m = miniRect(), cr = canvas.getBoundingClientRect();
   el.style.left = Math.round(cr.left + m.x) + 'px'; el.style.top = Math.round(cr.top + m.y + m.size + 8) + 'px';
   el.style.maxHeight = Math.max(120, Math.round(cr.bottom - (cr.top + m.y + m.size + 8) - 10)) + 'px';
   const sel = rtsSel, all = rtsUnits(), groups = new Map();
   for (const u of sel) { const g = groups.get(u.def) || []; g.push(u); groups.set(u.def, g); }
   $('rtsDesel').disabled = !sel.length && !battleSel.length && !battleSelB;
+  { const noDoll = bat && !sel.length; $('rtsGroups').hidden = noDoll; $('rtsPatrolBtn').parentElement.hidden = noDoll; $('rtsEco').hidden = bat; }
   if (!sel.length) rtsPatrolPick = false;
   el.classList.toggle('multi', groups.size > 1);
   const key = [...groups].map(([D, g]) => D.id + ':' + g.length).join(',');
@@ -19703,9 +19717,13 @@ function rtsPanel() {
   if (battleSel.length) {   // 戰局：選取的無人機
     const hp = battleSel.reduce((s, u) => s + Math.max(0, u.hp), 0), mh = battleSel.reduce((s, u) => s + u.maxHp, 0), cnt = {};
     rows.push(['', BATTLE_UNIT.drone.name + ' ×' + battleSel.length + '（空中）'], ['生命', Math.ceil(hp) + ' / ' + mh, hp / mh], ['速度', BATTLE_UNIT.drone.spd, null, 1], ['加速', '1 秒', null, 1]);
-    for (const u of battleSel) { const k = u.scan ? '施工' : u.site ? '前往工地' : Math.hypot(u.vx, u.vy) > 20 ? '移動' : '待命'; cnt[k] = (cnt[k] || 0) + 1; }
-    rows.push(['狀態', Object.entries(cnt).map(([k, n]) => battleSel.length > 1 ? k + ' ' + n : k).join('・')], ['', '點工地＝去施工；點地面＝移動']);
-  } else if (!sel.length) rows.push(['', '點單位或拖曳框選']);
+    for (const u of battleSel) { const k = u.scan ? (battleDone(u.site) ? '修理' : '施工') : u.site ? '前往工地' : Math.hypot(u.vx, u.vy) > 20 ? '移動' : '待命'; cnt[k] = (cnt[k] || 0) + 1; }
+    rows.push(['狀態', Object.entries(cnt).map(([k, n]) => battleSel.length > 1 ? k + ' ' + n : k).join('・')]);
+  } else if (bat && battleSelB && !sel.length) {   // 戰局：選取的建築＝顯示它的資訊與功能
+    const B = battleSelB, T = BATTLE_BLD[B.kind], nm = B.lv === 2 && T.up ? T.up.name : T.name;
+    rows.push(['', nm + (battleDone(B) ? '' : '（施工中 ' + Math.floor((B.prog || 0) * 100) + '%）')], ['生命', Math.ceil(B.hp) + ' / ' + B.maxHp, B.hp / B.maxHp]);
+    const hqq = B.kind === 'hq' && B.queue && B.queue.length; if (hqq) rows.push(['生產中', B.queue.length + ' 台（' + Math.ceil(BATTLE_UNIT.drone.buildT - (B.qT || 0)) + ' 秒）']);
+  } else if (!sel.length) { if (!bat) rows.push(['', '點單位或拖曳框選']); }
   else if (groups.size === 1) {   // 選取不同人形：只顯示有哪些單位；同一種才顯示狀態
     const hp = sel.reduce((s, u) => s + Math.max(0, u.hp), 0), mh = sel.reduce((s, u) => s + u.maxHp, 0), sh = sel.reduce((s, u) => s + (u.shield || 0), 0);
     rows.push(['生命', Math.ceil(hp) + ' / ' + Math.round(mh) + (sh > 0 ? '（護盾 ' + Math.round(sh) + '）' : ''), hp / mh]);
@@ -19735,10 +19753,20 @@ function rtsPanel() {
   const PB = $('rtsPatrolBtn'); PB.disabled = !sel.length; PB.classList.toggle('on', rtsPatrolPick);
   const me = battleMe(), E = me != null ? battleEco[me] : null;   // 戰局：資金、建造按鈕
   const hq0 = me != null ? battleBlds.find((B) => B.owner === me && B.kind === 'hq') : null, pin = me != null ? battleBlds.reduce((s, B) => s + (B.owner === me ? battlePartsInc(B) : 0), 0) : 0, nd = battleUnits.filter((u) => u.owner === me).length;
-  { const ub = $('rtsUp'), B = battleSelB && battleSelB.hp > 0 && battleBlds.includes(battleSelB) ? battleSelB : (battleSelB = null); ub.hidden = !B; if (B) { const U = BATTLE_BLD[B.kind].up; ub.innerHTML = B.lv === 2 ? '已是' + U.name + '<small>' + (U.partsIncome ? '每秒 +' + U.partsIncome + ' 零件' : '已解鎖 ' + U.classes.map((c) => BATTLE_CLS[c]).join('、')) + '</small>' : B.upT != null ? '升級中<small>剩 ' + Math.ceil(U.t - B.upT) + ' 秒</small>' : '升級成' + U.name + '<small>資金 ' + U.cost + '・' + U.t + ' 秒</small>'; ub.disabled = B.lv === 2 || B.upT != null || !battleDone(B) || !E || E.money < U.cost; }
+  { const ub = $('rtsUp'), B = battleSelB && battleSelB.hp > 0 && battleBlds.includes(battleSelB) ? battleSelB : (battleSelB = null); ub.hidden = !(B && BATTLE_BLD[B.kind].up); if (B && BATTLE_BLD[B.kind].up) { const U = BATTLE_BLD[B.kind].up; ub.innerHTML = B.lv === 2 ? '已是' + U.name + '<small>' + (U.partsIncome ? '每秒 +' + U.partsIncome + ' 零件' : '已解鎖 ' + U.classes.map((c) => BATTLE_CLS[c]).join('、')) + '</small>' : B.upT != null ? '升級中<small>剩 ' + Math.ceil(U.t - B.upT) + ' 秒</small>' : '升級成' + U.name + '<small>資金 ' + U.cost + '・' + U.t + ' 秒</small>'; ub.disabled = B.lv === 2 || B.upT != null || !battleDone(B) || !E || E.money < U.cost; }
     const di = $('rtsDoll'), T0 = B && BATTLE_BLD[B.kind]; di.hidden = !(T0 && T0.classes); if (!di.hidden) di.textContent = '可生產：' + T0.classes.map((c) => BATTLE_CLS[c]).join('、') + (B.lv === 2 ? '、' + T0.up.classes.map((c) => BATTLE_CLS[c]).join('、') : '（二級解鎖：' + T0.up.classes.map((c) => BATTLE_CLS[c]).join('、') + '）') + '　※人形的數值、價格還沒加入，暫時不能生產'; }   // 選到可升級的建築：升級按鈕；人形工廠另外顯示可生產的種類
   $('rtsEco').textContent = E ? '資金 ' + Math.floor(E.money) + '（每秒 +' + battleIncome(me) + '）　零件 ' + Math.floor(E.parts) + '（每秒 +' + pin + '）　無人機 ' + nd + (hq0 && hq0.queue && hq0.queue.length ? '（生產中 ' + hq0.queue.length + '，' + Math.ceil(BATTLE_UNIT.drone.buildT - (hq0.qT || 0)) + ' 秒）' : '') + (battlePlace ? '　點地面放「' + BATTLE_BLD[battlePlace].name + '」（再按一次取消）' : '') : '';
-  for (const b of $('rtsBuild').children) { if (b.dataset.u) { b.disabled = !E || !E.alive || E.money < BATTLE_UNIT.drone.cost; continue; } const k = b.dataset.k === 'turret' && me != null ? battleTurretKind(me) : b.dataset.k, T = BATTLE_BLD[k]; b.hidden = !!(T.faction && (!E || E.fac !== T.faction)); if (b.dataset.shown !== k) { b.dataset.shown = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + (T.parts ? '＋零件 ' + T.parts : '') + '</small>'; } b.disabled = !E || !E.alive || (E.money < T.cost || E.parts < (T.parts || 0)) && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }   // 勢力專屬建築（人形工廠）：別的勢力不顯示
+  const showBld = !!(battleSel.length || battlePlace), showDrone = !!(battleSelB && battleSelB.kind === 'hq');
+  $('rtsBuild').hidden = !(showBld || showDrone);
+  for (const b of $('rtsBuild').children) { if (b.dataset.u) { b.hidden = !showDrone; b.disabled = !E || !E.alive || E.money < BATTLE_UNIT.drone.cost; continue; } if (!showBld) { b.hidden = true; continue; } const k = b.dataset.k === 'turret' && me != null ? battleTurretKind(me) : b.dataset.k, T = BATTLE_BLD[k]; b.hidden = !!(T.faction && (!E || E.fac !== T.faction)); if (b.dataset.shown !== k) { b.dataset.shown = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + (T.parts ? '＋零件 ' + T.parts : '') + '</small>'; } b.disabled = !E || !E.alive || (E.money < T.cost || E.parts < (T.parts || 0)) && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }   // 勢力專屬建築（人形工廠）：別的勢力不顯示
+}
+function rtsResPanel(on) {   // 戰局右上角：資金、零件、無人機數量（＋指揮中心生產中）
+  const el = $('rtsRes'); if (!el) return; if (el.hidden === on) el.hidden = !on; if (!on) return;
+  const cr = canvas.getBoundingClientRect(); el.style.right = Math.round(window.innerWidth - cr.right + 10) + 'px'; el.style.top = Math.round(cr.top + 10) + 'px';
+  const me = battleMe(), E = me != null ? battleEco[me] : null; if (!E) { el.textContent = ''; return; }
+  const pin = battleBlds.reduce((s, B) => s + (B.owner === me ? battlePartsInc(B) : 0), 0);
+  const html = '資金 <b>' + Math.floor(E.money) + '</b>（每秒 +' + battleIncome(me) + '）<br>零件 <i>' + Math.floor(E.parts) + '</i>（每秒 +' + pin + '）';
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
 }
 function rtsPanelInit() {
   const bb = $('rtsBuild');
