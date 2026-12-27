@@ -19177,15 +19177,15 @@ function battleTurretMuzzle(B, i, ext) {   // 第 i 根砲管的砲口（直立�
   return { x: B.x + (T.piv[0] - 300) * s + rx, y: B.y + T.h / 2 + (T.piv[1] - T.gy) * s + ry };
 }
 const battleRecoil = (T, t) => (t < T.recIn ? t / T.recIn : Math.max(0, 1 - (t - T.recIn) / T.recOut)) * T.recoil;   // 後座：0.035 秒退到底、0.2 秒回位
-// 擴編：格里芬＝人形（有技能，擴編人形跟著本體）；其他勢力＝自己的戰鬥單位（同一種單位、生命 1：1；鐵血的蠍甲獸最多 3、歌利亞工廠最多 2，其他最多 4）
+// 擴編（全部照人形的擴編機制：同一種單位、生命 1：1、跟著本體、本體倒下由擴編接替）：格里芬＝人形、小兵；其他勢力＝自己的戰鬥單位（鐵血的蠍甲獸最多 3、歌利亞工廠最多 2，其他最多 4）
 //   本體倒下 → 隨機一個擴編接替（接下指令）
 const BATTLE_EXP_MAX = { scorp: 3, gfac: 2 };
 const battleExpMax = (u) => (u.clone ? CLONE.maxCount : BATTLE_EXP_MAX[u.etype || (u.def && u.def.sprite)] ?? CLONE.maxCount);
 const battleExpCost = (u) => (u.clone ? expandCost(u.def) : PARTS.cost);
 function battleExpCands(o) {   // o 可以擴編的單位
   const E = battleEco[o]; if (!E) return [];
-  if (E.fac === 'griffin') return battleDolls(o).filter((c) => !c.rtsLead && !c.bsq);
-  return battleUnits.filter((u) => u.owner === o && u.kind !== 'drone' && !u.lead && u.skey);
+  const U = battleUnits.filter((u) => u.owner === o && u.kind !== 'drone' && !u.lead && u.skey && (E.fac !== 'griffin' || u.kind === 'inf'));   // 格里芬：小兵也能擴編（精英機甲不行）
+  return E.fac === 'griffin' ? [...battleDolls(o).filter((c) => !c.rtsLead && !c.bsq), ...U] : U;
 }
 function battleUnitExp(u) {   // 其他勢力：複製一個同樣的單位當擴編（生命 1：1），跟在本體旁邊
   battleSpawnUnit.quiet = true; let c; try { c = battleSpawnUnit(u.skey, u.owner, u.x + rand(-30, 30), u.y + rand(-20, 20)); } finally { battleSpawnUnit.quiet = false; }
@@ -20150,7 +20150,7 @@ function rtsPanel() {
   const sel = rtsSel, all = rtsUnits(), groups = new Map();
   for (const u of sel) { const g = groups.get(u.def) || []; g.push(u); groups.set(u.def, g); }
   $('rtsDesel').disabled = !sel.length && !battleSel.length && !battleSelB;
-  { const noDoll = bat && !sel.length, onlyInf = sel.length && sel.every((u) => !u.clone); $('rtsGroups').hidden = noDoll; $('rtsPatrolBtn').parentElement.hidden = noDoll; $('rtsEco').hidden = bat; $('rtsAuto').hidden = !!onlyInf; $('rtsExp').hidden = !!(sel.length && sel.every((u) => !u.clone || u.bsq)); }   // 只選小兵、精英：沒有技能自動；重裝小隊不能擴編   // 只選小兵：沒有技能自動、擴編
+  { const noDoll = bat && !sel.length, onlyInf = sel.length && sel.every((u) => !u.clone); $('rtsGroups').hidden = noDoll; $('rtsPatrolBtn').parentElement.hidden = noDoll; $('rtsEco').hidden = bat; $('rtsAuto').hidden = !!onlyInf; $('rtsExp').hidden = !!(sel.length && sel.every((u) => u.kind === 'elite' || u.bsq)); }   // 只選小兵、精英：沒有技能自動；重裝小隊、精英機甲不能擴編   // 只選小兵：沒有技能自動、擴編
   if (!sel.length) rtsPatrolPick = false;
   el.classList.toggle('multi', groups.size > 1);
   const key = [...groups].map(([D, g]) => D.id + ':' + g.length).join(',');
@@ -20178,7 +20178,7 @@ function rtsPanel() {
   else if (groups.size === 1) {   // 選取不同人形：只顯示有哪些單位；同一種才顯示狀態
     const hp = sel.reduce((s, u) => s + Math.max(0, u.hp), 0), mh = sel.reduce((s, u) => s + u.maxHp, 0), sh = sel.reduce((s, u) => s + (u.shield || 0), 0);
     rows.push(['生命', Math.ceil(hp) + ' / ' + Math.round(mh) + (sh > 0 ? '（護盾 ' + Math.round(sh) + '）' : ''), hp / mh]);
-    if (sel.length === 1 && (sel[0].kind === 'inf' || sel[0].kind === 'elite')) { const u = sel[0], D = u.def; rows.push(['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['彈藥', u.reloadT > 0 ? '換彈中 ' + u.reloadT.toFixed(1) + ' 秒' : u.ammo + ' / ' + D.weapon.magazine]); }   // 小兵：沒有技能、擴編
+    if (sel.length === 1 && (sel[0].kind === 'inf' || sel[0].kind === 'elite')) { const u = sel[0], D = u.def; rows.push(['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['彈藥', u.reloadT > 0 ? '換彈中 ' + u.reloadT.toFixed(1) + ' 秒' : u.ammo + ' / ' + D.weapon.magazine]); if (u.kind === 'inf') rows.push(['擴編', (u.exp || []).length + ' 人']); }   // 小兵：沒有技能、擴編
     else if (sel.length === 1) {
       const u = sel[0], D = u.def, sk = D.skill;
       rows.push(['護甲', D.armor ? D.armor.value : 0, null, 1], ['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['射程', Math.round(vsRange(D)), null, 1]);
