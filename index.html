@@ -187,6 +187,17 @@ body:not(.touch) .only-touch{display:none}
 #rtsRes{position:fixed;z-index:7;padding:6px 10px;border-radius:10px;background:#0a1418e0;border:1px solid #2e4a3c;font:700 13px system-ui,sans-serif;color:#e6ffe9;text-align:right;line-height:1.5;pointer-events:none;white-space:nowrap}
 #rtsRes b{color:#ffd36a;font-weight:800}#rtsRes i{font-style:normal;color:#8fd0ff}#rtsRes small{display:block;color:#8dff9f;font-size:12px}
 #rtsRes u{text-decoration:none;color:#c9a8ff}
+#sbPanel{position:fixed;z-index:7;width:210px;max-height:calc(100vh - 120px);overflow-y:auto;padding:6px;border-radius:10px;background:#0a1418e8;border:1px solid #2e4a3c;font:700 12px system-ui,sans-serif;color:#e6ffe9;display:flex;flex-direction:column;gap:5px}
+#sbPanel .sb-st{color:#8dff9f;font-size:11px;line-height:1.4}
+#sbPanel .sb-row{display:grid;grid-template-columns:28px 1fr 28px;gap:4px;align-items:center}
+#sbPanel .sb-row span{text-align:center;padding:4px 2px;border-radius:6px;background:#132a22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sbPanel .sb-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+#sbPanel .sb-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#sbPanel button{font:700 12px system-ui,sans-serif;color:#cfffe0;background:#173528;border:1px solid #2e5a44;border-radius:7px;padding:6px 3px;cursor:pointer;line-height:1.25}
+#sbPanel button.on{background:#2c6b4c;color:#fff;border-color:#6dff9a}
+#sbPanel button small{display:block;font-size:10px;color:#a9c9b2;font-weight:600}
+#sbPanel .sb-card{padding:6px;border-radius:8px;background:#1b3a2c;border:1px solid #6dff9a;font-size:12px;line-height:1.45}
+@media (max-height:460px){#sbPanel{width:180px;font-size:11px}#sbPanel button{font-size:11px;padding:4px 2px}}
 #rtsPanel{position:fixed;z-index:7;width:172px;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:10px;background:#0a1418e0;border:1px solid #2e4a3c;overflow:auto;font:600 12px system-ui,sans-serif;color:#d6f5dc;user-select:none;-webkit-user-select:none}   /* 戰局（RTS）：單位面板（參考鐵鏽戰爭） */
 #rtsPanel button{font:inherit;color:#8dff9f;background:#1a2622;border:1px solid #3a5446;border-radius:6px;padding:6px 6px;cursor:pointer;touch-action:manipulation}
 #rtsPanel button:disabled{color:#6d7d74;cursor:default;opacity:.75}
@@ -511,6 +522,7 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
 <div id="stage"><canvas id="game" aria-label="人形訓練場遊戲畫面"></canvas></div>
 
 <div id="rtsRes" hidden></div>
+<div id="sbPanel" hidden></div>
 <div id="rtsPanel" hidden>
   <div id="rtsEco"></div>
   <div class="rts-btns" id="rtsBuild"></div>
@@ -589,7 +601,8 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
     <p class="step-h"><span>1</span>選擇模式</p>
     <div class="level-grid home-levels" id="levelGrid"></div>
     <p class="level-desc" id="levelDesc"></p>
-    <p class="step-h"><span>2</span>選擇角色</p>
+    <p class="step-h"><span>2</span><b id="step2T" style="font:inherit">選擇角色</b></p>
+    <div class="level-grid bmode-grid" id="battleModes" hidden><button type="button" class="level is-on" data-m="normal"><b>一般模式</b><small>照規則蓋建築、生產單位，打倒所有對手</small></button><button type="button" class="level" data-m="sandbox"><b>沙盒模式</b><small>可以切換陣營、凍結 AI、暫停、刪除單位，無條件放置建築和單位</small></button></div>
     <div class="picks" id="picks">
       <div class="pick" data-slot="main">
         <div class="pick-img"><img alt=""></div>
@@ -13938,6 +13951,7 @@ function ensureClass(cls) {
   return classLoading[cls];
 }
 // 首頁卡片：出擊的人形（亂序戰事：主要角色＋副角色）
+let battleMode = 'normal';   // 戰局：一般模式／沙盒模式
 function updatePick() {
   // 協議同歸只能在測試模式、菁英對決使用：換到其他模式時換回之前的人形
   const fb = (other) => Object.keys(CHARACTERS).find((id) => id !== other);
@@ -13956,6 +13970,7 @@ function updatePick() {
     const im = card.querySelector('img'); im.alt = def.name;
     ensureClass(w.class).then(() => { if ((slot === 'main' ? selectedId : subId) === def.id) im.src = previewOf(def); }).catch(() => {});
   }
+  { const bt = selectedLevel === 'battle'; $('picks').hidden = bt; $('battleModes').hidden = !bt; $('step2T').textContent = bt ? '選擇戰局模式' : '選擇角色'; for (const b of $('battleModes').children) b.classList.toggle('is-on', b.dataset.m === battleMode); }   // 戰局：第二步改成選一般模式／沙盒模式
   $('teamNote').hidden = !team_;
   $('vsLobby').hidden = !['versus', 'defense', 'collapse', 'drill'].includes(selectedLevel); document.querySelector('#vsLobby .vs-map').hidden = selectedLevel !== 'versus';   /* 地圖選擇只有雲圖對戰有 */
   document.querySelector('#vsLobby .vs-net').hidden = selectedLevel === 'drill';   // 模擬演習：只有隊伍名單（沒有連線）
@@ -18989,8 +19004,9 @@ $('blMap').addEventListener('change', () => { battleCfg.map = $('blMap').value; 
 $('blMode').addEventListener('click', (e) => { const m = e.target.dataset && e.target.dataset.m; if (!m) return; battleCfg.mode = m; buildBattleLobby(); });
 $('blAddAi').addEventListener('click', () => { const C = battleCfg, used = new Set(C.players.map((p) => p.team)); C.players.push({ ai: true, spawn: 99, team: BATTLE_TEAMS.find((t) => !used.has(t)) || 'B', fac: 'random' }); buildBattleLobby(); });
 $('blBack').addEventListener('click', () => { $('battleLobby').hidden = true; });
-$('blGo').addEventListener('click', () => { if (battleProblem()) return; const me = battleCfg.players.find((p) => !p.ai); if (me && me.fac && BATTLE_FACS[me.fac]) { battleCfg.myFac = me.fac; $('battleLobby').hidden = true; startGame(); } else openBattleFac(); });
+$('blGo').addEventListener('click', () => { if (battleProblem()) return; battleCfg.sandbox = battleMode === 'sandbox'; const me = battleCfg.players.find((p) => !p.ai); if (me && me.fac && BATTLE_FACS[me.fac]) { battleCfg.myFac = me.fac; $('battleLobby').hidden = true; startGame(); } else openBattleFac(); });
 $('bfBack').addEventListener('click', () => { $('battleFac').hidden = true; });
+for (const b of $('battleModes').children) b.addEventListener('click', () => { battleMode = b.dataset.m; updatePick(); });
 // 開局：每位玩家在自己的重生點放一座指揮中心（加進地圖的碰撞分格，上一場的先拿掉）
 function battleGridPut(o, add) {
   const G = MAPGEN.G; for (let gx = Math.floor((o.x - o.w / 2) / G); gx <= Math.floor((o.x + o.w / 2) / G); gx++) for (let gy = Math.floor((o.y - o.h / 2) / G); gy <= Math.floor((o.y + o.h / 2) / G); gy++) {
@@ -19058,7 +19074,7 @@ const battlePartsCap = (o) => battleBlds.filter((B) => B.owner === o && B.kind =
 let battleSelB = null;   // 選取中的自己建築（目前用來升級零件工廠）
 const battleTurretKind = (o) => (battleEco[o] && battleEco[o].fac === 'paradeus' ? 'compass' : 'turret');   // 各勢力的基礎砲塔（目前：帕拉蒂斯＝指南針砲台，其他＝防衛砲塔）
 const battleIsTurret = (B) => B.kind === 'turret' || B.kind === 'compass' || B.kind === 'bunker';
-const battleMe = () => { const i = battleCfg ? battleCfg.players.findIndex((p) => !p.ai) : -1; return i < 0 ? null : i; };
+const battleMe = () => { if (SB.on && SB.me != null) return SB.me; const i = battleCfg ? battleCfg.players.findIndex((p) => !p.ai) : -1; return i < 0 ? null : i; };   // 沙盒：可以切換目前操作的陣營
 const battleDone = (B) => B.prog == null || B.prog >= 1;
 const battleIncome = (o) => battleBlds.reduce((s, B) => s + (B.owner === o && battleDone(B) ? BATTLE_BLD[B.kind].income || 0 : 0), 0);
 const battleFoe = (a, b) => battleEco[a] && battleEco[b] && battleEco[a].team !== battleEco[b].team;
@@ -19135,7 +19151,7 @@ function battleHit(B, dmg, by, ap) {   // 建築受傷：記錄被攻擊的時�
 }
 function battleKill(B) {
   B.hp = 0; battleBlds = battleBlds.filter((x) => x !== B); battleGridPut(B.solid, false); MAPGEN.solids = MAPGEN.solids.filter((o) => o !== B.solid); rtsGrid = new Map(); navSolid.clear();
-  burst(B.x, B.y - 60, '#ffb070', 30); shake = Math.max(shake, 8); floatText(B.x, B.y - 120, B.name + ' 被摧毀', '#ff8f83');
+  if (!battleKill.silent) { burst(B.x, B.y - 60, '#ffb070', 30); shake = Math.max(shake, 8); floatText(B.x, B.y - 120, B.name + ' 被摧毀', '#ff8f83'); }   // 沙盒刪除：沒有效果
   if (B.kind === 'hq' && !battleBlds.some((x) => x.owner === B.owner && x.kind === 'hq' && x.hp > 0)) { const E = battleEco[B.owner]; if (E && E.alive) { E.alive = false; for (const x of battleBlds.filter((x) => x.owner === B.owner)) battleKill(x); for (const u of battleUnits.filter((u) => u.owner === B.owner)) battleHitUnit(u, 1e9); floatText(B.x, B.y - 170, (B.ai ? 'AI 電腦 ' + B.owner : '你') + ' 被擊敗', '#ffd36a'); } battleCheckEnd(); }   // 沒有備用的指揮中心才算出局
 }
 function battleCheckEnd() {
@@ -19146,7 +19162,7 @@ function battleTick(dt) {
   if (!battleBlds.length) return;
   for (const [o, E] of Object.entries(battleEco)) if (E.alive) { E.money += battleIncome(+o) * dt; E.parts += battleBlds.reduce((s, B) => s + (B.owner === +o ? battlePartsInc(B) : 0), 0) * dt; E.compute = (E.compute || 0) + battleComputeInc(+o) * dt; }   // 收入：資金、零件
   for (const u of [...battleUnits]) if (u.kind === 'inf') battleInfTick(u, dt); else if (u.kind === 'elite') battleEliteTick(u, dt); else battleDroneTick(u, dt);
-  battleInfAi(dt);
+  if (!SB.freeze) battleInfAi(dt);   // 沙盒：凍結 AI＝電腦不做決策（不蓋、不生產、不派兵）
   battleExpandTick(dt);
   for (const B of battleBlds) {
     const T = BATTLE_BLD[B.kind];
@@ -19159,7 +19175,7 @@ function battleTick(dt) {
   battleRepairTick(dt);
   for (const f of battleFx) { f.e += dt; if (!f.hit && f.e >= f.dur) { f.hit = true; if (battleLive(f.tg)) { if (f.tg.clone) { hitDirA = Math.atan2(-(f.tg.y - f.b[1]), f.vx || 1); damageClone(f.tg, f.dmg); } else if (f.tg.unit) battleHitUnit(f.tg, f.dmg, f.vx); else battleHit(f.tg, f.dmg); } if (f.boom) { const K = f.boom; battleAoe(K.o, K.x, K.y, K.r, K.dmg, K.r2, K.dmg2, K.ap); blasts.push({ x: K.x, y: K.y, r: K.r2 || K.r, life: 0.45, max: 0.45, level: 0 }); burst(K.x, K.y, '#ff6b3d', 10); burst(K.x, K.y, '#ffb347', 6); sfx.boom(); } } }   // 子彈飛到才扣血；砲彈：落點爆炸
   battleFx = battleFx.filter((f) => f.e < f.dur + 0.05);
-  for (const [o, E] of Object.entries(battleEco)) if (E.ai && E.alive && (E.thinkT -= dt) <= 0) { E.thinkT = BECO.think; battleAiThink(+o); }
+  if (!SB.freeze) for (const [o, E] of Object.entries(battleEco)) if (E.ai && E.alive && (E.thinkT -= dt) <= 0) { E.thinkT = BECO.think; battleAiThink(+o); }
 }
 // 砲塔：射程內最近的敵方建築（之後也打敵方單位）；砲身轉向目標，四管輪流開火
 function battleTurretTick(B, dt) {
@@ -19460,8 +19476,9 @@ function battleDollFoes(f) {   // 人形（AI 戰鬥）看得到的敵人：敵�
   for (const B of battleBlds) if (battleFoe(o, B.owner) && Math.abs(B.x - f.x) < 1500 && Math.abs(B.y - f.y) < 1500) L.push(battleProxy(f, B));
   return L;
 }
-function battleBulletHit(b) {   // 我方人形的子彈打到敵方單位／建築（建築本身也會擋子彈：在擋之前先算傷害）
-  const me = battleMe();
+function battleBulletHit(b) {   // 人形（隊伍 p）的子彈打到敵方單位／建築（建築本身也會擋子彈：在擋之前先算傷害）；誰的子彈看射手的 owner
+  const me = b.src && b.src.owner != null ? b.src.owner : battleMe();
+  for (const c of clones) if (c.rts && c.hp > 0 && c.owner != null && c !== b.src && battleFoe(b.bel ?? me, c.owner) && Math.hypot(b.x - c.x, b.y - c.y) < b.r + (c.r || 18)) { const D = b.def || cfg, d = ((b.pdmg ?? D.weapon.damage) + (b.flat || 0)) * (b.buff || 1); hitDirA = Math.atan2(-b.vy, b.vx); damageClone(c, d); burst(b.x, b.y, '#f6cb76', 4); return true; }   // 不同陣營的人形互打（沙盒切換陣營後）
   for (const u of battleUnits) if (battleFoe(b.bel ?? me, u.owner) && !(b.missedB && b.missedB.has(u)) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (u.kind === 'drone' ? 40 : u.r || 16)) { battleBulletDmg(b, u); if (b.thruE) { (b.missedB || (b.missedB = new Set())).add(u); return false; } return true; }   // 穿透子彈（電漿、電磁）：打中單位後繼續飛
   for (const B of battleBlds) { if (!battleFoe(b.bel ?? me, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) { battleBulletDmg(b, B); return true; } }
   return false;
@@ -19703,7 +19720,7 @@ function battleDrawElite(e) {   // 用原本的動畫；腳下的圈＝玩家顏
   const col = battleSel.includes(e) || rtsSel.includes(e) ? 'rgba(120,255,150,0.95)' : battleEco[e.owner].colHex, g0 = drawBossGround;
   drawBossGround = (o, q, sw, sh) => { ground(q, o.x, o.y); ctx.fillStyle = 'rgba(4,18,26,0.4)'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 6, sw, sh, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r * 0.9, 0, 0, Math.PI * 2); ctx.stroke(); };
   try { (e.eid === 'nova' ? drawNova : drawMaid88)(e); } finally { drawBossGround = g0; }
-  if (e.hp < e.maxHp) { const q = proj(e.x, e.y); upright(q, e.x, e.y); const w = 64, k = Math.max(0, e.hp) / e.maxHp, y = e.y - (e.eid === 'nova' ? 128 : 118) - (e.lift || 0) * 20; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 7); ctx.fillStyle = battleEco[e.owner].ai ? '#ff6b6b' : '#7ee08a'; ctx.fillRect(e.x - w / 2, y, w * k, 5); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 一般的血條（不用精英的大血條）
+  if (e.hp < e.maxHp) { const q = proj(e.x, e.y); upright(q, e.x, e.y); const w = 64, k = Math.max(0, e.hp) / e.maxHp, y = e.y - (e.eid === 'nova' ? 128 : 118) - (e.lift || 0) * 20; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 7); ctx.fillStyle = battleFoe(battleMe(), e.owner) ? '#ff6b6b' : '#7ee08a'; ctx.fillRect(e.x - w / 2, y, w * k, 5); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 一般的血條（不用精英的大血條）
 }
 // 重裝小隊：指令跟人形一樣；要移動先解除部署，停下來就部署，部署好才開火（射程內最近的敵人）；開火、技能、砲彈都用原本的小隊程式，「敵人」換成戰局的敵方單位、建築
 function battleSqFoes(u) {
@@ -19747,7 +19764,7 @@ function battleSqTick(u, dt) {
   } finally { battleSwapOut(S); }
 }
 function battleDrawInf(u) {   // 小兵：NPC 的圖；腳下的圈＝玩家顏色（選取中＝綠色）
-  u.ringCol = battleSel.includes(u) ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex; u.barCol = battleEco[u.owner].ai ? '#ff6b6b' : '#7ee08a';
+  u.ringCol = battleSel.includes(u) ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex; u.barCol = battleFoe(battleMe(), u.owner) ? '#ff6b6b' : '#7ee08a';   // 敵我：看目前操作的陣營
   drawNpc(u);
 }
 function battleDroneTick(u, dt) {   // 找自己最近、還沒滿 3 台的工地 → 飛過去 → 在旁邊施工（藍色掃描光）；沒事就回指揮中心旁邊待命
@@ -19830,7 +19847,7 @@ function battleDrawUnits() {   // 無人機（浮空，畫在建築上面）＋�
     }
     upright(q, u.x, u.y);
     if (im) { if (u.faceLeft) { ctx.translate(u.x, 0); ctx.scale(-1, 1); ctx.translate(-u.x, 0); } ctx.drawImage(im, u.x - U.dw / 2, u.y - alt - U.dw / 2, U.dw, U.dw); if (u.faceLeft) upright(q, u.x, u.y); }   // 側視圖：朝左時翻面
-    if (u.hp < u.maxHp) { const bw = 50; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - bw / 2, u.y - alt - 42, bw, 6); ctx.fillStyle = battleEco[u.owner].ai ? '#ff7a6e' : '#6dff9a'; ctx.fillRect(u.x - bw / 2 + 1, u.y - alt - 41, (bw - 2) * u.hp / u.maxHp, 4); }
+    if (u.hp < u.maxHp) { const bw = 50; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - bw / 2, u.y - alt - 42, bw, 6); ctx.fillStyle = battleFoe(battleMe(), u.owner) ? '#ff7a6e' : '#6dff9a'; ctx.fillRect(u.x - bw / 2 + 1, u.y - alt - 41, (bw - 2) * u.hp / u.maxHp, 4); }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
 }
@@ -19860,11 +19877,11 @@ function drawBattleBld(o) {   // 建築圖（底部對齊碰撞範圍前緣）�
   if (flip) upright(q, o.x, by);
   const y = Y(B.kind === 'compass' ? (B.cstate === 'closed' || !battleDone(B) ? 110 : 20) : B.kind === 'turret' ? 150 : B.kind === 'extractor' ? 100 : 40), bw = Math.min(160, T.dw * 0.45);   // 只畫生命條（不寫建築名、玩家名）
   if (B.upT != null) { const U = T.up, p2 = B.upT / U.t; ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(o.x - bw / 2, y + 11, bw, 7); ctx.fillStyle = '#7fd8ff'; ctx.fillRect(o.x - bw / 2 + 1, y + 12, (bw - 2) * p2, 5); ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#d8f4ff'; ctx.fillText('升級中 ' + Math.ceil(U.t - B.upT) + ' 秒', o.x, y + 32); }   // 升級進度
-  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(o.x - bw / 2, y, bw, 8); ctx.fillStyle = B.ai ? '#ff7a6e' : '#6dff9a'; ctx.fillRect(o.x - bw / 2 + 1, y + 1, (bw - 2) * B.hp / B.maxHp, 6);
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(o.x - bw / 2, y, bw, 8); ctx.fillStyle = battleFoe(battleMe(), B.owner) ? '#ff7a6e' : '#6dff9a'; ctx.fillRect(o.x - bw / 2 + 1, y + 1, (bw - 2) * B.hp / B.maxHp, 6);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 let rtsPatrolPick = false, rtsSel = [], rtsBox = null, rtsMarks = [], rtsPtr = new Map(), rtsPan = null, rtsGrid = null, rtsLastTap = null, rtsPanT = 0, rtsPanKey = '';
-const rtsUnits = () => { const L = clones.filter((c) => c.rts && !c.rtsLead && c.hp > 0); if (selectedLevel === 'battle') for (const u of battleUnits) if ((u.kind === 'inf' || u.kind === 'elite') && u.owner === battleMe() && !u.lead) L.push(u); return L; };   // 可以選的單位＝本體（擴編人形跟著本體）；戰局：自己的小兵也是戰鬥單位，操作跟人形一樣
+const rtsUnits = () => { const L = clones.filter((c) => c.rts && !c.rtsLead && c.hp > 0 && (selectedLevel !== 'battle' || c.owner == null || c.owner === battleMe())); if (selectedLevel === 'battle') for (const u of battleUnits) if ((u.kind === 'inf' || u.kind === 'elite') && u.owner === battleMe() && !u.lead) L.push(u); return L; };   // 可以選的單位＝本體（擴編人形跟著本體）；戰局：自己的小兵也是戰鬥單位，操作跟人形一樣
 // 開局前先抽好名單（選的人形＋隨機 6 個），素材在 startGame 的載入階段一起下載（packsFor／rtsLoad），進場後不再載入任何東西
 let rtsRoster = [];
 function rtsPickRoster() {
@@ -19922,9 +19939,101 @@ function rtsExpTick(c, dt) {
   if (d > 600) { c.x = c.hold.x; c.y = c.hold.y; }   // 卡住太遠：直接歸位
   c.moving = true; c.moveAngle = c.angle = Math.atan2(dy, dx); c.faceLeft = dx < 0; c.backward = false; c.curSpeed = sp;
 }
+
+// ═════════════ 戰局沙盒模式 ═════════════
+// 右側工具欄：切換目前操作的陣營（敵我標示跟著換）、指令（加資金／零件／算力、凍結 AI、暫停、刪除、擊殺、複製）、單位欄（建築／陸地／空中，無條件放置，可以連續放）
+const SB = { on: false, me: null, freeze: false, pause: false, tab: 'cmd', tool: null, open: true };
+const SB_LAND = [{ k: 'inf', name: '小兵', sub: '隨機一般 NPC' }, ...['HG', 'SMG', 'RF', 'AR', 'MG', 'SG'].map((c) => ({ k: 'doll', cls: c, name: BATTLE_CLS[c] + '人形', sub: '隨機非王牌' })),
+  { k: 'elite', id: 'nova', name: '88號超新星機甲', sub: '精英' }, { k: 'elite', id: 'maid88', name: '狂飆武裝女僕-88', sub: '精英' },
+  ...['sqAT', 'sqMortar', 'sqGL'].map((q) => ({ k: 'sq', q, name: BATTLE_MECH[q].name, sub: '重裝小隊（隨機）' }))];
+const SB_AIR = [{ k: 'drone', name: '建造無人機', sub: '生命 ' + BATTLE_UNIT.drone.hp }];
+const sbBlds = () => Object.keys(BATTLE_BLD).map((k) => ({ k: 'bld', b: k, name: BATTLE_BLD[k].name, sub: '生命 ' + BATTLE_BLD[k].hp }));
+function sbBegin() {
+  SB.on = selectedLevel === 'battle' && !!(battleCfg && battleCfg.sandbox); SB.me = null; SB.freeze = false; SB.pause = false; SB.tool = null; SB.tab = 'cmd';
+  for (const E of Object.values(battleEco)) E.ai0 = E.ai;
+  if (SB.on) { SB.me = battleMe(); sbBuild(); }
+}
+function sbStatus() { const E = battleEco[battleMe()]; return '沙盒模式｜操作：玩家 ' + (battleMe() + 1) + (E ? '（' + BATTLE_FACS[E.fac].name + '）' : '') + (SB.freeze ? '｜AI 已凍結' : '') + (SB.pause ? '｜已暫停' : ''); }
+function sbBuild() {   // 重畫整個工具欄
+  const el = $('sbPanel'); el.textContent = ''; const E = battleEco[battleMe()];
+  const st = document.createElement('div'); st.className = 'sb-st'; st.textContent = sbStatus(); el.append(st);
+  const btn = (html, fn, on) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; if (on) b.classList.add('on'); tapBtn(b, () => { fn(); sbBuild(); }); return b; };
+  { const r = document.createElement('div'); r.className = 'sb-row'; const sp = document.createElement('span'); sp.textContent = '玩家 ' + (battleMe() + 1) + (E ? '・' + BATTLE_FACS[E.fac].name : ''); if (E) sp.style.boxShadow = 'inset 0 -3px 0 ' + E.colHex; r.append(btn('◀', () => sbSwitch(-1)), sp, btn('▶', () => sbSwitch(1))); el.append(r); }   // 切換陣營
+  const tabs = document.createElement('div'); tabs.className = 'sb-tabs';
+  for (const [k, n] of [['cmd', '指令'], ['bld', '建築'], ['land', '陸地'], ['air', '空中']]) tabs.append(btn(n, () => { SB.tab = k; }, SB.tab === k));
+  el.append(tabs);
+  if (SB.tool) {   // 使用中的工具：說明＋完成
+    const c = document.createElement('div'); c.className = 'sb-card'; const t = SB.tool;
+    c.innerHTML = t.type === 'place' ? '<b>' + t.item.name + '</b><br>' + t.item.sub + '<br>點地圖放置（可以連續放）' : '<b>' + { del: '刪除單位', kill: '擊殺單位', copy: '複製單位' }[t.type] + '</b><br>點地圖上的單位或建築（任何陣營）';
+    const ok = btn('✓ 完成', () => { SB.tool = null; }); ok.style.marginTop = '5px'; ok.style.width = '100%'; c.append(ok); el.append(c);
+  }
+  const g = document.createElement('div'); g.className = 'sb-grid';
+  if (SB.tab === 'cmd') {
+    g.append(btn('加資金<small>+5000</small>', () => { if (E) E.money += 5000; }), btn('加零件<small>+500</small>', () => { if (E) E.parts += 500; }), btn('加算力<small>+500</small>', () => { if (E) E.compute = (E.compute || 0) + 500; }),
+      btn(SB.freeze ? '解凍 AI' : '凍結 AI', () => { SB.freeze = !SB.freeze; }, SB.freeze), btn(SB.pause ? '暫停：開' : '暫停：關', () => { SB.pause = !SB.pause; }, SB.pause),
+      btn('刪除單位', () => { SB.tool = { type: 'del' }; }, SB.tool && SB.tool.type === 'del'), btn('擊殺單位', () => { SB.tool = { type: 'kill' }; }, SB.tool && SB.tool.type === 'kill'), btn('複製單位', () => { SB.tool = { type: 'copy' }; }, SB.tool && SB.tool.type === 'copy'));
+  } else for (const it of SB.tab === 'bld' ? sbBlds() : SB.tab === 'land' ? SB_LAND : SB_AIR) g.append(btn(it.name + '<small>' + it.sub + '</small>', () => { SB.tool = { type: 'place', item: it }; battlePlace = null; }, SB.tool && SB.tool.item === it));
+  el.append(g);
+}
+function sbPanelShow(on) {
+  const el = $('sbPanel'); on = on && SB.on; if (el.hidden === on) el.hidden = !on; if (!on) return;
+  const cr = canvas.getBoundingClientRect(), r = $('rtsRes').getBoundingClientRect(); el.style.right = Math.round(window.innerWidth - cr.right + 10) + 'px'; el.style.top = Math.round((r.height ? r.bottom : cr.top) + 8) + 'px';
+  const st = el.querySelector('.sb-st'); if (st) { const t = sbStatus(); if (st.textContent !== t) st.textContent = t; }
+}
+function sbSwitch(d) {   // 切換操作的陣營：新陣營不再由電腦控制，原本的陣營恢復原本的設定（開局是玩家＝沒人操作、電腦＝電腦控制）
+  const n = battleCfg.players.length, old = battleMe(); let o = old;
+  for (let i = 0; i < n; i++) { o = (o + d + n) % n; if (battleEco[o] && battleEco[o].alive) break; }
+  if (o === old) return;
+  battleEco[old].ai = battleEco[old].ai0; battleEco[o].ai = false; SB.me = o;
+  battleSel = []; battleSelB = null; rtsSel = []; battlePlace = null; SB.tool = null;
+  const hq = battleBlds.find((B) => B.owner === o && B.kind === 'hq'); if (hq) { cam.x = player.x = hq.x; cam.y = player.y = hq.y + 120; }
+  floatText(player.x, player.y - 60, '切換到玩家 ' + (o + 1), '#8dff9f'); rtsPanel();
+}
+function sbPick(sx, sy) {   // 點到的單位或建築（任何陣營）
+  let best = null, bd = 1e9;
+  for (const u of battleUnits) { const p = battleUnitScr(u), dx = Math.abs(sx - p.x), dy = Math.abs(sy - p.y), w = u.kind === 'drone' ? 55 : u.kind === 'elite' ? 40 : 24, h = u.kind === 'drone' ? 30 : u.kind === 'elite' ? 60 : 42; if (dx < w * p.k + 8 && dy < h * p.k + 8 && dx + dy < bd) { bd = dx + dy; best = u; } }
+  for (const c of clones) { if (!c.rts || c.hp <= 0) continue; const q = proj(c.x, c.y), dx = Math.abs(sx - q.x), dy = Math.abs(sy - (q.y - 30 * q.k)); if (dx < 26 * q.k + 6 && dy < 42 * q.k + 6 && dx + dy < bd) { bd = dx + dy; best = c; } }
+  if (best) return best;
+  const w = unproj(sx, sy); return battleBlds.find((B) => { const T = BATTLE_BLD[B.kind]; return Math.abs(w.x - B.x) < T.w / 2 + 10 && w.y > B.y - T.h / 2 - T.dw * 0.3 && w.y < B.y + T.h / 2 + 20; }) || null;
+}
+function sbRemove(X) {   // 直接刪掉（沒有死亡效果）
+  if (X.clone) { const L = [X, ...(X.exp || [])]; if (X.rtsLead) X.rtsLead.exp = (X.rtsLead.exp || []).filter((m) => m !== X); clones = clones.filter((c) => !L.includes(c)); rtsSel = rtsSel.filter((c) => !L.includes(c)); return; }
+  if (X.unit) { if (X.lead) X.lead.exp = X.lead.exp.filter((m) => m !== X); else if (X.exp && X.exp.length) battlePromote(X); battleUnits = battleUnits.filter((u) => u !== X); battleSel = battleSel.filter((u) => u !== X); rtsSel = rtsSel.filter((u) => u !== X); return; }
+  battleKill.silent = true; try { battleKill(X); } finally { battleKill.silent = false; } if (battleSelB === X) battleSelB = null;
+}
+function sbKill(X) { if (X.clone) { X.invT = 0; hitDirA = null; damageClone(X, 1e9, true); } else if (X.unit) battleHitUnit(X, 1e9, 1); else battleKill(X); }
+function sbSpawnItem(it, o, x, y) {   // 放一個（單位素材還沒載入就先載，載完放在點的位置）
+  const go = (key, P) => (P || Promise.resolve()).then(() => { const u = battleSpawnUnit(key, o, x, y); if (u && u.hold) u.hold = { x: u.x, y: u.y }; burst(x, y, '#8dff9f', 8); }).catch(() => floatText(x, y - 40, '載入失敗', '#ff8f83'));
+  if (it.k === 'bld') {
+    const T = BATTLE_BLD[it.b]; let px = x, py = y;
+    if (T.onRes) { const r = battleResAt(x, y, 260); if (!r || battleResTaken(r)) { floatText(x, y - 40, '要放在空的資源點上', '#ff8f83'); return; } px = r.x; py = r.y; }
+    else if (!battleFits(it.b, x, y)) { floatText(x, y - 40, '這裡放不下', '#ff8f83'); return; }
+    battleAddBld(it.b, o, px, py, true); burst(px, py, '#8dff9f', 14); return;
+  }
+  if (it.k === 'drone') return go('drone');
+  if (it.k === 'inf') { const P = battleInfPool(), id = P[Math.floor(Math.random() * P.length)]; return go('inf:' + id, ensurePack(NPC_DEFS[id].sprite)); }
+  if (it.k === 'doll') { const L = battleDollPool(it.cls), D = L[Math.floor(Math.random() * L.length)]; return go('doll:' + D.id, Promise.all([ensurePack(packOf(D.assets)), ensureClass(it.cls)]).then(() => battleReady.add(D.id))); }
+  if (it.k === 'elite') return go('elite:' + it.id, ensurePack(packOf(BOSSES[it.id].assets)));
+  if (it.k === 'sq') { const pool = BATTLE_MECH[it.q].pool, id = pool[Math.floor(Math.random() * pool.length)]; return go('sq:' + it.q + ':' + id, ensurePack(packOf(CHARACTERS[id].assets))); }
+}
+function sbCopy(X) {   // 複製：同一種、同陣營，放在旁邊
+  const o = X.owner, x = X.x + rand(40, 70) * (Math.random() < 0.5 ? -1 : 1), y = X.y + rand(-30, 30);
+  if (X.clone) { if (X.bsq) return battleSpawnUnit('sq:x:' + X.def.id, o, x, y); battleReady.add(X.def.id); return battleSpawnUnit('doll:' + X.def.id, o, x, y); }
+  if (X.unit) return battleSpawnUnit(X.kind === 'inf' ? X.skey : X.kind === 'elite' ? 'elite:' + X.eid : 'drone', o, x, y);
+  const T = BATTLE_BLD[X.kind]; for (let i = 0; i < 24; i++) { const a = i * 0.9, r = T.w * 0.9 + 20 * Math.floor(i / 8), px = X.x + Math.cos(a) * r, py = X.y + Math.sin(a) * r * 0.8; if (battleFits(X.kind, px, py)) return battleAddBld(X.kind, o, px, py, true); }
+  floatText(X.x, X.y - 80, '旁邊放不下', '#ff8f83');
+}
+function sbTap(sx, sy) {
+  const t = SB.tool, w = unproj(sx, sy);
+  if (t.type === 'place') { sbSpawnItem(t.item, battleMe(), w.x, w.y); return true; }
+  const X = sbPick(sx, sy); if (!X) return true;
+  if (t.type === 'del') sbRemove(X); else if (t.type === 'kill') sbKill(X); else if (t.type === 'copy') sbCopy(X);
+  rtsPanel(); return true;
+}
 function rtsBegin() {
   rtsSel = []; rtsBox = null; rtsMarks = []; rtsPtr.clear(); rtsPan = null; rtsGrid = new Map();
   battleSetupBlds();   // 每位玩家在自己的重生點有一座指揮中心（開局沒有單位）
+  sbBegin();   // 沙盒模式
   player.invT = 1e9; player.effects = []; aegisT = 0; renderEffects(true);   // 錨點不是人形：清掉身上的效果
 }
 // 粗格：能不能站（快取）
@@ -20122,6 +20231,7 @@ function rtsFoeAt(sx, sy) {   // 螢幕上點到哪個敵人（腳下到頭頂�
   return best;
 }
 function rtsTap(sx, sy) {   // 點一下：點到單位＝選它；有選取時：點敵人＝紅線攻擊、點地面＝移動（快速雙擊＝攻擊移動）；設置巡邏區中＝巡邏點
+  if (SB.on && SB.tool && sbTap(sx, sy)) return;   // 沙盒：放置／刪除／擊殺／複製
   if (battlePlace) { battleTryPlace(sx, sy); return; }   // 戰局：放建築
   const du = battleDroneAt(sx, sy);
   if (du) { battleSel = [du]; battleSelB = null; rtsSel = []; rtsLastTap = null; rtsPanel(); return; }   // 戰局：點自己的無人機＝選它
@@ -20215,6 +20325,7 @@ function rtsPanel() {
   const bat = selectedLevel === 'battle';
   if (battleSelB && !(battleSelB.hp > 0 && battleBlds.includes(battleSelB))) battleSelB = null;
   rtsResPanel(bat && rtsOn() && !mapOpen);   // 戰局：資金、零件放在右上角
+  sbPanelShow(bat && rtsOn() && !mapOpen);   // 沙盒模式的工具欄（資金下面）
   const show = rtsOn() && !mapOpen && (!bat || !!(battleSel.length || battleSelB || rtsSel.length || battlePlace)); if (el.hidden === show) el.hidden = !show; if (!show) return;   // 戰局：沒有選取任何東西時整個面板都不顯示
   const m = miniRect(), cr = canvas.getBoundingClientRect();
   el.style.left = Math.round(cr.left + m.x) + 'px'; el.style.top = Math.round(cr.top + m.y + m.size + 8) + 'px';
@@ -31798,7 +31909,7 @@ function frame(t) {
     if (opening) { openTick(dt); if (opening && opening.world) draw(t); if (opening) drawOpening(); }   // 塌縮之谷第一階段的開場動畫
     else if (cine) { cineTick(dt); draw(t); if (cine) drawCine(); }   // 劇情動畫：遊戲暫停更新，只畫畫面
     else {
-      if (state === 'play') { try { update(dt); } catch (err) { frameErr(err, '更新'); } }   // 更新出錯也照樣畫畫面
+      if (state === 'play') { try { update(SB.on && SB.pause && rtsOn() ? 0 : dt); } catch (err) { frameErr(err, '更新'); } }   // 沙盒暫停：時間停住（鏡頭、選單照常）   // 更新出錯也照樣畫畫面
       canvasCacheCheck();
       draw(t);
     }
