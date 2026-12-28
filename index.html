@@ -18915,8 +18915,8 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
     classes: ['HG', 'SMG', 'RF', 'AR'], up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, classes: ['MG', 'SG'] } },
   // 綜合機甲工廠（四個勢力都能蓋，各自的圖）：格里芬可以生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（其他勢力的生產內容之後再加）
   mech: { name: '綜合機甲工廠', img: 'mechFactory', hp: 2500, dw: 470, gy: 510, w: 380, h: 110, cost: 2000, buildT: 45 },
-  // 碉堡（格里芬獨有的防禦建築）：二戰德式混凝土碉堡，射口伸出一根砲管（只在正面一定角度內轉動），發射砲彈（直擊＋爆炸濺射），只打地面
-  bunker: { name: '碉堡', img: 'bunker', faction: 'griffin', hp: 3000, dw: 400, gy: 486, w: 180, h: 100, cost: 1500, buildT: 30, range: 700, dmg: 120, splashR: 70, splash: 50, gap: 3, shellSpd: 700, port: [300, 424], barrel: 56, turn: 1.6, arc: [0.12, 0.88] },
+  // 碉堡（格里芬獨有的防禦建築）：二戰德式混凝土碉堡，射口伸出一根砲管（正面一定角度內左右轉、照距離上下調仰角），發射砲彈（爆炸＋濺射），不能對空
+  bunker: { name: '碉堡', img: 'bunker', faction: 'griffin', hp: 2000, armor: 60, dw: 400, gy: 486, w: 180, h: 100, cost: 2000, parts: 100, buildT: 30, range: 700, boomR: 50, boom: 130, splashR: 120, splash: 30, gap: 4, shellSpd: 700, port: [300, 424], barrel: 56, turn: 1.6, arc: [0.12, 0.88], el: [0.04, 0.42], elTurn: 0.8 },   // 砲彈：50 內爆炸 130、51～120 濺射 30（沒有額外直擊傷害）；護甲 60；砲管上下仰角 el（照距離）
   // 科技研究中心（四個勢力都能蓋，各自的圖）：花算力研發科技（科技清單之後加）
   research: { name: '科技研究中心', img: 'researchCenter', hp: 5000, dw: 470, gy: 494, w: 380, h: 110, cost: 3000, buildT: 60 },
   // 電力中心（格里芬）：發電機＋小型核融合發電站，每座每秒 +20 算力
@@ -19125,8 +19125,9 @@ function battleDrawPlace() {   // 放建築：滑鼠位置的預覽（綠＝可�
   if (im) { upright(q, x, by); ctx.globalAlpha = 0.45; ctx.drawImage(im, x - T.dw / 2, by - T.gy * s, T.dw, T.dw); ctx.globalAlpha = 1; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-function battleHit(B, dmg, by) {   // 建築受傷：記錄被攻擊的時間（AI 用來加強防禦）；生命歸零就摧毀
+function battleHit(B, dmg, by, ap) {   // 建築受傷：記錄被攻擊的時間（AI 用來加強防禦）；生命歸零就摧毀
   if (B.hp <= 0) return;
+  { const ar = Math.max(0, (BATTLE_BLD[B.kind].armor || 0) - (ap || 0)); if (ar && dmg > 0 && Math.random() < (dmg <= ar ? ENEMY_BLOCK.low : ENEMY_BLOCK.high)) { dmg = Math.max(1, dmg - ar); floatText(B.x + rand(-20, 20), B.y - 60, '格擋', '#cfd8dc'); } }   // 有護甲的建築（碉堡）：跟敵人一樣的格擋規則（傷害 − 護甲，最低 1）
   if (B.kind === 'compass' && B.cstate !== 'open' && battleDone(B)) dmg *= 1 - BATTLE_BLD.compass.closedRes;   // 指南針砲台收在地下（沒完全升起）：減傷 90%
   B.hp -= dmg; const E = battleEco[B.owner]; if (E) E.hitT[battleAnchorOf(B)] = gameTime;
   if (B.hp <= 0) battleKill(B, by);
@@ -19155,7 +19156,7 @@ function battleTick(dt) {
     battleUpgradeTick(B, dt);
   }
   battleRepairTick(dt);
-  for (const f of battleFx) { f.e += dt; if (!f.hit && f.e >= f.dur) { f.hit = true; if (battleLive(f.tg)) { if (f.tg.clone) { hitDirA = Math.atan2(-(f.tg.y - f.b[1]), f.vx || 1); damageClone(f.tg, f.dmg); } else if (f.tg.unit) battleHitUnit(f.tg, f.dmg, f.vx); else battleHit(f.tg, f.dmg); } if (f.boom) { const K = f.boom; battleAoe(K.o, K.x, K.y, K.r, K.dmg); blasts.push({ x: K.x, y: K.y, r: K.r, life: 0.4, max: 0.4, level: 0 }); burst(K.x, K.y, '#ff6b3d', 10); burst(K.x, K.y, '#ffb347', 6); sfx.boom(); } } }   // 子彈飛到才扣血；砲彈：落點爆炸
+  for (const f of battleFx) { f.e += dt; if (!f.hit && f.e >= f.dur) { f.hit = true; if (battleLive(f.tg)) { if (f.tg.clone) { hitDirA = Math.atan2(-(f.tg.y - f.b[1]), f.vx || 1); damageClone(f.tg, f.dmg); } else if (f.tg.unit) battleHitUnit(f.tg, f.dmg, f.vx); else battleHit(f.tg, f.dmg); } if (f.boom) { const K = f.boom; battleAoe(K.o, K.x, K.y, K.r, K.dmg, K.r2, K.dmg2); blasts.push({ x: K.x, y: K.y, r: K.r2 || K.r, life: 0.45, max: 0.45, level: 0 }); burst(K.x, K.y, '#ff6b3d', 10); burst(K.x, K.y, '#ffb347', 6); sfx.boom(); } } }   // 子彈飛到才扣血；砲彈：落點爆炸
   battleFx = battleFx.filter((f) => f.e < f.dur + 0.05);
   for (const [o, E] of Object.entries(battleEco)) if (E.ai && E.alive && (E.thinkT -= dt) <= 0) { E.thinkT = BECO.think; battleAiThink(+o); }
 }
@@ -19188,14 +19189,16 @@ function battleBunkerTick(B, dt) {   // 碉堡：射程內最近的地面敵人�
   if (!tg) return;
   const P = battleIsU(tg) ? tg : battleProxy(B, tg), want = clamp(Math.atan2(P.y - B.y, P.x - B.x), T.arc[0] * Math.PI, T.arc[1] * Math.PI), wrap = Math.atan2(P.y - B.y, P.x - B.x) < -Math.PI / 2 ? T.arc[1] * Math.PI : null, w2 = wrap ?? want, d = w2 - B.ang;
   B.ang += Math.abs(d) <= T.turn * dt ? d : Math.sign(d) * T.turn * dt;
-  if (B.fireT > 0 || Math.abs(w2 - B.ang) > 0.06) return;
+  const we = T.el[0] + (T.el[1] - T.el[0]) * clamp(Math.hypot(P.x - B.x, P.y - B.y) / T.range, 0, 1), de = we - (B.el ?? T.el[0]); B.el = (B.el ?? T.el[0]) + (Math.abs(de) <= T.elTurn * dt ? de : Math.sign(de) * T.elTurn * dt);   // 仰角：越遠抬越高
+  if (B.fireT > 0 || Math.abs(w2 - B.ang) > 0.06 || Math.abs(we - B.el) > 0.04) return;
   B.fireT = T.gap; B.rec = 0; const m = battleBunkerMuzzle(B), by = B.y + T.h / 2, dist = Math.hypot(P.x - m.wx, P.y - m.wy);
-  battleFx.push({ a: [B.x, by, m.x - B.x, m.y - by], b: [P.x, P.y, 0, battleIsU(tg) ? -battleAimH(tg) * 0.5 : -20], e: 0, dur: dist / T.shellSpd, tg, dmg: T.dmg, vx: P.x - B.x, shell: true, boom: { o: B.owner, x: P.x, y: P.y, r: T.splashR, dmg: T.splash } });
+  battleFx.push({ a: [B.x, by, m.x - B.x, m.y - by], b: [P.x, P.y, 0, battleIsU(tg) ? -battleAimH(tg) * 0.5 : -20], e: 0, dur: dist / T.shellSpd, tg: null, dmg: 0, vx: P.x - B.x, shell: true, boom: { o: B.owner, x: P.x, y: P.y, r: T.boomR, dmg: T.boom, r2: T.splashR, dmg2: T.splash, ground: true } });
   burst(m.wx, m.wy, '#ffd27a', 10); if (AC && !muted) { const dd = Math.hypot(B.x - cam.x, B.y - cam.y), vol = 0.7 * clamp(1 - (dd - 200) / 1000, 0, 1); if (vol >= 0.03) playShot('HV', vol, 'bbunker'); }
 }
 function battleBunkerMuzzle(B) {   // 砲口：射口中心＋砲管方向（地面方向，前後方向壓扁 0.5）
   const T = BATTLE_BLD.bunker, s = T.dw / 600, r = battleRecoil({ recIn: 0.05, recOut: 0.35, recoil: 8 }, B.rec ?? 9), L = T.barrel - r, ox = B.x + (T.port[0] - 300) * s, oy = B.y + T.h / 2 + (T.port[1] - T.gy) * s;
-  return { x: ox + Math.cos(B.ang) * L, y: oy + Math.sin(B.ang) * L * 0.5, wx: B.x + Math.cos(B.ang) * (T.h / 2 + 10), wy: B.y + Math.sin(B.ang) * (T.h / 2 + 10), ox, oy, r };
+  const el = B.el ?? T.el[0], Lh = L * Math.cos(el);   // 仰角：水平長度變短、砲口往上抬
+  return { x: ox + Math.cos(B.ang) * Lh, y: oy + Math.sin(B.ang) * Lh * 0.5 - Math.sin(el) * L, wx: B.x + Math.cos(B.ang) * (T.h / 2 + 10), wy: B.y + Math.sin(B.ang) * (T.h / 2 + 10), ox, oy, r };
 }
 function battleDrawBunkerGun(B) {   // 砲管：從射口伸出來（朝畫面下方時比較長、朝兩側比較斜），開火時後座＋砲口火光
   const T = BATTLE_BLD.bunker, m = battleBunkerMuzzle(B), w = 10;
@@ -19204,7 +19207,7 @@ function battleDrawBunkerGun(B) {   // 砲管：從射口伸出來（朝畫面�
   ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(m.ox, m.oy - 2); ctx.lineTo(m.x, m.y - 2); ctx.stroke();
   ctx.fillStyle = '#2a2e2a'; ctx.strokeStyle = '#141518'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(m.x, m.y, 8, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();   // 砲口制退器
   ctx.fillStyle = '#5a5f56'; ctx.beginPath(); ctx.ellipse(m.ox, m.oy, 15, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();   // 防盾
-  const t = B.rec ?? 9; if (t < 0.08) { const f = 1 - t / 0.08, a = Math.atan2(Math.sin(B.ang) * 0.5, Math.cos(B.ang)); ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,214,120,' + f + ')'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(30 * f + 8, 0); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,' + f + ')'; ctx.beginPath(); ctx.arc(2, 0, 7 * f + 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  const t = B.rec ?? 9; if (t < 0.08) { const f = 1 - t / 0.08, a = Math.atan2(m.y - m.oy, m.x - m.ox); ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,214,120,' + f + ')'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(30 * f + 8, 0); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,' + f + ')'; ctx.beginPath(); ctx.arc(2, 0, 7 * f + 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
 }
 const battleAimH = (X) => X.kind === 'elite' ? 60 : X.kind === 'inf' || X.clone ? 34 : BATTLE_UNIT[X.kind].alt;   // 單位的瞄準高度：小兵打身體，無人機在空中
 function battleTurretMount(B) {   // 砲身轉軸在螢幕上的位置
@@ -19429,7 +19432,7 @@ function battleBulletHit(b) {   // 我方人形的子彈打到敵方單位／建
 function battleBulletDmg(b, X) {
   const D = b.def || cfg, crit = Math.random() < clamp(b.crit ?? critRate(D), 0, 1), d = ((b.pdmg ?? D.weapon.damage) + (b.flat || 0)) * (b.buff || 1) * (crit ? 1.5 : 1);
   burst(b.x, b.y, '#f6cb76', 4); if (crit) floatText(b.x, b.y - 30, Math.round(d), '#ffd76a');
-  if (X.unit) battleHitUnit(X, d, b.vx); else battleHit(X, d);
+  if (X.unit) battleHitUnit(X, d, b.vx); else battleHit(X, d, 0, b.elec || b.thruE ? 999 : b.ap || 0);   // 電磁、電漿子彈無視護甲
 }
 const battleEdgeD = (u, X) => { if (X.bproxy) X = X.bref; if (battleIsU(X)) return Math.hypot(X.x - u.x, X.y - u.y); const T = BATTLE_BLD[X.kind]; return Math.hypot(Math.max(0, Math.abs(u.x - X.x) - T.w / 2), Math.max(0, Math.abs(u.y - X.y) - T.h / 2)); };   // 到建築：算到碰撞範圍的邊
 function battleInfFoe(u, R) {   // R 內最近、看得到的敵人：先單位（小兵、無人機、人形），再建築
@@ -19564,9 +19567,10 @@ function battleEliteMove(e, go, sp, dt) {   // 往 go 走一步（被擋住沿�
   if (Math.abs(dx) > d * 0.2) e.faceLeft = dx < 0; return true;
 }
 const battleAimPt = (u, X) => X.bproxy || battleIsU(X) ? X : battleProxy(u, X);   // 用子彈打建築：瞄碰撞範圍上最近的點
-function battleAoe(o, x, y, r, dmg) {   // 範圍爆炸：o 的敵方地面單位、人形、建築
-  for (const X of battleFoeUnits(o)) { if (X.kind === 'drone') continue; if (Math.hypot(X.x - x, X.y - y) <= r + (X.r || 16)) { if (X.clone) damageClone(X, dmg); else battleHitUnit(X, dmg, X.x - x); } }
-  for (const B of battleBlds) { if (!battleFoe(o, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.hypot(Math.max(0, Math.abs(x - B.x) - T.w / 2), Math.max(0, Math.abs(y - B.y) - T.h / 2)) <= r) battleHit(B, dmg); }
+function battleAoe(o, x, y, r, dmg, r2, dmg2) {   // 範圍爆炸：o 的敵方地面單位、人形、建築（r 內 dmg；有 r2 的話 r～r2 再吃 dmg2 濺射）
+  const hit = (d) => (d <= r ? dmg : r2 && d <= r2 ? dmg2 : 0);
+  for (const X of battleFoeUnits(o)) { if (X.kind === 'drone') continue; const v = hit(Math.max(0, Math.hypot(X.x - x, X.y - y) - (X.r || 16))); if (v) { if (X.clone) damageClone(X, v); else battleHitUnit(X, v, X.x - x); } }
+  for (const B of battleBlds) { if (!battleFoe(o, B.owner)) continue; const T = BATTLE_BLD[B.kind], v = hit(Math.hypot(Math.max(0, Math.abs(x - B.x) - T.w / 2), Math.max(0, Math.abs(y - B.y) - T.h / 2))); if (v) battleHit(B, v); }
 }
 function battleSpawnElite(id, o, x, y) {
   const B = BOSSES[id], pk = packOf(B.assets), e = { unit: true, kind: 'elite', eid: id, id, B, owner: o, x, y, r: B.radius, hp: B.hp, maxHp: B.hp, phase: Math.random() * 3, mode: null, mt: 0, pr: 1, atkT: 9, cool: 0, ammo: B.magazine, reloadT: 0, melCd: 0, shCd: 0, ffT: 0, reloads: 0, magsDone: 0, lift: 0, gunAim: 0, vx: 0, vy: 0, faceLeft: false, hold: { x, y }, path: null, T: { armor: B.armor || 0 }, effects: [],
@@ -20269,7 +20273,7 @@ function rtsPanelInit() {
   { const U = BATTLE_UNIT.inf, b = document.createElement('button'); b.type = 'button'; b.dataset.u = 'inf'; b.innerHTML = U.name + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '隨機一個一般 NPC 人形（不含機槍、霰彈槍）'; tapBtn(b, () => { const err = battleQueue(battleMe(), 'inf'); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }
   for (const c of ['HG', 'SMG', 'RF', 'AR', 'MG', 'SG']) { const U = battleDollSpec(c), b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.innerHTML = BATTLE_CLS[c] + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = '隨機一個' + BATTLE_CLS[c] + '人形（非王牌，可以重複）'; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleDollOrder(B, c); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 人形工廠：選槍種生產
   for (const k of ['nova', 'maid88', 'sqAT', 'sqMortar', 'sqGL']) { const U = BATTLE_MECH[k], b = document.createElement('button'); b.type = 'button'; b.dataset.m = k; b.innerHTML = U.name + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = U.pool ? '重裝小隊，隨機一種：' + U.pool.map((i) => CHARACTERS[i].name).join('、') : U.name; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleMechOrder(B, k); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 綜合機甲工廠（格里芬）
-  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'mech', 'expand', 'research', 'power', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈 ' + T.dmg + ' 傷害＋爆炸濺射，只打地面', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; battlePlace = battlePlace === kk ? null : kk; rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
+  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'mech', 'expand', 'research', 'power', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; battlePlace = battlePlace === kk ? null : kk; rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
   tapBtn($('rtsAutoExp'), () => { const B = battleSelB; if (!B || B.kind !== 'expand') return; B.autoOff = !B.autoOff; rtsPanel(); });   // 自動擴編中心：開關
   tapBtn($('rtsUp'), () => { if (!battleSelB) return; const err = battleUpgrade(battleSelB); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); });
   tapBtn($('rtsDesel'), () => { rtsSel = []; battleSel = []; battleSelB = null; rtsPanel(); });
