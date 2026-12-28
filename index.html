@@ -197,7 +197,17 @@ body:not(.touch) .only-touch{display:none}
 #sbPanel button.on{background:#2c6b4c;color:#fff;border-color:#6dff9a}
 #sbPanel button small{display:block;font-size:10px;color:#a9c9b2;font-weight:600}
 #sbPanel .sb-card{padding:6px;border-radius:8px;background:#1b3a2c;border:1px solid #6dff9a;font-size:12px;line-height:1.45}
-@media (max-height:460px){#sbPanel{width:180px;font-size:11px}#sbPanel button{font-size:11px;padding:4px 2px}}
+#sbCard{position:fixed;z-index:8;left:50%;transform:translateX(-50%);max-width:min(460px,70vw);padding:8px 14px;border-radius:10px;background:#dfe9dcee;color:#0d1a12;font:600 12px system-ui,sans-serif;text-align:center;line-height:1.5;pointer-events:none;box-shadow:0 4px 18px #0006}
+#sbCard img{height:40px;display:block;margin:0 auto 2px}
+#sbCard b{font-size:15px;font-weight:900}
+#sbCard .c{color:#1f8a3c}
+#sbCard .st{margin-top:4px;color:#24342a}
+#sbBtns{position:fixed;z-index:8;display:flex;gap:12px}
+#sbBtns button{width:52px;height:52px;border-radius:50%;font:900 26px system-ui,sans-serif;border:3px solid #0d1a12;cursor:pointer;box-shadow:0 3px 10px #0007,inset 0 2px 0 #fff6}
+#sbBtns [data-a=ok]{background:radial-gradient(circle at 40% 35%,#9dff7a,#2e9a2a);color:#0b2a08}
+#sbBtns [data-a=no]{background:radial-gradient(circle at 40% 35%,#ff8a7a,#b8231c);color:#3a0604}
+#sbBtns [data-a=more]{background:radial-gradient(circle at 40% 35%,#8af0ff,#1f7fa6);color:#05232e}
+@media (max-height:460px){#sbPanel{width:180px;font-size:11px}#sbPanel button{font-size:11px;padding:4px 2px}#sbBtns button{width:44px;height:44px;font-size:22px}}
 #rtsPanel{position:fixed;z-index:7;width:172px;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:10px;background:#0a1418e0;border:1px solid #2e4a3c;overflow:auto;font:600 12px system-ui,sans-serif;color:#d6f5dc;user-select:none;-webkit-user-select:none}   /* 戰局（RTS）：單位面板（參考鐵鏽戰爭） */
 #rtsPanel button{font:inherit;color:#8dff9f;background:#1a2622;border:1px solid #3a5446;border-radius:6px;padding:6px 6px;cursor:pointer;touch-action:manipulation}
 #rtsPanel button:disabled{color:#6d7d74;cursor:default;opacity:.75}
@@ -523,6 +533,8 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
 
 <div id="rtsRes" hidden></div>
 <div id="sbPanel" hidden></div>
+<div id="sbCard" hidden></div>
+<div id="sbBtns" hidden><button type="button" data-a="ok" title="放置並結束">✓</button><button type="button" data-a="no" title="取消">✕</button><button type="button" data-a="more" title="放置並繼續放下一個">＋</button></div>
 <div id="rtsPanel" hidden>
   <div id="rtsEco"></div>
   <div class="rts-btns" id="rtsBuild"></div>
@@ -19251,7 +19263,7 @@ function battleBunkerMgPiv(B) {   // 機槍塔轉軸：直立座標（ux、uy）
   return { ux, uy, by, sx: q.x + (ux - B.x) * q.k, sy: q.y + (uy - by) * q.k };
 }
 function battleBunkerMain(B, dt) {   // 碉堡：射程內最近的地面敵人（先單位、再建築）；砲管在正面 arc 範圍內轉，轉到位（或到極限）就開火
-  const T = BATTLE_BLD.bunker; B.fireT = Math.max(0, (B.fireT || 0) - dt); B.rec = (B.rec ?? 9) + dt; if (B.ang == null) B.ang = Math.PI / 2;
+  const T = BATTLE_BLD.bunker; B.fireT = Math.max(0, (B.fireT || 0) - dt); B.rec = ((typeof B.rec === 'number' ? B.rec : 9)) + dt; if (B.ang == null) B.ang = Math.PI / 2;
   let tg = null, bd = T.range;
   for (const X of battleFoeUnits(B.owner)) { if (X.kind === 'drone') continue; const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }
   if (!tg) for (const X of battleBlds) if (battleFoe(B.owner, X.owner)) { const d = battleEdgeD(B, X); if (d < bd) { bd = d; tg = X; } }
@@ -19265,9 +19277,10 @@ function battleBunkerMain(B, dt) {   // 碉堡：射程內最近的地面敵人�
   burst(m.wx, m.wy, '#ffd27a', 10); if (AC && !muted) { const dd = Math.hypot(B.x - cam.x, B.y - cam.y), vol = 0.7 * clamp(1 - (dd - 200) / 1000, 0, 1); if (vol >= 0.03) playShot('HV', vol, 'bbunker'); }
 }
 function battleBunkerMuzzle(B) {   // 砲口：射口中心＋砲管方向（地面方向，前後方向壓扁 0.5）
-  const T = BATTLE_BLD.bunker, s = T.dw / 600, r = battleRecoil({ recIn: 0.05, recOut: 0.35, recoil: 8 }, B.rec ?? 9), L = T.barrel - r, ox = B.x + (T.port[0] - 300) * s, oy = B.y + T.h / 2 + (T.port[1] - T.gy) * s;
+  const T = BATTLE_BLD.bunker, s = T.dw / 600, r = battleRecoil({ recIn: 0.05, recOut: 0.35, recoil: 8 }, (typeof B.rec === 'number' ? B.rec : 9)), L = T.barrel - r, ox = B.x + (T.port[0] - 300) * s, oy = B.y + T.h / 2 + (T.port[1] - T.gy) * s;
   const el = B.el ?? T.el[0], Lh = L * Math.cos(el);   // 仰角：水平長度變短、砲口往上抬
-  return { x: ox + Math.cos(B.ang) * Lh, y: oy + Math.sin(B.ang) * Lh * 0.5 - Math.sin(el) * L, wx: B.x + Math.cos(B.ang) * (T.h / 2 + 10), wy: B.y + Math.sin(B.ang) * (T.h / 2 + 10), ox, oy, r };
+  const a = B.ang ?? Math.PI / 2;   // 還沒跑過第一次更新（剛放下）時朝正前方
+  return { x: ox + Math.cos(a) * Lh, y: oy + Math.sin(a) * Lh * 0.5 - Math.sin(el) * L, wx: B.x + Math.cos(a) * (T.h / 2 + 10), wy: B.y + Math.sin(a) * (T.h / 2 + 10), ox, oy, r };
 }
 function battleDrawQuad(B, px, py, k, I) {   // 四聯裝機槍砲身（防衛砲塔、二級碉堡頂上的機槍塔共用）：四根砲管各自後座＋砲口火光
   const T = BATTLE_BLD.turret, g = I[T.gun], gb = T.gunBody && I[T.gunBody]; if (!g) return;
@@ -19308,7 +19321,7 @@ function battleDrawBunkerGun(B) {   // 碉堡主砲：射口裡的砲盾（固�
   }
   // 砲口端面（正對鏡頭時特別明顯）
   { const a = Math.atan2(uy, ux); ctx.fillStyle = '#3c4037'; ctx.strokeStyle = '#121412'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(m.x + ux, m.y + uy, 5.5 * fs, 5.5, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#0a0b09'; ctx.beginPath(); ctx.ellipse(m.x + ux, m.y + uy, 2.6 * fs, 2.6, a, 0, Math.PI * 2); ctx.fill(); }   // 端面：短軸沿砲管方向（側面時是一條窄橢圓，正對時是圓）
-  const t = B.rec ?? 9; if (t < 0.08) { const f = 1 - t / 0.08, a = Math.atan2(dy, dx); ctx.save(); ctx.translate(m.x + ux * 2, m.y + uy * 2); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,214,120,' + f + ')'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(30 * f + 8, 0); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(9, -12 * f - 3); ctx.lineTo(12, 0); ctx.lineTo(9, 12 * f + 3); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,' + f + ')'; ctx.beginPath(); ctx.arc(2, 0, 7 * f + 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }   // 砲口火光（制退器兩側也噴）
+  const t = (typeof B.rec === 'number' ? B.rec : 9); if (t < 0.08) { const f = 1 - t / 0.08, a = Math.atan2(dy, dx); ctx.save(); ctx.translate(m.x + ux * 2, m.y + uy * 2); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,214,120,' + f + ')'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(30 * f + 8, 0); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(9, -12 * f - 3); ctx.lineTo(12, 0); ctx.lineTo(9, 12 * f + 3); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,' + f + ')'; ctx.beginPath(); ctx.arc(2, 0, 7 * f + 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }   // 砲口火光（制退器兩側也噴）
 }
 const battleAimH = (X) => X.kind === 'elite' ? 60 : X.kind === 'inf' || X.clone ? 34 : BATTLE_UNIT[X.kind].alt;   // 單位的瞄準高度：小兵打身體，無人機在空中
 function battleTurretMount(B) {   // 砲身轉軸在螢幕上的位置
@@ -20004,6 +20017,67 @@ const SB_LAND = [{ k: 'inf', name: '小兵', sub: '隨機一般 NPC' }, ...['HG'
   ...['sqAT', 'sqMortar', 'sqGL'].map((q) => ({ k: 'sq', q, name: BATTLE_MECH[q].name, sub: '重裝小隊（隨機）' }))];
 const SB_AIR = [{ k: 'drone', name: '建造無人機', sub: '生命 ' + BATTLE_UNIT.drone.hp }];
 const sbBlds = () => Object.keys(BATTLE_BLD).map((k) => ({ k: 'bld', b: k, name: BATTLE_BLD[k].name, sub: '生命 ' + BATTLE_BLD[k].hp }));
+
+// 沙盒放置：點單位欄 → 畫面中央出現預覽（半透明＋範圍圈）和上方的概要卡；拖曳預覽或點地圖移動位置；✓ 放置並結束、＋ 放置並再放一個、✕ 取消
+function sbGhostStart(it) {
+  const cr = canvas.getBoundingClientRect(), w = unproj(cr.width / 2, cr.height / 2);
+  SB.tool = { type: 'place', item: it, x: w.x, y: w.y }; battlePlace = null; battleSel = []; battleSelB = null; rtsSel = []; sbCardShow();
+}
+function sbGhostEnd() { SB.tool = null; SB.drag = null; sbCardShow(); sbBuild(); }
+function sbSummary(it) {   // 概要卡的內容：圖、名稱、說明、數值
+  const row = (a) => a.filter(Boolean).join('｜');
+  if (it.k === 'bld') { const T = BATTLE_BLD[it.b], E = battleEco[battleMe()], im = (imgs.bld || {})[battleImgKey(T.img || it.b, E.fac, E.col)];
+    return { img: im && im.src, name: T.name, desc: T.faction ? BATTLE_FACS[T.faction].name + '專屬建築' : '建築', st: row(['生命 ' + T.hp, T.armor && '護甲 ' + T.armor, T.range && '射程 ' + T.range, T.healR && '修復範圍 ' + T.healR, T.compute && '每秒 +' + T.compute + ' 算力', T.partsIncome && '每秒 +' + T.partsIncome + ' 零件', '尺寸 ' + T.w + '×' + T.h]) }; }
+  if (it.k === 'drone') { const U = BATTLE_UNIT.drone; return { name: U.name, desc: '空中單位：施工、修理建築', st: row(['生命 ' + U.hp, '速度 ' + U.spd]) }; }
+  if (it.k === 'inf') { const L = battleInfPool().map((k) => NPC_DEFS[k]), hp = L.map((d) => d.maxHp); return { name: '小兵', desc: '隨機一個一般 NPC（不含機槍、霰彈槍），共 ' + L.length + ' 種', st: row(['生命 ' + Math.min(...hp) + '～' + Math.max(...hp), '鎖敵 ' + Math.min(...L.map((d) => d.lockRange)) + '～' + Math.max(...L.map((d) => d.lockRange))]) }; }
+  if (it.k === 'doll') { const L = battleDollPool(it.cls), hp = L.map((d) => d.maxHp); return { name: BATTLE_CLS[it.cls] + '人形', desc: '隨機一個非王牌' + BATTLE_CLS[it.cls] + '人形，共 ' + L.length + ' 名', st: row(['生命 ' + Math.min(...hp) + '～' + Math.max(...hp), '有技能、可以擴編']) }; }
+  if (it.k === 'elite') { const B = BOSSES[it.id]; return { name: B.name, desc: '精英單位', st: row(['生命 ' + B.hp, B.armor && '護甲 ' + B.armor, '速度 ' + B.speed, '鎖敵 ' + B.lockRange, '子彈 ' + B.bulletDmg + ' 傷害']) }; }
+  if (it.k === 'sq') { const L = BATTLE_MECH[it.q].pool.map((i) => CHARACTERS[i]); return { name: BATTLE_MECH[it.q].name, desc: '重裝小隊，隨機一種：' + L.map((d) => d.name).join('、'), st: row(['生命 ' + Math.min(...L.map((d) => d.maxHp)) + '～' + Math.max(...L.map((d) => d.maxHp)), '停下來部署才開火']) }; }
+  return { name: it.name, desc: '', st: '' };
+}
+function sbCardShow() {
+  const c = $('sbCard'), bs = $('sbBtns'), t = SB.tool, on = !!(t && t.type === 'place' && SB.on && rtsOn());
+  c.hidden = bs.hidden = !on; if (!on) { c.dataset.k = ''; return; }
+  const key = t.item.name; if (c.dataset.k !== key) { c.dataset.k = key; const S = sbSummary(t.item); c.innerHTML = (S.img ? '<img alt="" src="' + S.img + '">' : '') + '<b>' + S.name + '</b><br>' + S.desc + (S.st ? '<div class="st">' + S.st + '</div>' : ''); }
+  const cr = canvas.getBoundingClientRect(); c.style.top = Math.round(cr.top + 10) + 'px'; bs.style.left = Math.round(cr.left + 16) + 'px'; bs.style.top = Math.round(cr.bottom - 74) + 'px';
+}
+for (const b of $('sbBtns').children) {
+  const run = () => { const t = SB.tool; if (!t || t.type !== 'place') return; const a = b.dataset.a;
+    if (a === 'no') { sbGhostEnd(); return; }
+    if (sbSpawnItem(t.item, battleMe(), t.x, t.y) === false) return;
+    if (a === 'ok') sbGhostEnd(); else { t.x += t.item.k === 'bld' ? BATTLE_BLD[t.item.b].w + 30 : 70; sbCardShow(); } };   // ＋：放好之後預覽往旁邊挪一點，可以接著放
+  b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; e.preventDefault(); e.stopPropagation(); b._t = performance.now(); run(); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - (b._t || -1e9) < 700) return; run(); });
+}
+function sbGhostScr() { const t = SB.tool, q = proj(t.x, t.y); return { x: q.x, y: q.y - 30 * q.k }; }
+function sbDrawGhost() {   // 預覽：建築＝半透明建築圖＋碰撞範圍（綠＝放得下、紅＝放不下）；單位＝玩家顏色的圈＋頭像；有射程的畫範圍圈
+  const t = SB.tool; if (!t || t.type !== 'place' || !SB.on) return; const it = t.item, me = battleMe(), E = battleEco[me]; if (!E) return;
+  let x = t.x, y = t.y;
+  if (it.k === 'bld') {
+    const T = BATTLE_BLD[it.b]; let ok = true;
+    if (T.onRes) { const r = battleResAt(x, y, 260); ok = !!(r && !battleResTaken(r)); if (ok) { x = r.x; y = r.y; } } else ok = battleFits(it.b, x, y);
+    ground(proj(x, y), x, y); ctx.fillStyle = ok ? 'rgba(120,255,150,0.25)' : 'rgba(255,90,70,0.25)'; ctx.strokeStyle = ok ? 'rgba(120,255,150,0.9)' : 'rgba(255,90,70,0.9)'; ctx.lineWidth = 3; ctx.fillRect(x - T.w / 2, y - T.h / 2, T.w, T.h); ctx.strokeRect(x - T.w / 2, y - T.h / 2, T.w, T.h);
+    if (T.range || T.healR) { ctx.setLineDash([8, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(x, y, T.range || T.healR, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+    const im = T.sprite ? battleSpriteFrame(T.sprite, 'c00', E.col) : (imgs.bld || {})[battleImgKey(T.img || it.b, E.fac, E.col)], by = y + T.h / 2, q = proj(x, by), s = T.dw / (T.crop || 600);
+    if (im) { upright(q, x, by); ctx.globalAlpha = 0.55; ctx.drawImage(im, x - T.dw / 2, by - T.gy * s, T.dw, T.dw); ctx.globalAlpha = 1; }
+  } else {
+    const R = it.k === 'elite' ? BOSSES[it.id].lockRange : it.k === 'drone' ? 0 : it.k === 'inf' ? 300 : it.k === 'sq' ? 600 : 450;
+    ground(proj(x, y), x, y);
+    if (R) { ctx.setLineDash([8, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle = 'rgba(120,255,150,0.18)'; ctx.strokeStyle = E.colHex; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 26, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const q = proj(x, y); ctx.globalAlpha = 0.85; ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const lab = it.name, w = ctx.measureText(lab).width + 12;
+    ctx.fillStyle = 'rgba(10,30,24,0.85)'; ctx.fillRect(q.x - w / 2, q.y - 64 * q.k - 11, w, 22); ctx.fillStyle = '#8dff9f'; ctx.fillText(lab, q.x, q.y - 64 * q.k); ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#8dff9f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x - 10, q.y); ctx.lineTo(q.x + 10, q.y); ctx.moveTo(q.x, q.y - 10); ctx.lineTo(q.x, q.y + 10); ctx.stroke();   // 準星
+  }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+function battleDrawSelRange() {   // 只選一個單位或一棟建築：畫它的射程（有的話）
+  const ring = (x, y, R, col) => { ground(proj(x, y), x, y); ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); };
+  if (rtsSel.length === 1 && !battleSelB) { const u = rtsSel[0], R = u.kind === 'elite' ? u.B.lockRange : u.bsq ? sqLR(u) : u.def && Math.round(vsRange(u.def)); if (R) ring(u.x, u.y, R, 'rgba(255,255,255,0.55)'); return; }   // 射程（跟資訊欄的「射程」同一個數）
+  const B = battleSelB; if (!B || battleSel.length || rtsSel.length) return; const T = BATTLE_BLD[B.kind];
+  const R = B.kind === 'compass' ? T.range : T.range || T.healR; if (R) ring(B.x, B.y, R, 'rgba(255,255,255,0.55)');
+  if (B.kind === 'bunker' && B.lv === 2) ring(B.x, B.y, T.up.mg.range, 'rgba(140,220,255,0.55)');   // 二級碉堡：機槍塔的射程（藍）
+}
 function sbBegin() {
   SB.on = selectedLevel === 'battle' && !!(battleCfg && battleCfg.sandbox); SB.me = null; SB.freeze = false; SB.pause = false; SB.tool = null; SB.tab = 'cmd';
   for (const E of Object.values(battleEco)) E.ai0 = E.ai;
@@ -20022,7 +20096,7 @@ function sbBuild() {   // 重畫整個工具欄
   el.append(tabs);
   if (SB.tool) {   // 使用中的工具：說明＋完成
     const c = document.createElement('div'); c.className = 'sb-card'; const t = SB.tool;
-    c.innerHTML = t.type === 'place' ? '<b>' + t.item.name + '</b><br>' + t.item.sub + '<br>點地圖放置（可以連續放）' : '<b>' + { del: '刪除單位', kill: '擊殺單位', copy: '複製單位' }[t.type] + '</b><br>點地圖上的單位或建築（任何陣營）';
+    c.innerHTML = t.type === 'place' ? '<b>' + t.item.name + '</b><br>拖曳或點地圖移動位置，按 ✓ 放置' : '<b>' + { del: '刪除單位', kill: '擊殺單位', copy: '複製單位' }[t.type] + '</b><br>點地圖上的單位或建築（任何陣營）';
     const ok = btn('✓ 完成', () => { SB.tool = null; }); ok.style.marginTop = '5px'; ok.style.width = '100%'; c.append(ok); el.append(c);
   }
   const g = document.createElement('div'); g.className = 'sb-grid';
@@ -20030,7 +20104,7 @@ function sbBuild() {   // 重畫整個工具欄
     g.append(btn('加資金<small>+5000</small>', () => { if (E) E.money += 5000; }), btn('加零件<small>+500</small>', () => { if (E) E.parts += 500; }), btn('加算力<small>+500</small>', () => { if (E) E.compute = (E.compute || 0) + 500; }),
       btn(SB.freeze ? '解凍 AI' : '凍結 AI', () => { SB.freeze = !SB.freeze; }, SB.freeze), btn(SB.pause ? '暫停：開' : '暫停：關', () => { SB.pause = !SB.pause; }, SB.pause),
       btn('刪除單位', () => { SB.tool = { type: 'del' }; }, SB.tool && SB.tool.type === 'del'), btn('擊殺單位', () => { SB.tool = { type: 'kill' }; }, SB.tool && SB.tool.type === 'kill'), btn('複製單位', () => { SB.tool = { type: 'copy' }; }, SB.tool && SB.tool.type === 'copy'));
-  } else for (const it of SB.tab === 'bld' ? sbBlds() : SB.tab === 'land' ? SB_LAND : SB_AIR) g.append(btn(it.name + '<small>' + it.sub + '</small>', () => { SB.tool = { type: 'place', item: it }; battlePlace = null; }, SB.tool && SB.tool.item === it));
+  } else for (const it of SB.tab === 'bld' ? sbBlds() : SB.tab === 'land' ? SB_LAND : SB_AIR) g.append(btn(it.name + '<small>' + it.sub + '</small>', () => { sbGhostStart(it); }, SB.tool && SB.tool.item === it));
   el.append(g);
 }
 function sbPanelShow(on) {
@@ -20043,7 +20117,7 @@ function sbSwitch(d) {   // 切換操作的陣營：新陣營不再由電腦控�
   for (let i = 0; i < n; i++) { o = (o + d + n) % n; if (battleEco[o] && battleEco[o].alive) break; }
   if (o === old) return;
   battleEco[old].ai = battleEco[old].ai0; battleEco[o].ai = false; SB.me = o;
-  battleSel = []; battleSelB = null; rtsSel = []; battlePlace = null; SB.tool = null;
+  battleSel = []; battleSelB = null; rtsSel = []; battlePlace = null; SB.tool = null; SB.drag = null;
   const hq = battleBlds.find((B) => B.owner === o && B.kind === 'hq'); if (hq) { cam.x = player.x = hq.x; cam.y = player.y = hq.y + 120; }
   floatText(player.x, player.y - 60, '切換到玩家 ' + (o + 1), '#8dff9f'); rtsPanel();
 }
@@ -20064,8 +20138,8 @@ function sbSpawnItem(it, o, x, y) {   // 放一個（單位素材還沒載入就
   const go = (key, P) => (P || Promise.resolve()).then(() => { const u = battleSpawnUnit(key, o, x, y); if (u && u.hold) u.hold = { x: u.x, y: u.y }; burst(x, y, '#8dff9f', 8); }).catch(() => floatText(x, y - 40, '載入失敗', '#ff8f83'));
   if (it.k === 'bld') {
     const T = BATTLE_BLD[it.b]; let px = x, py = y;
-    if (T.onRes) { const r = battleResAt(x, y, 260); if (!r || battleResTaken(r)) { floatText(x, y - 40, '要放在空的資源點上', '#ff8f83'); return; } px = r.x; py = r.y; }
-    else if (!battleFits(it.b, x, y)) { floatText(x, y - 40, '這裡放不下', '#ff8f83'); return; }
+    if (T.onRes) { const r = battleResAt(x, y, 260); if (!r || battleResTaken(r)) { floatText(x, y - 40, '要放在空的資源點上', '#ff8f83'); return false; } px = r.x; py = r.y; }
+    else if (!battleFits(it.b, x, y)) { floatText(x, y - 40, '這裡放不下', '#ff8f83'); return false; }
     battleAddBld(it.b, o, px, py, true); burst(px, py, '#8dff9f', 14); return;
   }
   if (it.k === 'drone') return go('drone');
@@ -20083,7 +20157,7 @@ function sbCopy(X) {   // 複製：同一種、同陣營，放在旁邊
 }
 function sbTap(sx, sy) {
   const t = SB.tool, w = unproj(sx, sy);
-  if (t.type === 'place') { sbSpawnItem(t.item, battleMe(), w.x, w.y); return true; }
+  if (t.type === 'place') { t.x = w.x; t.y = w.y; return true; }   // 放置：點地圖＝把預覽移過去（按 ✓ 才放）
   const X = sbPick(sx, sy); if (!X) return true;
   if (t.type === 'del') sbRemove(X); else if (t.type === 'kill') sbKill(X); else if (t.type === 'copy') sbCopy(X);
   rtsPanel(); return true;
@@ -20316,6 +20390,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!rtsOn() || rtsInMini(e)) return;   // 小地圖照原本的處理（打開全圖）
   e.preventDefault(); e.stopImmediatePropagation();
   const p = rtsXY(e); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  if (SB.on && SB.tool && SB.tool.type === 'place' && (e.pointerType !== 'mouse' || e.button === 0)) { const g = sbGhostScr(); if (Math.hypot(p.x - g.x, p.y - g.y) < 60) { SB.drag = { id: e.pointerId, dx: SB.tool.x - unproj(p.x, p.y).x, dy: SB.tool.y - unproj(p.x, p.y).y }; return; } }   // 沙盒：按住預覽＝拖曳
   if (e.pointerType === 'mouse') {
     setTouchMode(false);
     if (e.button === 2) { rtsPan = { id: e.pointerId, x: p.x, y: p.y }; return; }
@@ -20331,6 +20406,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!rtsOn()) return;
   const p = rtsXY(e);
   if (e.pointerType === 'mouse') { mouse.x = e.offsetX; mouse.y = e.offsetY; mouse.seen = true; }
+  if (SB.drag && SB.drag.id === e.pointerId && SB.tool) { const w = unproj(p.x, p.y); SB.tool.x = w.x + SB.drag.dx; SB.tool.y = w.y + SB.drag.dy; e.stopImmediatePropagation(); return; }
   if (rtsPan && rtsPan.id === e.pointerId && !rtsBox) {
     const P = rtsPtr.get(e.pointerId);
     if (!rtsPan.touch || (P && (P.moved || Math.hypot(p.x - P.sx, p.y - P.sy) > RTS.drag * 2))) { if (P) P.moved = true; rtsPanBy(rtsPan.x, rtsPan.y, p.x, p.y); rtsPan.x = p.x; rtsPan.y = p.y; }
@@ -20344,6 +20420,7 @@ canvas.addEventListener('pointermove', (e) => {
 }, { capture: true });
 const rtsUp = (e) => {
   if (!rtsOn()) return;
+  if (SB.drag && SB.drag.id === e.pointerId) { SB.drag = null; e.stopImmediatePropagation(); return; }
   const P = rtsPtr.get(e.pointerId), p = rtsXY(e);
   if (rtsPan && rtsPan.id === e.pointerId) { const tapped = rtsPan.touch && P && !P.moved && !rtsBox; rtsPan = null; rtsPtr.delete(e.pointerId); if (tapped && e.type === 'pointerup') rtsTap(p.x, p.y); e.stopImmediatePropagation(); return; }
   if (!P) return;
@@ -20385,6 +20462,7 @@ function rtsPanel() {
   if (battleSelB && !(battleSelB.hp > 0 && battleBlds.includes(battleSelB))) battleSelB = null;
   rtsResPanel(bat && rtsOn() && !mapOpen);   // 戰局：資金、零件放在右上角
   sbPanelShow(bat && rtsOn() && !mapOpen);   // 沙盒模式的工具欄（資金下面）
+  sbCardShow();   // 沙盒放置：概要卡＋✓✕＋
   const show = rtsOn() && !mapOpen && (!bat || !!(battleSel.length || battleSelB || rtsSel.length || battlePlace)); if (el.hidden === show) el.hidden = !show; if (!show) return;   // 戰局：沒有選取任何東西時整個面板都不顯示
   const m = miniRect(), cr = canvas.getBoundingClientRect();
   el.style.left = Math.round(cr.left + m.x) + 'px'; el.style.top = Math.round(cr.top + m.y + m.size + 8) + 'px';
@@ -30506,7 +30584,7 @@ function draw(t) {
   for (const m of medkits) drawMedkit(m);
   for (const e of enemies) if (e.boss && !e.B.ai) drawBossTargets(e);
   drawNpcCorpses();   // 倒下的敵對 NPC（訓練場）：畫在地上，其他角色會蓋過去
-  if (rtsOn()) { battleDrawUnitShadows(); rtsDrawGround(); battleDrawPlace(); }   // 戰局（RTS）：資源點（蓋在地面層最上面）、選取圈、移動標記、放建築的預覽
+  if (rtsOn()) { battleDrawUnitShadows(); rtsDrawGround(); battleDrawSelRange(); battleDrawPlace(); sbDrawGhost(); }   // 戰局（RTS）：資源點（蓋在地面層最上面）、選取圈、移動標記、放建築的預覽
   const actors = [...mapActors(), ...(isTrain() || drillMode ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() || drillMode ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...(rtsOn() ? battleUnits.filter((u) => u.kind === 'inf' || u.kind === 'elite').map((it) => ({ it, k: it.kind === 'elite' ? 'BE' : 'BI' })) : []), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(drillMode ? drillTanks.filter((V) => V.rider !== player).map((it) => ({ it, k: 'V' })) : []), ...(player && state !== 'menu' ? [...(!vsDead() && !rtsOn() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
   drawLater = []; drawMiniBossLater = [];
   const occP = occPlayerRect();
