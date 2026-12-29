@@ -19064,15 +19064,15 @@ const BATTLE_MECH = { nova: { name: '88號超新星機甲', cost: 3000, parts: 1
   sqAT: { name: '反坦克器材', cost: 1800, parts: 50, buildT: 25, pool: ['bgm71', 'rpg29', 'at4'] }, sqMortar: { name: '迫擊炮', cost: 1800, parts: 50, buildT: 25, pool: ['m2b14', 'm2'] }, sqGL: { name: '榴彈砲', cost: 1800, parts: 50, buildT: 25, pool: ['mk47', 'ags30'] } };   // 重裝小隊分三類，各自隨機一種
 // 鐵血工造的戰局單位：用原本敵人的動畫和數值（生命、攻擊乘戰局倍率）；src＝在哪裡生產（hq 指揮中心、f1 一級人形工廠、f2 二級人形工廠、mech 綜合機甲工廠）
 const BATTLE_SV = {
-  dino: { T: 'DINO', hp: 3, atk: 3, src: 'hq', cost: 300, buildT: 6 },
-  jaguar: { T: 'JAGUAR', hp: 4, atk: 5, src: 'f1', cost: 700, buildT: 9 }, ripper: { T: 'RIPPER', hp: 4, atk: 5, src: 'f1', cost: 800, buildT: 10 },
-  beast: { T: 'BEAST', hp: 4, atk: 4, src: 'f1', cost: 700, buildT: 9 }, wasp: { T: 'WASP', hp: 4, atk: 5, src: 'f1', cost: 800, buildT: 10 },
-  striker: { T: 'STRIKER', hp: 3, atk: 4, src: 'f2', cost: 1500, parts: 20, buildT: 14 }, jaeg: { T: 'JAEG', hp: 3, atk: 4, src: 'f2', cost: 1500, parts: 20, buildT: 14 },
-  dragoon: { T: 'DRAGOON', hp: 4, atk: 3, src: 'f2', cost: 1600, parts: 20, buildT: 14 },
-  guard: { T: 'GUARD', hp: 4, atk: 5, src: 'mech', cost: 2500, parts: 60, buildT: 22 }, lion: { T: 'LION', hp: 5, atk: 8, src: 'mech', cost: 3000, parts: 80, buildT: 25 },
-  scorp: { T: 'SCORP', hp: 4, atk: 5, src: 'mech', cost: 4000, parts: 120, buildT: 30 },
+  dino: { T: 'DINO', hp: 3, atk: 3, src: 'hq', cost: 500, buildT: 4 },
+  jaguar: { T: 'JAGUAR', hp: 4, atk: 5, src: 'f1', cost: 600, buildT: 8 }, ripper: { T: 'RIPPER', hp: 4, atk: 5, src: 'f1', cost: 600, parts: 10, buildT: 10 },
+  beast: { T: 'BEAST', hp: 4, atk: 4, src: 'f1', cost: 800, buildT: 10 }, wasp: { T: 'WASP', hp: 4, atk: 5, src: 'f1', cost: 800, parts: 20, buildT: 12 },
+  striker: { T: 'STRIKER', hp: 3, atk: 4, src: 'f2', cost: 1200, parts: 20, buildT: 14 }, jaeg: { T: 'JAEG', hp: 3, atk: 4, src: 'f2', cost: 1400, parts: 10, buildT: 10 },
+  dragoon: { T: 'DRAGOON', hp: 4, atk: 3, src: 'f2', cost: 1500, parts: 30, buildT: 14 },
+  guard: { T: 'GUARD', hp: 4, atk: 5, src: 'mech', cost: 1800, parts: 40, buildT: 20 }, lion: { T: 'LION', hp: 5, atk: 8, src: 'mech', cost: 2500, parts: 60, buildT: 24 },
+  scorp: { T: 'SCORP', hp: 4, atk: 5, src: 'mech', cost: 5000, parts: 150, buildT: 30 },
 };
-const BATTLE_ANT = { name: '工程蟻', hp: 120 };   // 鐵血的建造單位（取代建造無人機）：地上跑的兵蟻（橘黃外殼），施工光從眼睛發出；攻擊跟兵蟻一樣
+const BATTLE_ANT = { name: '工程蟻', hp: 120, size: 1.2, r: 19, foot: [62, 116], eye: [28, 81] };   // size：兵蟻圖的 1.2 倍；foot、eye＝圖框裡腳底中心、眼睛的位置（腳底對齊單位位置，碰撞圈畫在腳底）   // 鐵血的建造單位（取代建造無人機）：地上跑的兵蟻（橘黃外殼），施工光從眼睛發出；攻擊跟兵蟻一樣
 const battleSvT = (k) => ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP })[BATTLE_SV[k].T];
 const battleSvDefs = {};
 function battleSvDef(k) {   // 戰局用的數值（給小兵的 AI 用）
@@ -19224,7 +19224,8 @@ function battleTick(dt) {
     battleUpgradeTick(B, dt);
   }
   battleRepairTick(dt);
-  for (const f of battleFx) { f.e += dt; if (!f.hit && f.e >= f.dur) { f.hit = true; if (battleLive(f.tg)) { if (f.tg.clone) { hitDirA = Math.atan2(-(f.tg.y - f.b[1]), f.vx || 1); damageClone(f.tg, f.dmg); } else if (f.tg.unit) battleHitUnit(f.tg, f.dmg, f.vx); else battleHit(f.tg, f.dmg); } if (f.boom) { const K = f.boom; battleAoe(K.o, K.x, K.y, K.r, K.dmg, K.r2, K.dmg2, K.ap); blasts.push({ x: K.x, y: K.y, r: K.r2 || K.r, life: 0.45, max: 0.45, level: 0 }); burst(K.x, K.y, '#ff6b3d', 10); burst(K.x, K.y, '#ffb347', 6); sfx.boom(); } } }   // 子彈飛到才扣血；砲彈：落點爆炸
+  for (const f of battleFx) { f.e += dt; if (!f.hit && f.e >= f.dur && f.aoe) { f.hit = true; const A = f.aoe; if (battleLive(f.tg)) { A.x = f.tg.x; A.y = f.tg.y; } battleAoe(A.o, A.x, A.y, A.r, f.dmg); burst(A.x, A.y, '#ffb347', 14); rings.push({ x: A.x, y: A.y, r: A.r, life: 0.35, max: 0.35, color: '#ffb347' }); continue; }   // 範圍爆炸（捷豹火箭）
+    if (!f.hit && f.e >= f.dur) { f.hit = true; if (battleLive(f.tg)) { if (f.tg.clone) { hitDirA = Math.atan2(-(f.tg.y - f.b[1]), f.vx || 1); damageClone(f.tg, f.dmg); } else if (f.tg.unit) battleHitUnit(f.tg, f.dmg, f.vx); else battleHit(f.tg, f.dmg); } if (f.boom) { const K = f.boom; battleAoe(K.o, K.x, K.y, K.r, K.dmg, K.r2, K.dmg2, K.ap); blasts.push({ x: K.x, y: K.y, r: K.r2 || K.r, life: 0.45, max: 0.45, level: 0 }); burst(K.x, K.y, '#ff6b3d', 10); burst(K.x, K.y, '#ffb347', 6); sfx.boom(); } } }   // 子彈飛到才扣血；砲彈：落點爆炸
   battleFx = battleFx.filter((f) => f.e < f.dur + 0.05);
   if (!SB.freeze) for (const [o, E] of Object.entries(battleEco)) if (E.ai && E.alive && (E.thinkT -= dt) <= 0) { E.thinkT = BECO.think; battleAiThink(+o); }
 }
@@ -19619,7 +19620,7 @@ function battleSpawnUnit(k, o, x, y) {
     u.skey = k; battleUnits.push(u); if (o === battleMe() && !battleSpawnUnit.quiet) floatText(x, y - 70, D.name + ' 完成', '#7dff9a'); return u;
   }
   const U = BATTLE_UNIT[k], u = { unit: true, kind: k, owner: o, x, y, vx: 0, vy: 0, hp: U.hp, maxHp: U.hp, site: null, scan: false, bob: Math.random() * 6, home: { x, y } };
-  if (k === 'drone' && battleEco[o] && battleEco[o].fac === 'sangvis') { const D = { ...battleSvDef('dino'), name: BATTLE_ANT.name, maxHp: BATTLE_ANT.hp }; Object.assign(u, { ant: true, hp: BATTLE_ANT.hp, maxHp: BATTLE_ANT.hp, r: 15, def: D, T: DINO, ammo: D.weapon.magazine, reloadT: 0, cool: 0.5, atkT: 9, ph: Math.random() * 2 }); ensurePack(DINO.sprite).catch(() => {}); }   // 鐵血：工程蟻
+  if (k === 'drone' && battleEco[o] && battleEco[o].fac === 'sangvis') { const D = { ...battleSvDef('dino'), name: BATTLE_ANT.name, maxHp: BATTLE_ANT.hp }; Object.assign(u, { ant: true, hp: BATTLE_ANT.hp, maxHp: BATTLE_ANT.hp, r: BATTLE_ANT.r, def: D, T: DINO, ammo: D.weapon.magazine, reloadT: 0, cool: 0.5, atkT: 9, ph: Math.random() * 2 }); ensurePack(DINO.sprite).catch(() => {}); }   // 鐵血：工程蟻
   battleUnits.push(u); if (o === battleMe()) floatText(x, y - (u.ant ? 70 : 120), (u.ant ? BATTLE_ANT.name : U.name) + ' 完成', '#7dff9a'); return u;
 }
 function battleHitUnit(u, dmg, vx) { if (u.hp <= 0) return; battleHitUnit0(u, dmg, vx); if (u.hp <= 0) { if (u.lead) { u.lead.exp = (u.lead.exp || []).filter((m) => m !== u); } else if (u.exp && u.exp.length) battlePromote(u); } }   // 擴編：本體倒下由擴編接替
@@ -19694,7 +19695,7 @@ function battleSvShoot(u, tg) {   // 鐵血單位開火：近戰（殘獸、聖�
   const T0 = battleIsU(tg) ? null : BATTLE_BLD[tg.kind], b0 = battleIsU(tg) ? [tg.x, tg.y, 0, -battleAimH(tg)] : [clamp(u.x, tg.x - T0.w * 0.4, tg.x + T0.w * 0.4), tg.y + T0.h / 2, 0, -rand(30, 110)];
   const dist = Math.hypot(b0[0] - u.x, b0[1] - u.y), dmg = wp.damage * wp.pellets;
   if (D.melee) battleFx.push({ a: b0, b: b0, e: 0, dur: 0.12, tg, dmg, vx: tg.x - u.x, thin: true, melee: true });
-  else battleFx.push({ a: [u.x, u.y, ox, oy], b: b0, e: 0, dur: dist / (T.rocket ? T.rocket.speed : wp.speed[0]), tg, dmg, vx: tg.x - u.x, thin: !T.rocket });
+  else battleFx.push({ a: [u.x, u.y, ox, oy], b: b0, e: 0, dur: dist / (T.rocket ? T.rocket.speed : wp.speed[0]), tg, dmg, vx: tg.x - u.x, thin: !T.rocket, aoe: T.rocket ? { o: u.owner, r: T.rocket.r, x: tg.x, y: tg.y } : null });   // 捷豹的火箭：落點範圍爆炸
   u.cool = wp.cooldown; u.atkT = 0; if (wp.magazine) { u.ammo--; if (u.ammo <= 0) u.reloadT = wp.reload; }
 }
 function battleInfShoot(u, tg) {
@@ -19975,17 +19976,17 @@ function battleAntImg(key) {   // 工程蟻：兵蟻的圖換成橘黃色外殼�
 }
 function battleDrawAnt(u) {   // 工程蟻：地面單位；施工時從眼睛打出掃描光
   const m = ASSETS[DINO.sprite] && ASSETS[DINO.sprite].meta; if (!m || !imgs['enemy_' + DINO.sprite]) { ensurePack(DINO.sprite).catch(() => {}); return; }
-  const q = proj(u.x, u.y), sc = m.scale, ring = battleSel.includes(u) ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex;
+  const q = proj(u.x, u.y), A = BATTLE_ANT, sc = m.scale * A.size, ring = battleSel.includes(u) ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex;
   ground(q, u.x, u.y); ctx.strokeStyle = ring; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const key = u.atkT < m.attack.dur ? pickFrame(m.attack, u.atkT, 'a') : u.moving ? pickFrame(m.run, (gameTime + u.ph) % m.run.dur, 'r') : pickFrame(m.wait, (gameTime + u.ph) % m.wait.dur, 'w'), im = battleAntImg(key) || battleAntImg('w01'), b = m.box;
-  const ex = u.x + (u.faceLeft ? 1 : -1) * (b[0] + 55 - m.cx) * sc, ey = u.y + (b[1] + 80 - m.cy) * sc;   // 眼睛（圖原本朝左）
-  if (u.scan && u.site) { const B = u.site, T = BATTLE_BLD[B.kind], s = T.dw / 600, by = B.y + T.h / 2, qb = proj(B.x, by), qe = proj(ex, ey), t = performance.now() / 1000, half = T.w * 0.5 * qb.k, top = qb.y - T.dw * 0.75 * s * qb.k, bp = battleDone(B) ? 1 : B.prog || 0, sy = qb.y - (qb.y - top) * (0.15 + 0.85 * ((Math.sin(t * 2.2 + u.bob) + 1) / 2)) * Math.max(0.25, bp);
+  const fx = (u.faceLeft ? 1 : -1) * (A.eye[0] - A.foot[0]) * sc, fy = (A.eye[1] - A.foot[1]) * sc;   // 眼睛相對腳底（圖原本朝左；直立畫，所以 fy 是高度）
+  if (u.scan && u.site) { const B = u.site, T = BATTLE_BLD[B.kind], s = T.dw / 600, by = B.y + T.h / 2, qb = proj(B.x, by), qe = { x: q.x + fx * q.k, y: q.y + fy * q.k }, t = performance.now() / 1000, half = T.w * 0.5 * qb.k, top = qb.y - T.dw * 0.75 * s * qb.k, bp = battleDone(B) ? 1 : B.prog || 0, sy = qb.y - (qb.y - top) * (0.15 + 0.85 * ((Math.sin(t * 2.2 + u.bob) + 1) / 2)) * Math.max(0.25, bp);
     const gr = ctx.createLinearGradient(qe.x, qe.y, qb.x, sy); gr.addColorStop(0, 'rgba(255,170,70,0.6)'); gr.addColorStop(1, 'rgba(255,150,60,0.08)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(qe.x - 3, qe.y); ctx.lineTo(qe.x + 3, qe.y); ctx.lineTo(qb.x + half, sy); ctx.lineTo(qb.x - half, sy); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(255,200,120,0.95)'; ctx.lineWidth = 2.5; ctx.shadowColor = '#ff9a40'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.moveTo(qb.x - half, sy); ctx.lineTo(qb.x + half, sy); ctx.stroke(); ctx.shadowBlur = 0; }   // 施工光：從眼睛打到工地，掃描線上下掃
   upright(q, u.x, u.y);
-  if (im) { ctx.save(); ctx.translate(u.x, u.y); if (!u.faceLeft) ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }
-  if (u.scan) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,70,0.8)'; ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
-  if (u.hp < u.maxHp) { const bw = 40, top = (b[1] - m.cy) * sc; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 10, bw, 5); ctx.fillStyle = battleFoe(battleMe(), u.owner) ? '#ff6b6b' : '#7ee08a'; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 9, (bw - 2) * Math.max(0, u.hp) / u.maxHp, 3); }
+  if (im) { ctx.save(); ctx.translate(u.x, u.y); if (!u.faceLeft) ctx.scale(-1, 1); ctx.drawImage(im, -A.foot[0] * sc, -A.foot[1] * sc, b[2] * sc, b[3] * sc); ctx.restore(); }   // 腳底對齊單位位置
+  if (u.scan) { ctx.globalCompositeOperation = 'lighter'; const gl = ctx.createRadialGradient(u.x + fx, u.y + fy, 0, u.x + fx, u.y + fy, 9); gl.addColorStop(0, 'rgba(255,230,170,0.95)'); gl.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(u.x + fx, u.y + fy, 9, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }   // 眼睛發光
+  if (u.hp < u.maxHp) { const bw = 40, top = -(A.foot[1] - 27) * sc; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 10, bw, 5); ctx.fillStyle = battleFoe(battleMe(), u.owner) ? '#ff6b6b' : '#7ee08a'; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 9, (bw - 2) * Math.max(0, u.hp) / u.maxHp, 3); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 function battleAntMove(u, tx, ty, dt) {   // 工程蟻：尋路走過去；到了就施工；沒在施工時跟兵蟻一樣打靠近的敵人
