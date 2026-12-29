@@ -18953,7 +18953,7 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
   // 電力中心（格里芬）：發電機＋小型核融合發電站，每座每秒 +20 算力
   power: { name: '電力中心', img: 'powerCenter', faction: 'griffin', hp: 2500, dw: 470, gy: 496, w: 380, h: 110, cost: 2400, buildT: 25, compute: 20 },
   energy: { name: '能源設施', img: 'energyFacility', faction: 'kcco', hp: 3000, dw: 560, gy: 520, w: 470, h: 130, cost: 3000, buildT: 50, compute: 80 },
-  mindlab: { name: '心智實驗室', img: 'mindLab', faction: 'griffin', tech: 'mimic', unique: true, hp: 2000, dw: 420, gy: 494, w: 330, h: 100, cost: 2500, buildT: 35, cap: 10, eCost: 1500, eParts: 100, eT: 30, mul: 3 },   // 格里芬：研發單兵擬態圖譜後才能蓋；把人形菁英化（生命、攻擊 ×3），全陣營最多 10 個菁英人形
+  mindlab: { name: '心智實驗室', img: 'mindLab', faction: 'griffin', tech: 'mimic', unique: true, hp: 2000, dw: 420, gy: 494, w: 330, h: 100, cost: 2500, buildT: 35, cap: 10, eCost: 1500, eParts: 100, eT: 30, mul: 3 },   // 格里芬：研發單兵擬態圖譜後才能蓋；把人形菁英化（生命、攻擊 ×3），全陣營最多 10 個菁英單位（主人形＋擴編算一個）
   shaxiang: { name: '沙阿象容器', img: 'shaXiang', faction: 'paradeus', unique: true, hp: 10000, dw: 640, gy: 496, w: 620, h: 300, cost: 15000, parts: 2000, buildT: 80, compute: 200 },   // 帕拉蒂斯的算力建築：半埋的五角形屋頂＋能源容器罐，只能蓋一座
   node: { name: '算力節點', img: 'computeNode', faction: 'sangvis', hp: 2000, dw: 500, gy: 504, w: 420, h: 120, cost: 2500, buildT: 40, compute: 30 },   // 鐵血的算力建築：運算尖塔＋地熱發電＋太陽能板矩陣；上一行是正規軍的算力建築：核分裂反應爐＋核融合＋電容組
   // 委託中心（格里芬專屬，每個陣營只能蓋一座）：櫃檯後面是格琳娜小將；選取小兵後點委託中心＝入駐（最多 10 個，入駐時消失、不能攻擊），每個入駐的小兵每 10 秒 +500 資金；選取後按「停止委託」釋放
@@ -19266,17 +19266,16 @@ function battleResTick(B, dt) {
   if (B.owner === battleMe()) floatText(B.x, B.y - 120, '研發完成：' + T.name, '#c8a8ff');
 }
 // ── 心智實驗室：人形菁英化 ──
-// 選人形後點自己的心智實驗室：整個小隊（本體＋擴編）走過去，本體到門口就整隊進去（消失、不攻擊）；每隻 30 秒依序處理，整隊處理完一起出來，生命、攻擊 ×3。
-// 進去時就扣錢（每隻 1500 資金＋100 零件）；全陣營最多 10 個菁英人形（含處理中、路上的）
+// 選人形後點自己的心智實驗室：整個單位（主人形＋擴編）走過去，主人形到門口就整隊進去（消失、不攻擊）；一個單位 30 秒，處理完一起出來，生命、攻擊 ×3（擴編一起菁英化）。
+// 出發時扣錢（一個單位 1500 資金＋100 零件）；全陣營最多 10 個菁英單位，一個單位（不管帶幾個擴編）只佔一個名額（含處理中、路上的）
 function battleEliteDef(D) {
   const M = BATTLE_BLD.mindlab.mul;
   return D._eliteDef || (D._eliteDef = { ...D, _elite: true, _base: D, name: D.name + '（菁英）', maxHp: D.maxHp * M, weapon: { ...D.weapon, damage: D.weapon.damage * M } });
 }
 const battleSquadOf = (c) => [c, ...(c.exp || []).filter((m) => m !== c && m.hp > 0 && clones.includes(m))];
-function battleEliteCount(o) {
-  let n = clones.filter((c) => c.rts && c.hp > 0 && c.owner === o && c.def && c.def._elite).length;
-  for (const c of clones) if (c.rts && c.hp > 0 && c.owner === o && c.enterLab && !c.rtsLead) n += battleSquadOf(c).length;
-  for (const B of battleBlds) if (B.kind === 'mindlab' && B.owner === o) for (const g of B.lab || []) n += g.sq.length;
+function battleEliteCount(o) {   // 菁英人形名額：一個單位（主人形＋它的擴編）只算一個
+  let n = clones.filter((c) => c.rts && c.hp > 0 && c.owner === o && !c.rtsLead && c.def && (c.def._elite || c.enterLab)).length;
+  for (const B of battleBlds) if (B.kind === 'mindlab' && B.owner === o) n += (B.lab || []).length;
   return n;
 }
 function battleLabEnter(B, units) {
@@ -19284,13 +19283,12 @@ function battleLabEnter(B, units) {
   for (const u of units) {
     if (!u.clone || u.rtsLead || u.bsq || u.owner !== B.owner || u.enterLab) continue;
     if (u.def._elite) { msg = '已經是菁英人形'; continue; }
-    const sq = battleSquadOf(u), k = sq.length;
-    if (battleEliteCount(B.owner) + k > T.cap) { msg = '菁英人形已達上限（' + T.cap + '）'; continue; }
-    if (E.money < T.eCost * k || E.parts < T.eParts * k) { msg = '資源不足（' + k + ' 隻：資金 ' + T.eCost * k + '、零件 ' + T.eParts * k + '）'; continue; }
-    E.money -= T.eCost * k; E.parts -= T.eParts * k; rtsClear(u); u.enterLab = B;
-    const d = { x: B.x + rand(-40, 40), y: B.y + T.h / 2 + 30 }; Object.assign(u, { dest: d, path: rtsPath(u, d.x, d.y) }); n += k;
+    if (battleEliteCount(B.owner) >= T.cap) { msg = '菁英人形已達上限（' + T.cap + '）'; continue; }
+    if (E.money < T.eCost || E.parts < T.eParts) { msg = '資源不足（資金 ' + T.eCost + '、零件 ' + T.eParts + '）'; continue; }
+    E.money -= T.eCost; E.parts -= T.eParts; rtsClear(u); u.enterLab = B;
+    const d = { x: B.x + rand(-40, 40), y: B.y + T.h / 2 + 30 }; Object.assign(u, { dest: d, path: rtsPath(u, d.x, d.y) }); n++;
   }
-  floatText(B.x, B.y - 120, n ? n + ' 個人形前往菁英化' : msg || '沒有可以菁英化的人形', n ? '#ffd76a' : '#ff8f83'); return n;
+  floatText(B.x, B.y - 120, n ? n + ' 個單位前往菁英化' : msg || '沒有可以菁英化的人形', n ? '#ffd76a' : '#ff8f83'); return n;
 }
 function battleLabWalk(c) {   // 本體走到門口：整個小隊進實驗室；實驗室沒了或被下別的指令就取消
   const B = c.enterLab, T = BATTLE_BLD.mindlab;
@@ -19298,8 +19296,8 @@ function battleLabWalk(c) {   // 本體走到門口：整個小隊進實驗室�
   if (Math.hypot(c.x - B.x, c.y - (B.y + T.h / 2 + 30)) > 90) { if (!c.path || !c.path.length) { const d = { x: B.x, y: B.y + T.h / 2 + 30 }; c.dest = d; c.path = rtsPath(c, d.x, d.y); } return; }
   const sq = battleSquadOf(c); c.enterLab = null;
   clones = clones.filter((m) => !sq.includes(m)); rtsSel = rtsSel.filter((m) => !sq.includes(m));
-  (B.lab || (B.lab = [])).push({ sq, t: 0, need: sq.length * T.eT });
-  if (B.owner === battleMe()) floatText(B.x, B.y - 120, c.def.name + ' 小隊進入心智實驗室（' + sq.length + ' 隻，' + sq.length * T.eT + ' 秒）', '#ffd76a');
+  (B.lab || (B.lab = [])).push({ sq, t: 0, need: T.eT });
+  if (B.owner === battleMe()) floatText(B.x, B.y - 120, c.def.name + (sq.length > 1 ? ' 小隊（' + sq.length + ' 人）' : '') + ' 進入心智實驗室（' + T.eT + ' 秒）', '#ffd76a');
 }
 function battleLabTick(B, dt) {
   const g = (B.lab || [])[0]; if (!g || !battleDone(B)) return; g.t += dt; if (g.t < g.need) return;
@@ -19446,8 +19444,7 @@ function battleExpandTick(dt) {   // 自動擴編中心：每座每秒挑範圍�
     const L = battleExpCands(B.owner).filter((c) => (c.exp || []).length < battleExpMax(c) && Math.hypot(c.x - B.x, c.y - B.y) <= T.range && E.parts >= battleExpCost(c));
     if (!L.length) continue;
     L.sort((a, b) => (a.exp || []).length - (b.exp || []).length || Math.hypot(a.x - B.x, a.y - B.y) - Math.hypot(b.x - B.x, b.y - B.y));
-    const u = L.find((c) => !(c.def && c.def._elite) || battleEliteCount(B.owner) < BATTLE_BLD.mindlab.cap); if (!u) continue;   // 菁英人形擴編也算進菁英上限
-    const cost = battleExpCost(u); E.parts -= cost; const c = u.clone ? rtsAddExp(u) : battleUnitExp(u); c.owner = u.owner;
+    const u = L[0], cost = battleExpCost(u); E.parts -= cost; const c = u.clone ? rtsAddExp(u) : battleUnitExp(u); c.owner = u.owner;
     burst(c.x, c.y, '#9fe8ff', 12); if (B.owner === battleMe()) floatText(u.x, u.y - 80, '擴編 ' + u.exp.length + '／' + battleExpMax(u) + '（零件 −' + cost + '）', '#9fe8ff');
   }
 }
@@ -20574,7 +20571,7 @@ function rtsPanel() {
   } else if (bat && battleSelB && !sel.length) {   // 戰局：選取的建築＝顯示它的資訊與功能
     const B = battleSelB, T = BATTLE_BLD[B.kind], nm = B.lv === 2 && T.up ? T.up.name : T.name;
     rows.push(['', nm + (battleDone(B) ? '' : '（施工中 ' + Math.floor((B.prog || 0) * 100) + '%）')], ['生命', Math.ceil(B.hp) + ' / ' + B.maxHp, B.hp / B.maxHp]);
-    if (B.kind === 'mindlab') { const T0 = BATTLE_BLD.mindlab, g = (B.lab || [])[0]; rows.push(['菁英', battleEliteCount(B.owner) + ' / ' + T0.cap + ' 個人形']); if (g) rows.push(['處理中', g.sq[0].def.name + ' 小隊 ' + g.sq.length + ' 隻（' + Math.ceil(g.need - g.t) + ' 秒）', g.t / g.need]); if ((B.lab || []).length > 1) rows.push(['排隊', (B.lab.length - 1) + ' 個小隊']); if (!g) rows.push(['', '選人形後點這裡＝菁英化（每隻 ' + T0.eCost + ' 資金＋' + T0.eParts + ' 零件、' + T0.eT + ' 秒）']); }   // 心智實驗室
+    if (B.kind === 'mindlab') { const T0 = BATTLE_BLD.mindlab, g = (B.lab || [])[0]; rows.push(['菁英', battleEliteCount(B.owner) + ' / ' + T0.cap + ' 個單位']); if (g) rows.push(['處理中', g.sq[0].def.name + (g.sq.length > 1 ? '＋擴編 ' + (g.sq.length - 1) : '') + '（' + Math.ceil(g.need - g.t) + ' 秒）', g.t / g.need]); if ((B.lab || []).length > 1) rows.push(['排隊', (B.lab.length - 1) + ' 個單位']); if (!g) rows.push(['', '選人形後點這裡＝菁英化（每個單位 ' + T0.eCost + ' 資金＋' + T0.eParts + ' 零件、' + T0.eT + ' 秒）']); }   // 心智實驗室
     if (B.kind === 'research' && B.res) { const T0 = BATTLE_TECH[B.res.id]; rows.push(['研發中', T0.name + '（' + Math.ceil(T0.t - B.res.t) + ' 秒）', B.res.t / T0.t]); }   // 科技研究中心
     if (B.kind === 'commission') { const n = (B.gar || []).length, T0 = BATTLE_BLD.commission; rows.push(['入駐', n + ' / ' + T0.cap + ' 個小兵'], ['收入', '每 ' + T0.every + ' 秒 +' + n * T0.pay + ' 資金']); }   // 委託中心
     const hqq = B.queue && B.queue.length; if (hqq) { const q0 = B.queue[0], U0 = battleQU(q0); rows.push(['生產中', (q0.startsWith('doll:') ? BATTLE_CLS[CHARACTERS[q0.slice(5)].weapon.class] : q0.startsWith('sq:') ? U0.name + ' ' + CHARACTERS[q0.split(':')[2]].name : U0.name) + '（' + Math.ceil(U0.buildT - (B.qT || 0)) + ' 秒）' + (B.queue.length > 1 ? '，之後還有 ' + (B.queue.length - 1) + ' 個' : '')]); }
@@ -20634,7 +20631,7 @@ function rtsPanelInit() {
   { const U = BATTLE_UNIT.inf, b = document.createElement('button'); b.type = 'button'; b.dataset.u = 'inf'; b.innerHTML = U.name + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '隨機一個一般 NPC 人形（不含機槍、霰彈槍）'; tapBtn(b, () => { const err = battleQueue(battleMe(), 'inf'); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }
   for (const c of ['HG', 'SMG', 'RF', 'AR', 'MG', 'SG']) { const U = battleDollSpec(c), b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.innerHTML = BATTLE_CLS[c] + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = '隨機一個' + BATTLE_CLS[c] + '人形（非王牌，可以重複）'; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleDollOrder(B, c); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 人形工廠：選槍種生產
   for (const k of ['nova', 'maid88', 'sqAT', 'sqMortar', 'sqGL']) { const U = BATTLE_MECH[k], b = document.createElement('button'); b.type = 'button'; b.dataset.m = k; b.innerHTML = U.name + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = U.pool ? '重裝小隊，隨機一種：' + U.pool.map((i) => CHARACTERS[i].name).join('、') : U.name; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleMechOrder(B, k); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 綜合機甲工廠（格里芬）
-  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'mech', 'expand', 'research', 'power', 'energy', 'node', 'shaxiang', 'commission', 'mindlab', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '），全陣營最多 ' + T.cap + ' 個；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; battlePlace = battlePlace === kk ? null : kk; rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
+  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'mech', 'expand', 'research', 'power', 'energy', 'node', 'shaxiang', 'commission', 'mindlab', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '，擴編一起），全陣營最多 ' + T.cap + ' 個單位；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; battlePlace = battlePlace === kk ? null : kk; rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
   tapBtn($('rtsCom'), () => { const B = battleSelB; if (B && B.kind === 'commission') battleComRelease(B); rtsPanel(); });   // 委託中心：停止委託（釋放入駐的小兵）
   tapBtn($('rtsAutoExp'), () => { const B = battleSelB; if (!B || B.kind !== 'expand') return; B.autoOff = !B.autoOff; rtsPanel(); });   // 自動擴編中心：開關
   tapBtn($('rtsUp'), () => { if (!battleSelB) return; const err = battleUpgrade(battleSelB); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); });
