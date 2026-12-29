@@ -18941,6 +18941,7 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
   // 帕拉蒂斯的基礎砲塔：指南針砲台（素材包 compass：c00 收起、a01～a19 彈出）。敵人進射程才升起開火；收在地下時減傷 90%；射界內 10 秒沒有敵人就縮回（彈出動畫倒放）
   compass: { name: '指南針砲台', sprite: 'compass', crop: 208, gy: 202, dw: 170, w: 110, h: 60, hp: 500, cost: 500, parts: 20, buildT: 10, range: 380, dmg: 30, gap: 0.125, bulletSpd: 900, closedRes: 0.9, retract: 10, openT: 0.4, frames: 19, muzzleX: 6, muzzleY: [80, 86, 104, 110], faction: 'paradeus' },
   // 格里芬的人形工廠：生產人形（一級：手槍、衝鋒槍、突擊步槍、步槍；二級解鎖較重裝的機槍、霰彈槍）。人形的數值、價格之後再加
+  svdoll: { name: '人形工廠', img: 'dollFactory', faction: 'sangvis', hp: 1500, dw: 400, gy: 505, w: 310, h: 90, cost: 1000, buildT: 30, up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, desc: '已解鎖二階單位（痛擊者、獵鷗、龍騎兵）' } },   // 鐵血的人形工廠：一級＝一階單位，二級＝二階單位
   doll: { name: '人形工廠', img: 'dollFactory', faction: 'griffin', hp: 1500, dw: 400, gy: 505, w: 310, h: 90, cost: 1000, buildT: 30,
     classes: ['HG', 'SMG', 'RF', 'AR'], up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, classes: ['MG', 'SG'] } },
   // 綜合機甲工廠（四個勢力都能蓋，各自的圖）：格里芬可以生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（其他勢力的生產內容之後再加）
@@ -19061,12 +19062,33 @@ BECO.droneRepairR = 900; BECO.droneRepair = 20;   // 無人機修理：自動去
 const BATTLE_UNIT = { drone: { name: '建造無人機', hp: 80, cost: 200, buildT: 5, spd: 250, acc: 250, dw: 150, alt: 95 }, inf: { name: '小兵', cost: 500, buildT: 10, faction: 'griffin', dw: 60, alt: 0 }, doll: { name: '人形', cost: 800, buildT: 15 }, elite: { name: '精英', dw: 110, alt: 0 } };
 const BATTLE_MECH = { nova: { name: '88號超新星機甲', cost: 3000, parts: 1200, buildT: 40 }, maid88: { name: '狂飆武裝女僕-88', cost: 3500, parts: 800, buildT: 40 },
   sqAT: { name: '反坦克器材', cost: 1800, parts: 50, buildT: 25, pool: ['bgm71', 'rpg29', 'at4'] }, sqMortar: { name: '迫擊炮', cost: 1800, parts: 50, buildT: 25, pool: ['m2b14', 'm2'] }, sqGL: { name: '榴彈砲', cost: 1800, parts: 50, buildT: 25, pool: ['mk47', 'ags30'] } };   // 重裝小隊分三類，各自隨機一種
+// 鐵血工造的戰局單位：用原本敵人的動畫和數值（生命、攻擊乘戰局倍率）；src＝在哪裡生產（hq 指揮中心、f1 一級人形工廠、f2 二級人形工廠、mech 綜合機甲工廠）
+const BATTLE_SV = {
+  dino: { T: 'DINO', hp: 3, atk: 3, src: 'hq', cost: 300, buildT: 6 },
+  jaguar: { T: 'JAGUAR', hp: 4, atk: 5, src: 'f1', cost: 700, buildT: 9 }, ripper: { T: 'RIPPER', hp: 4, atk: 5, src: 'f1', cost: 800, buildT: 10 },
+  beast: { T: 'BEAST', hp: 4, atk: 4, src: 'f1', cost: 700, buildT: 9 }, wasp: { T: 'WASP', hp: 4, atk: 5, src: 'f1', cost: 800, buildT: 10 },
+  striker: { T: 'STRIKER', hp: 3, atk: 4, src: 'f2', cost: 1500, parts: 20, buildT: 14 }, jaeg: { T: 'JAEG', hp: 3, atk: 4, src: 'f2', cost: 1500, parts: 20, buildT: 14 },
+  dragoon: { T: 'DRAGOON', hp: 4, atk: 3, src: 'f2', cost: 1600, parts: 20, buildT: 14 },
+  guard: { T: 'GUARD', hp: 4, atk: 5, src: 'mech', cost: 2500, parts: 60, buildT: 22 }, lion: { T: 'LION', hp: 5, atk: 8, src: 'mech', cost: 3000, parts: 80, buildT: 25 },
+  scorp: { T: 'SCORP', hp: 4, atk: 5, src: 'mech', cost: 4000, parts: 120, buildT: 30 },
+};
+const BATTLE_ANT = { name: '工程蟻', hp: 120 };   // 鐵血的建造單位（取代建造無人機）：地上跑的兵蟻（橘黃外殼），施工光從眼睛發出；攻擊跟兵蟻一樣
+const battleSvT = (k) => ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP })[BATTLE_SV[k].T];
+const battleSvDefs = {};
+function battleSvDef(k) {   // 戰局用的數值（給小兵的 AI 用）
+  if (battleSvDefs[k]) return battleSvDefs[k];
+  const S = BATTLE_SV[k], T = battleSvT(k), melee = T.lockRange <= 80, dmg = T.meleeDmg ?? (melee ? T.contactDmg : T.rocket ? T.rocket.dmg : T.bulletDmg);
+  for (const [n, v] of Object.entries({ name: T.name })) S[n] = S[n] || v;
+  return (battleSvDefs[k] = { id: 'sv_' + k, sv: k, preview: true, name: T.name, sprite: T.sprite, speed: T.speed, lockRange: T.lockRange, maxHp: Math.round(T.hp * S.hp), melee, armor: T.armor || 0,
+    weapon: { magazine: T.magazine || 0, reload: T.reload || 0, cooldown: T.fireCooldown, damage: dmg * S.atk, pellets: T.pellets || 1, speed: [T.bulletSpeed || 420, T.bulletSpeed || 420], class: 'RF' } });
+}
+for (const k of Object.keys(BATTLE_SV)) BATTLE_SV[k].name = battleSvT(k).name;
 const BATTLE_DOLL = { light: { cost: 800, parts: 30, buildT: 15 }, heavy: { cost: 800, parts: 80, buildT: 20 } };   // 人形工廠：輕型（手槍、衝鋒槍、步槍、突擊步槍）／重型（機槍、霰彈槍）
 const battleDollSpec = (cls) => BATTLE_DOLL[cls === 'MG' || cls === 'SG' ? 'heavy' : 'light'];
 const battleCostTxt = (U) => '資金 ' + U.cost + (U.parts ? '・零件 ' + U.parts : '') + '・' + U.buildT + ' 秒';
 const battleAfford = (E, U) => !!E && E.money >= U.cost && (E.parts || 0) >= (U.parts || 0);
 const battleShort = (E, U) => E.money < U.cost ? '資金不足（需要 ' + U.cost + '）' : (E.parts || 0) < (U.parts || 0) ? '零件不足（需要 ' + U.parts + '）' : '';   // 綜合機甲工廠（格里芬）
-const battleQU = (q) => q.startsWith('elite:') ? BATTLE_MECH[q.slice(6)] : q.startsWith('sq:') ? BATTLE_MECH[q.split(':')[1]] : q.startsWith('doll:') ? battleDollSpec(CHARACTERS[q.slice(5)].weapon.class) : BATTLE_UNIT[battleQK(q)];   // 重裝小隊：'sq:<類別>:<id>'   // 佇列項目的價格、時間   // doll：人形工廠生產（選槍種，隨機一個非王牌人形，可以重複）
+const battleQU = (q) => q.startsWith('sv:') ? BATTLE_SV[q.slice(3)] : q.startsWith('elite:') ? BATTLE_MECH[q.slice(6)] : q.startsWith('sq:') ? BATTLE_MECH[q.split(':')[1]] : q.startsWith('doll:') ? battleDollSpec(CHARACTERS[q.slice(5)].weapon.class) : BATTLE_UNIT[battleQK(q)];   // 重裝小隊：'sq:<類別>:<id>'   // 佇列項目的價格、時間   // doll：人形工廠生產（選槍種，隨機一個非王牌人形，可以重複）
 const battleDollPool = (cls) => Object.values(CHARACTERS).filter((d) => d.weapon && d.weapon.class === cls && !d.gold && !d.proto && !d.squad && !d.npc && d.codexCls !== 'NPC' && d.assets);
 const battleReady = new Set();   // 素材載完的人形（生產時才載入；還沒載完就等）
 const battleCropCache = {};
@@ -19192,7 +19214,7 @@ function battleTick(dt) {
   battleExpandTick(dt);
   for (const B of battleBlds) {
     const T = BATTLE_BLD[B.kind];
-    if (B.queue && B.queue.length && battleDone(B)) { const q0 = B.queue[0], U = battleQU(q0), nd = q0.startsWith('inf:') ? NPC_DEFS[q0.slice(4)] : null; B.qT = Math.min(U.buildT, (B.qT || 0) + dt); if (B.qT >= U.buildT && (!nd || (ASSETS[nd.sprite] && imgs['enemy_' + nd.sprite])) && (!q0.startsWith('doll:') || battleReady.has(q0.slice(5))) && (!/^(elite|sq):/.test(q0) || battleReady.has(q0))) { B.qT = 0; battleSpawnUnit(B.queue.shift(), B.owner, B.x + rand(-60, 60), B.y + T.h / 2 + (nd ? 50 : 90)); } }   // 小兵：素材還沒載完就等一下   // 生產佇列
+    if (B.queue && B.queue.length && battleDone(B)) { const q0 = B.queue[0], U = battleQU(q0), nd = q0.startsWith('inf:') ? NPC_DEFS[q0.slice(4)] : null; B.qT = Math.min(U.buildT, (B.qT || 0) + dt); if (B.qT >= U.buildT && (!nd || (ASSETS[nd.sprite] && imgs['enemy_' + nd.sprite])) && (!q0.startsWith('doll:') || battleReady.has(q0.slice(5))) && (!q0.startsWith('sv:') || imgs['enemy_' + battleSvT(q0.slice(3)).sprite]) && (!/^(elite|sq):/.test(q0) || battleReady.has(q0))) { B.qT = 0; battleSpawnUnit(B.queue.shift(), B.owner, B.x + rand(-60, 60), B.y + T.h / 2 + (nd ? 50 : 90)); } }   // 小兵：素材還沒載完就等一下   // 生產佇列
     if (B.prog != null && B.prog < 1) { const nd = Math.min(BECO.dronesPerSite, battleUnits.filter((u) => u.kind === 'drone' && u.owner === B.owner && u.site === B && u.scan).length); B.scanning = nd > 0; if (!nd) continue; const d = dt / T.buildT * nd; B.prog = Math.min(1, B.prog + d); B.hp = Math.min(B.maxHp, B.hp + B.maxHp * 0.9 * d); if (B.prog >= 1) { B.prog = null; if (B.owner === battleMe()) floatText(B.x, B.y - 120, B.name + ' 完工', '#7dff9a'); } continue; }
     if (B.hp < B.maxHp) { const nr = Math.min(BECO.dronesPerSite, battleUnits.filter((u) => u.kind === 'drone' && u.owner === B.owner && u.site === B && u.scan).length); if (nr) B.hp = Math.min(B.maxHp, B.hp + BECO.droneRepair * nr * dt); }   // 無人機修理受損的建築
     if (battleIsTurret(B)) battleTurretTick(B, dt);
@@ -19339,7 +19361,7 @@ function battleBunkerMgPiv(B) {   // 機槍塔轉軸：直立座標（ux、uy）
 function battleBunkerMain(B, dt) {   // 碉堡：射程內最近的地面敵人（先單位、再建築）；砲管在正面 arc 範圍內轉，轉到位（或到極限）就開火
   const T = BATTLE_BLD.bunker; B.fireT = Math.max(0, (B.fireT || 0) - dt); B.rec = ((typeof B.rec === 'number' ? B.rec : 9)) + dt; if (B.ang == null) B.ang = Math.PI / 2;
   let tg = null, bd = T.range;
-  for (const X of battleFoeUnits(B.owner)) { if (X.kind === 'drone') continue; const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }
+  for (const X of battleFoeUnits(B.owner)) { if (battleAir(X)) continue; const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }
   if (!tg) for (const X of battleBlds) if (battleFoe(B.owner, X.owner)) { const d = battleEdgeD(B, X); if (d < bd) { bd = d; tg = X; } }
   if (!tg) return;
   const P = battleIsU(tg) ? tg : battleProxy(B, tg), want = clamp(Math.atan2(P.y - B.y, P.x - B.x), T.arc[0] * Math.PI, T.arc[1] * Math.PI), wrap = Math.atan2(P.y - B.y, P.x - B.x) < -Math.PI / 2 ? T.arc[1] * Math.PI : null, w2 = wrap ?? want, d = w2 - B.ang;
@@ -19397,7 +19419,7 @@ function battleDrawBunkerGun(B) {   // 碉堡主砲：射口裡的砲盾（固�
   { const a = Math.atan2(uy, ux); ctx.fillStyle = '#3c4037'; ctx.strokeStyle = '#121412'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(m.x + ux, m.y + uy, 5.5 * fs, 5.5, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#0a0b09'; ctx.beginPath(); ctx.ellipse(m.x + ux, m.y + uy, 2.6 * fs, 2.6, a, 0, Math.PI * 2); ctx.fill(); }   // 端面：短軸沿砲管方向（側面時是一條窄橢圓，正對時是圓）
   const t = (typeof B.rec === 'number' ? B.rec : 9); if (t < 0.08) { const f = 1 - t / 0.08, a = Math.atan2(dy, dx); ctx.save(); ctx.translate(m.x + ux * 2, m.y + uy * 2); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,214,120,' + f + ')'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(30 * f + 8, 0); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(9, -12 * f - 3); ctx.lineTo(12, 0); ctx.lineTo(9, 12 * f + 3); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,' + f + ')'; ctx.beginPath(); ctx.arc(2, 0, 7 * f + 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }   // 砲口火光（制退器兩側也噴）
 }
-const battleAimH = (X) => X.kind === 'elite' ? 60 : X.kind === 'inf' || X.clone ? 34 : BATTLE_UNIT[X.kind].alt;   // 單位的瞄準高度：小兵打身體，無人機在空中
+const battleAimH = (X) => X.ant ? 20 : X.kind === 'elite' ? 60 : X.kind === 'inf' || X.clone ? 34 : BATTLE_UNIT[X.kind].alt;   // 單位的瞄準高度：小兵打身體，無人機在空中
 function battleTurretMount(B) {   // 砲身轉軸在螢幕上的位置
   const T = BATTLE_BLD.turret, s = T.dw / 600, q = proj(B.x, B.y + T.h / 2);
   return { x: q.x + (T.piv[0] - 300) * s * q.k, y: q.y + (T.piv[1] - T.gy) * s * q.k, k: q.k };
@@ -19563,6 +19585,14 @@ function battleMechOrder(B, k) {   // 綜合機甲工廠（格里芬）：精英
   ensurePack(packOf(A)).then(() => battleReady.add(q)).catch(() => {});
   E.money -= U.cost; E.parts -= U.parts; (B.queue || (B.queue = [])).push(q); return '';
 }
+function battleSvSrc(B) { const E = battleEco[B.owner]; if (!E || E.fac !== 'sangvis' || !battleDone(B)) return []; return B.kind === 'hq' ? ['hq'] : B.kind === 'svdoll' ? (B.lv === 2 ? ['f1', 'f2'] : ['f1']) : B.kind === 'mech' ? ['mech'] : []; }   // 這棟建築能生產哪些鐵血單位
+function battleSvOrder(B, k) {   // 鐵血：指揮中心／人形工廠／綜合機甲工廠生產自己的單位（照按的順序）
+  const E = battleEco[B.owner], U = BATTLE_SV[k];
+  if (!battleSvSrc(B).includes(U.src)) return U.src === 'f2' ? '二級人形工廠才能生產' : '這裡不能生產'; if (!battleAfford(E, U)) return battleShort(E, U);
+  const cap = B.kind === 'hq' ? 5 : 10; if ((B.queue || []).length >= cap) return '生產佇列已滿（' + cap + '）';
+  ensurePack(battleSvT(k).sprite).catch(() => {});
+  E.money -= U.cost; E.parts -= U.parts || 0; (B.queue || (B.queue = [])).push('sv:' + k); return '';
+}
 function battleQueue(o, k) {   // 指揮中心排生產（先扣錢）
   const E = battleEco[o], U = BATTLE_UNIT[k], hq = battleBlds.find((B) => B.owner === o && B.kind === 'hq' && battleDone(B));
   if (!E || !hq) return '沒有指揮中心'; if (U.faction && E.fac !== U.faction) return '這個勢力不能生產'; if (E.money < U.cost) return '資金不足（需要 ' + U.cost + '）'; if ((hq.queue || []).length >= 5) return '生產佇列已滿（5）';
@@ -19580,18 +19610,24 @@ function battleSpawnUnit(k, o, x, y) {
     const D = CHARACTERS[k.slice(5)], c = rtsMakeUnit(D, x, y, battleDolls(o).length); c.owner = o;
     if (o === battleMe()) floatText(x, y - 70, D.name + ' 完成', '#7dff9a'); return c;
   }
+  if (k.startsWith('sv:')) {   // 鐵血單位：當成小兵跑 AI（指令、擴編都一樣），開火、畫圖用原本敵人的
+    const sk = k.slice(3), D = battleSvDef(sk), T = battleSvT(sk), u = { unit: true, kind: 'inf', sv: sk, T, owner: o, def: D, x, y, r: Math.min(30, T.radius || 18), hp: D.maxHp, maxHp: D.maxHp, ammo: D.weapon.magazine, reloadT: 0, cool: 0.5, atkT: 9, animT: 0, faceLeft: false, moving: false, ph: Math.random() * 2, hold: { x, y }, ev: {} };
+    u.skey = k; battleUnits.push(u); if (o === battleMe() && !battleSpawnUnit.quiet) floatText(x, y - 70, D.name + ' 完成', '#7dff9a'); return u;
+  }
   if (k.startsWith('inf:')) {   // 小兵：用 NPC 的圖和武器
     const D = NPC_DEFS[k.slice(4)], u = { unit: true, kind: 'inf', owner: o, def: D, x, y, r: 15, hp: D.maxHp, maxHp: D.maxHp, ammo: D.weapon.magazine, reloadT: 0, cool: 0.5, atkT: 9, animT: 0, faceLeft: false, moving: false, ph: Math.random() * 2, hold: { x, y }, atk: null, amove: false, path: null, T: { armor: 0 }, effects: [] };
     u.skey = k; battleUnits.push(u); if (o === battleMe() && !battleSpawnUnit.quiet) floatText(x, y - 70, D.name + ' 完成', '#7dff9a'); return u;
   }
   const U = BATTLE_UNIT[k], u = { unit: true, kind: k, owner: o, x, y, vx: 0, vy: 0, hp: U.hp, maxHp: U.hp, site: null, scan: false, bob: Math.random() * 6, home: { x, y } };
-  battleUnits.push(u); if (o === battleMe()) floatText(x, y - 120, U.name + ' 完成', '#7dff9a'); return u;
+  if (k === 'drone' && battleEco[o] && battleEco[o].fac === 'sangvis') { const D = { ...battleSvDef('dino'), name: BATTLE_ANT.name, maxHp: BATTLE_ANT.hp }; Object.assign(u, { ant: true, hp: BATTLE_ANT.hp, maxHp: BATTLE_ANT.hp, r: 15, def: D, T: DINO, ammo: D.weapon.magazine, reloadT: 0, cool: 0.5, atkT: 9, ph: Math.random() * 2 }); ensurePack(DINO.sprite).catch(() => {}); }   // 鐵血：工程蟻
+  battleUnits.push(u); if (o === battleMe()) floatText(x, y - (u.ant ? 70 : 120), (u.ant ? BATTLE_ANT.name : U.name) + ' 完成', '#7dff9a'); return u;
 }
 function battleHitUnit(u, dmg, vx) { if (u.hp <= 0) return; battleHitUnit0(u, dmg, vx); if (u.hp <= 0) { if (u.lead) { u.lead.exp = (u.lead.exp || []).filter((m) => m !== u); } else if (u.exp && u.exp.length) battlePromote(u); } }   // 擴編：本體倒下由擴編接替
 function battleHitUnit0(u, dmg, vx) { if (u.kind === 'elite') { if (u.ffT > 0) return; (u.dmgWin || (u.dmgWin = [])).push({ t: gameTime, d: dmg }); } u.hp -= dmg; if (u.hp <= 0) { battleUnits = battleUnits.filter((x) => x !== u); battleSel = battleSel.filter((x) => x !== u); if (u.kind === 'elite') { blasts.push({ x: u.x, y: u.y, r: 110, life: 0.6, max: 0.6, level: 0 }); burst(u.x, u.y, '#ff6b3d', 26); burst(u.x, u.y, '#ffd27a', 14); sfx.boom(); if (u.owner === battleMe()) floatText(u.x, u.y - 100, u.B.name + ' 被擊毀', '#ff8f83'); rtsSel = rtsSel.filter((x) => x !== u); return; }   /* 精英倒下：爆炸 */ if (u.kind === 'inf') { const c = { def: u.def, x: u.x, y: u.y, dead: true, atkT: 9, keep: 0, faceLeft: u.faceLeft, aimA: u.aimA }; npcDie(c, vx); const dm = ASSETS[u.def.sprite].meta.death; c.keep = (dm ? dm.dur : 0) + 3; npcCorpses.push(c); return; }   /* 小兵倒下：播 NPC 的死亡動畫 */ burst(u.x, u.y - BATTLE_UNIT[u.kind].alt, '#ffb070', 14); } }
 // ── 單位：小兵（格里芬指揮中心生產）──
 //   待命：打鎖敵範圍內最近的敵人（先打單位、再打建築），追擊不超過待命點 250；一般移動：只管走，到了才開火；點敵人＝紅線攻擊（追過去打）
 //   AI 的小兵：攻擊移動（路上遇到敵人先打）；子彈跟砲塔一樣用 battleFx（飛到才扣血）
+const battleAir = (X) => !!X && X.kind === 'drone' && !X.ant;   // 空中單位（建造無人機）；鐵血的工程蟻是地面單位
 const battleIsU = (X) => !!(X.unit || X.clone);   // 單位（無人機、小兵、人形）；不是的話＝建築
 const battleLive = (X) => !!X && X.hp > 0 && (X.bproxy ? battleLive(X.bref) : X.clone ? clones.includes(X) : X.unit ? battleUnits.includes(X) : battleBlds.includes(X));
 const battleDolls = (o) => clones.filter((c) => c.rts && c.hp > 0 && (o == null || c.owner === o));   // 戰局的人形（目前只有玩家自己的）
@@ -19614,7 +19650,7 @@ function battleDollFoes(f) {   // 人形（AI 戰鬥）看得到的敵人：敵�
 function battleBulletHit(b) {   // 人形（隊伍 p）的子彈打到敵方單位／建築（建築本身也會擋子彈：在擋之前先算傷害）；誰的子彈看射手的 owner
   const me = b.src && b.src.owner != null ? b.src.owner : battleMe();
   for (const c of clones) if (c.rts && c.hp > 0 && c.owner != null && c !== b.src && battleFoe(b.bel ?? me, c.owner) && Math.hypot(b.x - c.x, b.y - c.y) < b.r + (c.r || 18)) { const D = b.def || cfg, d = ((b.pdmg ?? D.weapon.damage) + (b.flat || 0)) * (b.buff || 1); hitDirA = Math.atan2(-b.vy, b.vx); damageClone(c, d); burst(b.x, b.y, '#f6cb76', 4); return true; }   // 不同陣營的人形互打（沙盒切換陣營後）
-  for (const u of battleUnits) if (battleFoe(b.bel ?? me, u.owner) && !(b.missedB && b.missedB.has(u)) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (u.kind === 'drone' ? 40 : u.r || 16)) { battleBulletDmg(b, u); if (b.thruE) { (b.missedB || (b.missedB = new Set())).add(u); return false; } return true; }   // 穿透子彈（電漿、電磁）：打中單位後繼續飛
+  for (const u of battleUnits) if (battleFoe(b.bel ?? me, u.owner) && !(b.missedB && b.missedB.has(u)) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (battleAir(u) ? 40 : u.r || 16)) { battleBulletDmg(b, u); if (b.thruE) { (b.missedB || (b.missedB = new Set())).add(u); return false; } return true; }   // 穿透子彈（電漿、電磁）：打中單位後繼續飛
   for (const B of battleBlds) { if (!battleFoe(b.bel ?? me, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) { battleBulletDmg(b, B); return true; } }
   return false;
 }
@@ -19626,7 +19662,7 @@ function battleBulletDmg(b, X) {
 const battleEdgeD = (u, X) => { if (X.bproxy) X = X.bref; if (battleIsU(X)) return Math.hypot(X.x - u.x, X.y - u.y); const T = BATTLE_BLD[X.kind]; return Math.hypot(Math.max(0, Math.abs(u.x - X.x) - T.w / 2), Math.max(0, Math.abs(u.y - X.y) - T.h / 2)); };   // 到建築：算到碰撞範圍的邊
 function battleInfFoe(u, R) {   // R 內最近、看得到的敵人：先單位（小兵、無人機、人形），再建築
   let best = null, bd = R;
-  for (const X of battleFoeUnits(u.owner)) { const d = Math.hypot(X.x - u.x, X.y - u.y); if (d < bd && (X.unit && X.kind === 'drone' || !losBlocked(u.x, u.y, X.x, X.y))) { bd = d; best = X; } }
+  for (const X of battleFoeUnits(u.owner)) { const d = Math.hypot(X.x - u.x, X.y - u.y); if (d < bd && (X.unit && battleAir(X) || !losBlocked(u.x, u.y, X.x, X.y))) { bd = d; best = X; } }
   if (best) return best;
   for (const X of battleBlds) if (battleFoe(u.owner, X.owner)) { const d = battleEdgeD(u, X); if (d < bd) { bd = d; best = X; } }
   return best;
@@ -19650,7 +19686,19 @@ function battleInfChase(u, X, dt) {   // 追目標（目標會動：每秒重新
   const P = u.cpath; while (P.length > 1 && Math.hypot(P[0].x - u.x, P[0].y - u.y) < 16) P.shift();
   if (P[0]) battleInfStep(u, P[0].x, P[0].y, dt);
 }
+function battleSvShoot(u, tg) {   // 鐵血單位開火：近戰（殘獸、聖盾）＝直接打到；其他＝子彈（捷豹＝火箭）從槍口飛過去
+  const D = u.def, wp = D.weapon, T = u.T, m = ASSETS[T.sprite].meta, sc = m.scale, mz = m.muzzles ? m.muzzles[0] : m.muzzle || [m.cx, m.cy - 40];
+  u.faceLeft = tg.x < u.x; if (u.cool > 0 || u.reloadT > 0) return;
+  if (wp.magazine && u.ammo <= 0) { u.reloadT = wp.reload; return; }
+  const ox = (u.faceLeft ? 1 : -1) * (mz[0] - m.cx) * sc, oy = (mz[1] - m.cy) * sc;   // 敵人的圖原本朝左
+  const T0 = battleIsU(tg) ? null : BATTLE_BLD[tg.kind], b0 = battleIsU(tg) ? [tg.x, tg.y, 0, -battleAimH(tg)] : [clamp(u.x, tg.x - T0.w * 0.4, tg.x + T0.w * 0.4), tg.y + T0.h / 2, 0, -rand(30, 110)];
+  const dist = Math.hypot(b0[0] - u.x, b0[1] - u.y), dmg = wp.damage * wp.pellets;
+  if (D.melee) battleFx.push({ a: b0, b: b0, e: 0, dur: 0.12, tg, dmg, vx: tg.x - u.x, thin: true, melee: true });
+  else battleFx.push({ a: [u.x, u.y, ox, oy], b: b0, e: 0, dur: dist / (T.rocket ? T.rocket.speed : wp.speed[0]), tg, dmg, vx: tg.x - u.x, thin: !T.rocket });
+  u.cool = wp.cooldown; u.atkT = 0; if (wp.magazine) { u.ammo--; if (u.ammo <= 0) u.reloadT = wp.reload; }
+}
 function battleInfShoot(u, tg) {
+  if (u.sv) return battleSvShoot(u, tg);
   const D = u.def, wp = D.weapon, m = ASSETS[D.sprite].meta, sc = m.scale, mz = m.muzzles ? m.muzzles[0] : m.muzzle;
   u.faceLeft = tg.x < u.x; u.aimA = Math.atan2(tg.y - u.y, tg.x - u.x);
   if (u.cool > 0 || u.reloadT > 0) return;
@@ -19764,7 +19812,7 @@ function battleEliteMove(e, go, sp, dt) {   // 往 go 走一步（被擋住沿�
 const battleAimPt = (u, X) => X.bproxy || battleIsU(X) ? X : battleProxy(u, X);   // 用子彈打建築：瞄碰撞範圍上最近的點
 function battleAoe(o, x, y, r, dmg, r2, dmg2, ap) {   // 範圍爆炸：o 的敵方地面單位、人形、建築（r 內 dmg；有 r2 的話 r～r2 再吃 dmg2 濺射）
   const hit = (d) => (d <= r ? dmg : r2 && d <= r2 ? dmg2 : 0);
-  for (const X of battleFoeUnits(o)) { if (X.kind === 'drone') continue; const v = hit(Math.max(0, Math.hypot(X.x - x, X.y - y) - (X.r || 16))); if (v) { if (X.clone) damageClone(X, v); else battleHitUnit(X, v, X.x - x); } }
+  for (const X of battleFoeUnits(o)) { if (battleAir(X)) continue; const v = hit(Math.max(0, Math.hypot(X.x - x, X.y - y) - (X.r || 16))); if (v) { if (X.clone) damageClone(X, v); else battleHitUnit(X, v, X.x - x); } }
   for (const B of battleBlds) { if (!battleFoe(o, B.owner)) continue; const T = BATTLE_BLD[B.kind], v = hit(Math.hypot(Math.max(0, Math.abs(x - B.x) - T.w / 2), Math.max(0, Math.abs(y - B.y) - T.h / 2))); if (v) battleHit(B, v, 0, ap); }
 }
 function battleSpawnElite(id, o, x, y) {
@@ -19796,7 +19844,7 @@ function battleNovaTick(e, dt) {   // 88號超新星機甲：要移動就起飛�
     if (e.mt < M.dashTime && e.dashLeft > 0) { const st = Math.min(e.dashLeft, e.dashLen / M.dashTime * dt); e.dashLeft -= st; battleEliteMove(e, { x: e.x + Math.cos(e.dir) * 40, y: e.y + Math.sin(e.dir) * 40 }, st / dt, dt); }
     if (!e.cut && e.mt >= M.hit) {
       e.cut = true;
-      for (const X of battleFoeUnits(e.owner)) { if (X.kind === 'drone') continue; const dx = X.x - e.x, dy = X.y - e.y, d = Math.hypot(dx, dy); if (d > M.r + (X.r || 16)) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - e.dir), Math.cos(Math.atan2(dy, dx) - e.dir))); if (da <= M.arc / 2 * Math.PI / 180 || d < (X.r || 16) + e.r) { if (X.clone) damageClone(X, M.dmg); else battleHitUnit(X, M.dmg, dx); } }
+      for (const X of battleFoeUnits(e.owner)) { if (battleAir(X)) continue; const dx = X.x - e.x, dy = X.y - e.y, d = Math.hypot(dx, dy); if (d > M.r + (X.r || 16)) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - e.dir), Math.cos(Math.atan2(dy, dx) - e.dir))); if (da <= M.arc / 2 * Math.PI / 180 || d < (X.r || 16) + e.r) { if (X.clone) damageClone(X, M.dmg); else battleHitUnit(X, M.dmg, dx); } }
       burst(e.x + Math.cos(e.dir) * 60, e.y + Math.sin(e.dir) * 60, '#e8f4ff', 8);
     }
     if (e.mt >= m.mel.dur) { e.mode = null; e.melCd = M.cd; e.pr = 1; }
@@ -19892,7 +19940,7 @@ function battleSqTick(u, dt) {
         if (Math.hypot(u.x - x0, u.y - y0) < st * 0.2) { if ((u.stuckT = (u.stuckT || 0) + dt) > 1) { u.stuckT = 0; u.cpathT = 0; const g = u.dest || u.hold; if (u.path && g) u.path = rtsPath(u, g.x, g.y); } } else u.stuckT = 0; }
     } else {
       if (!deployed && !pb.depDir && !((pb.dep || 0) >= 1)) squadToggleDeploy(u);   // 停下來：部署
-      const tg = C.tg && !(C.tg.kind === 'drone') ? battleAimPt(u, C.tg) : null;
+      const tg = C.tg && !(battleAir(C.tg)) ? battleAimPt(u, C.tg) : null;
       u.aiTgt = tg; u.tvx = u.tvy = 0;
       if (tg && deployed) {
         u.angle = Math.atan2(tg.y - u.y, tg.x - u.x);
@@ -19906,7 +19954,53 @@ function battleSqTick(u, dt) {
 }
 function battleDrawInf(u) {   // 小兵：NPC 的圖；腳下的圈＝玩家顏色（選取中＝綠色）
   u.ringCol = battleSel.includes(u) ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex; u.barCol = battleFoe(battleMe(), u.owner) ? '#ff6b6b' : '#7ee08a';   // 敵我：看目前操作的陣營
+  if (u.sv) { battleDrawSv(u); return; }
   drawNpc(u);
+}
+function battleDrawSv(u) {   // 鐵血單位：原本敵人的動畫（用一個代理物件給 drawSpriteEnemy 畫，不動到單位本身的計時）；腳下玩家顏色的圈、血條
+  const T = u.T; if (!imgs['enemy_' + T.sprite]) { ensurePack(T.sprite).catch(() => {}); return; }
+  const q = proj(u.x, u.y), m = ASSETS[T.sprite].meta; ground(q, u.x, u.y); ctx.strokeStyle = u.ringCol; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const e = u.ev; Object.assign(e, { T, x: u.x, y: u.y, r: 0, phase: u.ph, moving: u.moving, atkT: u.atkT, lastT: gameTime, reloadT: u.reloadT, faceLeft: u.faceLeft, crouch: T.ai === 'crouch' && !u.moving && u.engaged ? 1 : 0 });
+  drawSpriteEnemy(e); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (u.hp < u.maxHp) { const top = (m.box[1] - m.cy) * m.scale, bw = Math.max(36, u.r * 2.4); upright(q, u.x, u.y); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 10, bw, 5); ctx.fillStyle = u.barCol; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 9, (bw - 2) * Math.max(0, u.hp) / u.maxHp, 3); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+}
+const battleAntCache = {};
+function battleAntImg(key) {   // 工程蟻：兵蟻的圖換成橘黃色外殼（亮度對應到棕褐色），紅色的眼睛／燈換成橘色；每一格只算一次
+  if (battleAntCache[key]) return battleAntCache[key]; const src = (imgs['enemy_' + DINO.sprite] || {})[key]; if (!src || !src.complete) return null;
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const D = g.getImageData(0, 0, c.width, c.height), p = D.data, d0 = [58, 24, 16], l0 = [240, 186, 150];
+  for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const r = p[i], gg = p[i + 1], b = p[i + 2], L = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
+    if (r > gg + 50 && r > b + 30) { p[i] = 255; p[i + 1] = 90 + 130 * L; p[i + 2] = 30 * L; } else { const t = Math.pow(L, 0.85); p[i] = d0[0] + (l0[0] - d0[0]) * t; p[i + 1] = d0[1] + (l0[1] - d0[1]) * t; p[i + 2] = d0[2] + (l0[2] - d0[2]) * t; } }
+  g.putImageData(D, 0, 0); return (battleAntCache[key] = c);
+}
+function battleDrawAnt(u) {   // 工程蟻：地面單位；施工時從眼睛打出掃描光
+  const m = ASSETS[DINO.sprite] && ASSETS[DINO.sprite].meta; if (!m || !imgs['enemy_' + DINO.sprite]) { ensurePack(DINO.sprite).catch(() => {}); return; }
+  const q = proj(u.x, u.y), sc = m.scale, ring = battleSel.includes(u) ? 'rgba(120,255,150,0.95)' : battleEco[u.owner].colHex;
+  ground(q, u.x, u.y); ctx.strokeStyle = ring; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const key = u.atkT < m.attack.dur ? pickFrame(m.attack, u.atkT, 'a') : u.moving ? pickFrame(m.run, (gameTime + u.ph) % m.run.dur, 'r') : pickFrame(m.wait, (gameTime + u.ph) % m.wait.dur, 'w'), im = battleAntImg(key) || battleAntImg('w01'), b = m.box;
+  const ex = u.x + (u.faceLeft ? 1 : -1) * (b[0] + 55 - m.cx) * sc, ey = u.y + (b[1] + 80 - m.cy) * sc;   // 眼睛（圖原本朝左）
+  if (u.scan && u.site) { const B = u.site, T = BATTLE_BLD[B.kind], s = T.dw / 600, by = B.y + T.h / 2, qb = proj(B.x, by), qe = proj(ex, ey), t = performance.now() / 1000, half = T.w * 0.5 * qb.k, top = qb.y - T.dw * 0.75 * s * qb.k, bp = battleDone(B) ? 1 : B.prog || 0, sy = qb.y - (qb.y - top) * (0.15 + 0.85 * ((Math.sin(t * 2.2 + u.bob) + 1) / 2)) * Math.max(0.25, bp);
+    const gr = ctx.createLinearGradient(qe.x, qe.y, qb.x, sy); gr.addColorStop(0, 'rgba(255,170,70,0.6)'); gr.addColorStop(1, 'rgba(255,150,60,0.08)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(qe.x - 3, qe.y); ctx.lineTo(qe.x + 3, qe.y); ctx.lineTo(qb.x + half, sy); ctx.lineTo(qb.x - half, sy); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,200,120,0.95)'; ctx.lineWidth = 2.5; ctx.shadowColor = '#ff9a40'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.moveTo(qb.x - half, sy); ctx.lineTo(qb.x + half, sy); ctx.stroke(); ctx.shadowBlur = 0; }   // 施工光：從眼睛打到工地，掃描線上下掃
+  upright(q, u.x, u.y);
+  if (im) { ctx.save(); ctx.translate(u.x, u.y); if (!u.faceLeft) ctx.scale(-1, 1); ctx.drawImage(im, (b[0] - m.cx) * sc, (b[1] - m.cy) * sc, b[2] * sc, b[3] * sc); ctx.restore(); }
+  if (u.scan) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,70,0.8)'; ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  if (u.hp < u.maxHp) { const bw = 40, top = (b[1] - m.cy) * sc; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 10, bw, 5); ctx.fillStyle = battleFoe(battleMe(), u.owner) ? '#ff6b6b' : '#7ee08a'; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 9, (bw - 2) * Math.max(0, u.hp) / u.maxHp, 3); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+function battleAntMove(u, tx, ty, dt) {   // 工程蟻：尋路走過去；到了就施工；沒在施工時跟兵蟻一樣打靠近的敵人
+  const D = u.def, wp = D.weapon; u.cool -= dt; u.atkT += dt; if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) { u.reloadT = 0; u.ammo = wp.magazine; } }
+  u.moving = false;
+  if (!u.site) { const f = battleInfFoe(u, D.lockRange + 10); if (f) { battleSvShoot(u, f); u.scan = false; return; } }
+  const d = Math.hypot(tx - u.x, ty - u.y);
+  if (d > 14) {
+    if (!u.gp || Math.hypot(u.gp.tx - tx, u.gp.ty - ty) > 40 || !u.gp.path.length) u.gp = { tx, ty, path: rtsPath(u, tx, ty) || [{ x: tx, y: ty }] };
+    const P = u.gp.path; while (P.length > 1 && Math.hypot(P[0].x - u.x, P[0].y - u.y) < 18) P.shift();
+    const w = P[0] || { x: tx, y: ty }, dx = w.x - u.x, dy = w.y - u.y, dd = Math.hypot(dx, dy) || 1, st = Math.min(dd, D.speed * dt);
+    u.x += dx / dd * st; u.y += dy / dd * st; u.moving = true; if (Math.abs(dx) > 2) u.faceLeft = dx < 0;
+  } else if (u.site) u.faceLeft = u.site.x < u.x;
+  u.vx = u.vy = 0;
+  u.scan = !!u.site && Math.hypot(u.site.x - u.x, u.site.y + BATTLE_BLD[u.site.kind].h / 2 - u.y) < BECO.droneR + 60;
 }
 function battleDroneTick(u, dt) {   // 找自己最近、還沒滿 3 台的工地 → 飛過去 → 在旁邊施工（藍色掃描光）；沒事就回指揮中心旁邊待命
   const U = BATTLE_UNIT.drone;
@@ -19924,6 +20018,7 @@ function battleDroneTick(u, dt) {   // 找自己最近、還沒滿 3 台的工�
   if (u.site) { const i = battleUnits.filter((x) => x.site === u.site).indexOf(u), a = -Math.PI / 2 + (i - 1) * 0.9; tx = u.site.x + Math.cos(a) * 130; ty = u.site.y + BATTLE_BLD[u.site.kind].h / 2 + 40 + Math.sin(a) * 20; }
   else if (u.hold) { tx = u.hold.x; ty = u.hold.y; }
   else { u.rest = u.rest || { x: u.x, y: u.y }; tx = u.rest.x; ty = u.rest.y; }   // 沒事做：停在原地（不回指揮中心）
+  if (u.ant) { battleAntMove(u, tx, ty, dt); return; }   // 鐵血的工程蟻：走地面
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy), sp = Math.hypot(u.vx, u.vy), stopD = sp * sp / (2 * U.acc);
   if (d > 6) { const want = d > stopD + 4 ? U.spd : Math.max(0, Math.sqrt(2 * U.acc * Math.max(0, d - 4))), nvx = dx / d * want, nvy = dy / d * want, ax = nvx - u.vx, ay = nvy - u.vy, am = Math.hypot(ax, ay), lim = U.acc * dt; if (am > lim) { u.vx += ax / am * lim; u.vy += ay / am * lim; } else { u.vx = nvx; u.vy = nvy; } }   // 加速度 250：1 秒加到最高速 250，靠近目標時減速停下
   else { u.vx *= 0.8; u.vy *= 0.8; }
@@ -19933,7 +20028,7 @@ function battleDroneTick(u, dt) {   // 找自己最近、還沒滿 3 台的工�
   const wantAlt = u.site ? U.alt + BATTLE_BLD[u.site.kind].dw * 0.42 : U.alt; u.altNow = (u.altNow || U.alt) + (wantAlt - (u.altNow || U.alt)) * Math.min(1, dt * 2);   // 施工時飛高到建築上方往下掃
   u.scan = !!u.site && Math.hypot(u.site.x - u.x, u.site.y + BATTLE_BLD[u.site.kind].h / 2 - u.y) < BECO.droneR + 60;
 }
-const battleUnitScr = (u) => { if (u.kind === 'drone') return battleDroneScr(u); const q = proj(u.x, u.y); return { x: q.x, y: q.y - 30 * q.k, k: q.k }; };   // 單位在螢幕上的中心（小兵：身體）
+const battleUnitScr = (u) => { if (battleAir(u)) return battleDroneScr(u); const q = proj(u.x, u.y); return { x: q.x, y: q.y - 30 * q.k, k: q.k }; };   // 單位在螢幕上的中心（小兵：身體）
 const battleDroneScr = (u) => { const q = proj(u.x, u.y), alt = (u.altNow || BATTLE_UNIT[u.kind].alt) + Math.sin(u.bob) * 6; return { x: q.x, y: q.y - alt * q.k, k: q.k }; };   // 無人機在螢幕上的位置（空中）
 function battleDroneAt(sx, sy) { if (selectedLevel !== 'battle') return null; let best = null, bd = 1e9; for (const u of battleUnits) { if (u.owner !== battleMe() || u.kind === 'inf') continue; const p = battleUnitScr(u), dx = Math.abs(sx - p.x), dy = Math.abs(sy - p.y), inf = u.kind === 'inf'; if (dx < (inf ? 22 : 55) * p.k + 6 && dy < (inf ? 40 : 30) * p.k + 6 && dx + dy < bd) { bd = dx + dy; best = u; } } return best; }
 function battleCmd(sx, sy) {   // 選取的無人機：點自己的工地＝去施工、點受損的建築＝去修理；其他＝移動（排開，到了就待命）
@@ -19975,7 +20070,7 @@ function battleDrawUnits() {   // 無人機（浮空，畫在建築上面）＋�
   const I = imgs.bld || {}, t = performance.now() / 1000;
   battleDrawRepairBeams(t);
   for (const u of battleUnits) {
-    if (u.kind === 'inf' || u.kind === 'elite') continue;   // 小兵、精英跟地上的東西一起排前後
+    if (u.kind === 'inf' || u.kind === 'elite' || u.ant) continue;   // 小兵、精英、工程蟻跟地上的東西一起排前後
     const U = BATTLE_UNIT[u.kind], q = proj(u.x, u.y); if (!onScreen(q, 300)) continue;
     const alt = (u.altNow || U.alt) + Math.sin(u.bob) * 6, im = I[battleImgKey(u.kind, battleEco[u.owner].fac, battleEco[u.owner].col)];
     if (u.scan && u.site) {   // 掃描光：從機腹鏡頭打到工地，一條掃描線在建築上來回掃
@@ -20089,7 +20184,7 @@ function rtsExpTick(c, dt) {
 const SB = { on: false, me: null, freeze: false, pause: false, tab: 'cmd', tool: null, open: true };
 const SB_LAND = [{ k: 'inf', name: '小兵', sub: '隨機一般 NPC' }, ...['HG', 'SMG', 'RF', 'AR', 'MG', 'SG'].map((c) => ({ k: 'doll', cls: c, name: BATTLE_CLS[c] + '人形', sub: '隨機非王牌' })),
   { k: 'elite', id: 'nova', name: '88號超新星機甲', sub: '精英' }, { k: 'elite', id: 'maid88', name: '狂飆武裝女僕-88', sub: '精英' },
-  ...['sqAT', 'sqMortar', 'sqGL'].map((q) => ({ k: 'sq', q, name: BATTLE_MECH[q].name, sub: '重裝小隊（隨機）' }))];
+  ...['sqAT', 'sqMortar', 'sqGL'].map((q) => ({ k: 'sq', q, name: BATTLE_MECH[q].name, sub: '重裝小隊（隨機）' })), ...Object.keys(BATTLE_SV).map((id) => ({ k: 'sv', id, name: BATTLE_SV[id].name, sub: '鐵血' }))];
 const SB_AIR = [{ k: 'drone', name: '建造無人機', sub: '生命 ' + BATTLE_UNIT.drone.hp }];
 const sbBlds = () => { const E = battleEco[battleMe()], f = E && E.fac; return Object.keys(BATTLE_BLD).filter((k) => (k !== 'turret' && k !== 'compass' || k === battleTurretKind(battleMe())) && (!BATTLE_BLD[k].faction || BATTLE_BLD[k].faction === f)).map((k) => ({ k: 'bld', b: k, name: BATTLE_BLD[k].name, sub: '生命 ' + BATTLE_BLD[k].hp })); };   // 沙盒建築欄：只列出目前操作的陣營能蓋的（專屬建築、各勢力的基礎砲塔）
 
@@ -20108,6 +20203,7 @@ function sbSummary(it) {   // 概要卡的內容：圖、名稱、說明、數�
   const row = (a) => a.filter(Boolean).join('｜');
   if (it.k === 'bld') { const T = BATTLE_BLD[it.b], E = battleEco[battleMe()], im = (imgs.bld || {})[battleImgKey(T.img || it.b, E.fac, E.col)];
     return { img: im && im.src, name: T.name, desc: T.faction ? BATTLE_FACS[T.faction].name + '專屬建築' : '建築', st: row(['資金 ' + T.cost + (T.parts ? '＋零件 ' + T.parts : '') + '・' + T.buildT + ' 秒', '生命 ' + T.hp, T.armor && '護甲 ' + T.armor, T.range && '射程 ' + T.range, T.healR && '修復範圍 ' + T.healR, T.compute && '每秒 +' + T.compute + ' 算力', T.partsIncome && '每秒 +' + T.partsIncome + ' 零件', '尺寸 ' + T.w + '×' + T.h]) }; }
+  if (it.k === 'sv') { const D = battleSvDef(it.id); return { name: D.name, desc: '鐵血工造單位', st: row(['生命 ' + D.maxHp, D.armor && '護甲 ' + D.armor, '每發 ' + D.weapon.damage + (D.melee ? '（近戰）' : ''), '鎖敵 ' + D.lockRange, '速度 ' + D.speed]) }; }
   if (it.k === 'drone') { const U = BATTLE_UNIT.drone; return { name: U.name, desc: '空中單位：施工、修理建築', st: row(['生命 ' + U.hp, '速度 ' + U.spd]) }; }
   if (it.k === 'inf') { const L = battleInfPool().map((k) => NPC_DEFS[k]), hp = L.map((d) => d.maxHp); return { name: '小兵', desc: '隨機一個一般 NPC（不含機槍、霰彈槍），共 ' + L.length + ' 種', st: row(['生命 ' + Math.min(...hp) + '～' + Math.max(...hp), '鎖敵 ' + Math.min(...L.map((d) => d.lockRange)) + '～' + Math.max(...L.map((d) => d.lockRange))]) }; }
   if (it.k === 'doll') { const L = battleDollPool(it.cls), hp = L.map((d) => d.maxHp); return { name: BATTLE_CLS[it.cls] + '人形', desc: '隨機一個非王牌' + BATTLE_CLS[it.cls] + '人形，共 ' + L.length + ' 名', st: row(['生命 ' + Math.min(...hp) + '～' + Math.max(...hp), '有技能、可以擴編']) }; }
@@ -20145,7 +20241,7 @@ function sbDrawGhost() {   // 預覽：建築＝半透明建築圖＋碰撞範�
     const im = T.sprite ? battleSpriteFrame(T.sprite, 'c00', E.col) : (imgs.bld || {})[battleImgKey(T.img || it.b, E.fac, E.col)], by = y + T.h / 2, q = proj(x, by), s = T.dw / (T.crop || 600);
     if (im) { upright(q, x, by); ctx.globalAlpha = 0.55; ctx.drawImage(im, x - T.dw / 2, by - T.gy * s, T.dw, T.dw); ctx.globalAlpha = 1; }
   } else {
-    const R = it.k === 'elite' ? BOSSES[it.id].lockRange : it.k === 'drone' ? 0 : it.k === 'inf' ? 300 : it.k === 'sq' ? 600 : 450;
+    const R = it.k === 'sv' ? battleSvDef(it.id).lockRange : it.k === 'elite' ? BOSSES[it.id].lockRange : it.k === 'drone' ? 0 : it.k === 'inf' ? 300 : it.k === 'sq' ? 600 : 450;
     ground(proj(x, y), x, y);
     if (R) { ctx.setLineDash([8, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     ctx.fillStyle = 'rgba(120,255,150,0.18)'; ctx.strokeStyle = E.colHex; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 26, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -20206,7 +20302,7 @@ function sbSwitch(d) {   // 切換操作的陣營：新陣營不再由電腦控�
 }
 function sbPick(sx, sy) {   // 點到的單位或建築（任何陣營）
   let best = null, bd = 1e9;
-  for (const u of battleUnits) { const p = battleUnitScr(u), dx = Math.abs(sx - p.x), dy = Math.abs(sy - p.y), w = u.kind === 'drone' ? 55 : u.kind === 'elite' ? 40 : 24, h = u.kind === 'drone' ? 30 : u.kind === 'elite' ? 60 : 42; if (dx < w * p.k + 8 && dy < h * p.k + 8 && dx + dy < bd) { bd = dx + dy; best = u; } }
+  for (const u of battleUnits) { const p = battleUnitScr(u), dx = Math.abs(sx - p.x), dy = Math.abs(sy - p.y), w = battleAir(u) ? 55 : u.kind === 'elite' ? 40 : 24, h = battleAir(u) ? 30 : u.kind === 'elite' ? 60 : 42; if (dx < w * p.k + 8 && dy < h * p.k + 8 && dx + dy < bd) { bd = dx + dy; best = u; } }
   for (const c of clones) { if (!c.rts || c.hp <= 0) continue; const q = proj(c.x, c.y), dx = Math.abs(sx - q.x), dy = Math.abs(sy - (q.y - 30 * q.k)); if (dx < 26 * q.k + 6 && dy < 42 * q.k + 6 && dx + dy < bd) { bd = dx + dy; best = c; } }
   if (best) return best;
   const w = unproj(sx, sy); return battleBlds.find((B) => { const T = BATTLE_BLD[B.kind]; return Math.abs(w.x - B.x) < T.w / 2 + 10 && w.y > B.y - T.h / 2 - T.dw * 0.3 && w.y < B.y + T.h / 2 + 20; }) || null;
@@ -20226,6 +20322,7 @@ function sbSpawnItem(it, o, x, y) {   // 放一個（單位素材還沒載入就
     battleAddBld(it.b, o, px, py, true); burst(px, py, '#8dff9f', 14); return;
   }
   if (it.k === 'drone') return go('drone');
+  if (it.k === 'sv') return go('sv:' + it.id, ensurePack(battleSvT(it.id).sprite));
   if (it.k === 'inf') { const P = battleInfPool(), id = P[Math.floor(Math.random() * P.length)]; return go('inf:' + id, ensurePack(NPC_DEFS[id].sprite)); }
   if (it.k === 'doll') { const L = battleDollPool(it.cls), D = L[Math.floor(Math.random() * L.length)]; return go('doll:' + D.id, Promise.all([ensurePack(packOf(D.assets)), ensureClass(it.cls)]).then(() => battleReady.add(D.id))); }
   if (it.k === 'elite') return go('elite:' + it.id, ensurePack(packOf(BOSSES[it.id].assets)));
@@ -20440,7 +20537,7 @@ function rtsBoxSelect(x0, y0, x1, y1) {
 function rtsFoeAt(sx, sy) {   // 螢幕上點到哪個敵人（腳下到頭頂）
   if (selectedLevel === 'battle') {   // 戰局：敵方小兵、無人機、建築
     let best = null, bd = 1e9;
-    for (const X of battleFoeUnits(battleMe())) { const p = battleUnitScr(X), dx = Math.abs(sx - p.x), dy = Math.abs(sy - p.y); if (dx < (X.kind === 'drone' ? 55 : 24) * p.k + 8 && dy < (X.kind === 'drone' ? 30 : 42) * p.k + 8 && dx + dy < bd) { bd = dx + dy; best = X; } }
+    for (const X of battleFoeUnits(battleMe())) { const p = battleUnitScr(X), dx = Math.abs(sx - p.x), dy = Math.abs(sy - p.y); if (dx < (battleAir(X) ? 55 : 24) * p.k + 8 && dy < (battleAir(X) ? 30 : 42) * p.k + 8 && dx + dy < bd) { bd = dx + dy; best = X; } }
     if (best) return best;
     const w = unproj(sx, sy); return battleBlds.find((X) => battleFoe(battleMe(), X.owner) && Math.abs(w.x - X.x) < BATTLE_BLD[X.kind].w / 2 + 20 && w.y > X.y - BATTLE_BLD[X.kind].h / 2 - BATTLE_BLD[X.kind].dw * 0.35 && w.y < X.y + BATTLE_BLD[X.kind].h / 2 + 30) || null;
   }
@@ -20574,7 +20671,7 @@ function rtsPanel() {
   if (rtsPatrolPick) rows.push(['', '點地面設定巡邏點（再按一次取消）']);
   if (battleSel.length) {   // 戰局：選取的無人機
     const hp = battleSel.reduce((s, u) => s + Math.max(0, u.hp), 0), mh = battleSel.reduce((s, u) => s + u.maxHp, 0), cnt = {};
-    rows.push(['', BATTLE_UNIT.drone.name + ' ×' + battleSel.length + '（空中）'], ['生命', Math.ceil(hp) + ' / ' + mh, hp / mh], ['速度', BATTLE_UNIT.drone.spd, null, 1], ['加速', '1 秒', null, 1]);
+    rows.push(['', (battleSel[0].ant ? BATTLE_ANT.name : BATTLE_UNIT.drone.name) + ' ×' + battleSel.length + (battleSel[0].ant ? '（地面）' : '（空中）')], ['生命', Math.ceil(hp) + ' / ' + mh, hp / mh], ['速度', battleSel[0].ant ? DINO.speed : BATTLE_UNIT.drone.spd, null, 1], ['加速', '1 秒', null, 1]);
     for (const u of battleSel) { const k = u.scan ? (battleDone(u.site) ? '修理' : '施工') : u.site ? '前往工地' : Math.hypot(u.vx, u.vy) > 20 ? '移動' : '待命'; cnt[k] = (cnt[k] || 0) + 1; }
     rows.push(['狀態', Object.entries(cnt).map(([k, n]) => battleSel.length > 1 ? k + ' ' + n : k).join('・')]);
   } else if (bat && battleSelB && !sel.length) {   // 戰局：選取的建築＝顯示它的資訊與功能
@@ -20588,7 +20685,7 @@ function rtsPanel() {
   else if (groups.size === 1) {   // 選取不同人形：只顯示有哪些單位；同一種才顯示狀態
     const hp = sel.reduce((s, u) => s + Math.max(0, u.hp), 0), mh = sel.reduce((s, u) => s + u.maxHp, 0), sh = sel.reduce((s, u) => s + (u.shield || 0), 0);
     rows.push(['生命', Math.ceil(hp) + ' / ' + Math.round(mh) + (sh > 0 ? '（護盾 ' + Math.round(sh) + '）' : ''), hp / mh]);
-    if (sel.length === 1 && (sel[0].kind === 'inf' || sel[0].kind === 'elite')) { const u = sel[0], D = u.def; rows.push(['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['彈藥', u.reloadT > 0 ? '換彈中 ' + u.reloadT.toFixed(1) + ' 秒' : u.ammo + ' / ' + D.weapon.magazine]); if (u.kind === 'inf') rows.push(['擴編', (u.exp || []).length + ' 人']); }   // 小兵：沒有技能、擴編
+    if (sel.length === 1 && (sel[0].kind === 'inf' || sel[0].kind === 'elite')) { const u = sel[0], D = u.def; rows.push(['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['彈藥', u.reloadT > 0 ? '換彈中 ' + u.reloadT.toFixed(1) + ' 秒' : D.weapon.magazine ? u.ammo + ' / ' + D.weapon.magazine : '不用換彈']); if (u.sv) rows.push(['傷害', D.weapon.damage + (D.melee ? '（近戰）' : ''), null, 1], ['護甲', D.armor, null, 1]); if (u.kind === 'inf') rows.push(['擴編', (u.exp || []).length + ' 人']); }   // 小兵：沒有技能、擴編
     else if (sel.length === 1) {
       const u = sel[0], D = u.def, sk = D.skill;
       rows.push(['護甲', D.armor ? D.armor.value : 0, null, 1], ['速度', D.speed, null, 1], ['鎖敵', D.lockRange, null, 1], ['射程', Math.round(vsRange(D)), null, 1]);
@@ -20623,8 +20720,10 @@ function rtsPanel() {
     $('rtsDoll').hidden = true; }   // 選到可升級的建築：升級按鈕；人形工廠另外顯示可生產的種類
   $('rtsEco').textContent = E ? '資金 ' + Math.floor(E.money) + '（每秒 +' + battleIncome(me) + '）　零件 ' + Math.floor(E.parts) + '（每秒 +' + pin + '）　無人機 ' + nd + (hq0 && hq0.queue && hq0.queue.length ? '（生產中 ' + hq0.queue.length + '，' + Math.ceil(BATTLE_UNIT.drone.buildT - (hq0.qT || 0)) + ' 秒）' : '') + (battlePlace ? '　點地面放「' + BATTLE_BLD[battlePlace].name + '」（再按一次取消）' : '') : '';
   const showBld = !!(battleSel.some((u) => u.kind === 'drone') || battlePlace || (SB.tool && SB.tool.build)), showDrone = !!(battleSelB && battleSelB.kind === 'hq'), PB0 = battleSelB && battleSelB.kind === 'doll' && battleSelB.owner === me && battleDone(battleSelB) ? battleSelB : null, MB0 = battleSelB && battleSelB.kind === 'mech' && battleSelB.owner === me && battleDone(battleSelB) && E && E.fac === 'griffin' ? battleSelB : null;
-  $('rtsBuild').hidden = !(showBld || showDrone || PB0 || MB0);
-  for (const b of $('rtsBuild').children) { if (b.dataset.m) { const k = b.dataset.m; b.hidden = !MB0; if (MB0) { const n = (MB0.queue || []).filter((q) => q === 'elite:' + k || q.startsWith('sq:' + k + ':')).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !battleAfford(E, BATTLE_MECH[k]); } continue; } if (b.dataset.c) { const c = b.dataset.c, T = BATTLE_BLD.doll; b.hidden = !PB0 || !(T.classes.includes(c) || (PB0.lv === 2 && T.up.classes.includes(c))); if (!b.hidden) { const n = (PB0.queue || []).filter((q) => CHARACTERS[q.slice(5)].weapon.class === c).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !battleAfford(E, battleDollSpec(c)); } continue; } if (b.dataset.u) { const U = BATTLE_UNIT[b.dataset.u]; b.hidden = !showDrone || !!(U.faction && (!E || E.fac !== U.faction)); b.disabled = !E || !E.alive || E.money < U.cost; continue; } if (!showBld) { b.hidden = true; continue; } const k = b.dataset.k === 'turret' && me != null ? battleTurretKind(me) : b.dataset.k, T = BATTLE_BLD[k]; b.hidden = !!(T.faction && (!E || E.fac !== T.faction)) || !!(T.tech && !(E && (E.tech || {})[T.tech])); if (b.dataset.shown !== k) { b.dataset.shown = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + (T.parts ? '＋零件 ' + T.parts : '') + '</small>'; } b.disabled = !E || !E.alive || (E.money < T.cost || E.parts < (T.parts || 0)) && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }   // 勢力專屬建築（人形工廠）：別的勢力不顯示   // 指揮中心：無人機；格里芬另外可以生產小兵   // 別的陣營的專屬建築、還沒研發的科技建築：不出現在選單
+  const SV0 = battleSelB && battleSelB.owner === me && battleSvSrc(battleSelB).length ? battleSelB : null;   // 鐵血：選到能生產鐵血單位的建築
+  $('rtsBuild').hidden = !(showBld || showDrone || PB0 || MB0 || SV0);
+  for (const b of $('rtsBuild').children) { if (b.dataset.m) { const k = b.dataset.m; b.hidden = !MB0; if (MB0) { const n = (MB0.queue || []).filter((q) => q === 'elite:' + k || q.startsWith('sq:' + k + ':')).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !battleAfford(E, BATTLE_MECH[k]); } continue; } if (b.dataset.c) { const c = b.dataset.c, T = BATTLE_BLD.doll; b.hidden = !PB0 || !(T.classes.includes(c) || (PB0.lv === 2 && T.up.classes.includes(c))); if (!b.hidden) { const n = (PB0.queue || []).filter((q) => CHARACTERS[q.slice(5)].weapon.class === c).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !battleAfford(E, battleDollSpec(c)); } continue; } if (b.dataset.u) { const U = BATTLE_UNIT[b.dataset.u]; b.hidden = !showDrone || !!(U.faction && (!E || E.fac !== U.faction)); b.disabled = !E || !E.alive || E.money < U.cost; if (b.dataset.u === 'drone') { const nm = E && E.fac === 'sangvis' ? BATTLE_ANT.name : U.name; if (b.dataset.nm !== nm) { b.dataset.nm = nm; b.innerHTML = nm + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; } } continue; }   // 鐵血：建造無人機換成工程蟻
+    if (b.dataset.s) { const k = b.dataset.s, U = BATTLE_SV[k]; b.hidden = !SV0 || !battleSvSrc(SV0).includes(U.src); if (!b.hidden) { const n = (SV0.queue || []).filter((q) => q === 'sv:' + k).length; b.querySelector('em').textContent = n ? '×' + n : ''; b.disabled = !battleAfford(E, U); } continue; } if (!showBld) { b.hidden = true; continue; } const k = b.dataset.k === 'turret' && me != null ? battleTurretKind(me) : b.dataset.k, T = BATTLE_BLD[k]; b.hidden = !!(T.faction && (!E || E.fac !== T.faction)) || !!(T.tech && !(E && (E.tech || {})[T.tech])); if (b.dataset.shown !== k) { b.dataset.shown = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + (T.parts ? '＋零件 ' + T.parts : '') + '</small>'; } b.disabled = !E || !E.alive || (E.money < T.cost || E.parts < (T.parts || 0)) && battlePlace !== k; b.classList.toggle('on', battlePlace === k); }   // 勢力專屬建築（人形工廠）：別的勢力不顯示   // 指揮中心：無人機；格里芬另外可以生產小兵   // 別的陣營的專屬建築、還沒研發的科技建築：不出現在選單
 }
 function rtsResPanel(on) {   // 戰局右上角：資金、零件、無人機數量（＋指揮中心生產中）
   const el = $('rtsRes'); if (!el) return; if (el.hidden === on) el.hidden = !on; if (!on) return;
@@ -20639,8 +20738,9 @@ function rtsPanelInit() {
   { const U = BATTLE_UNIT.drone, b = document.createElement('button'); b.type = 'button'; b.dataset.u = 'drone'; b.innerHTML = U.name + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '在指揮中心生產；建築要有無人機在旁邊才會施工（最多 3 台一起加快）'; tapBtn(b, () => { const me = battleMe(), err = battleQueue(me, 'drone'); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }
   { const U = BATTLE_UNIT.inf, b = document.createElement('button'); b.type = 'button'; b.dataset.u = 'inf'; b.innerHTML = U.name + '<small>資金 ' + U.cost + '・' + U.buildT + ' 秒</small>'; b.title = '隨機一個一般 NPC 人形（不含機槍、霰彈槍）'; tapBtn(b, () => { const err = battleQueue(battleMe(), 'inf'); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }
   for (const c of ['HG', 'SMG', 'RF', 'AR', 'MG', 'SG']) { const U = battleDollSpec(c), b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.innerHTML = BATTLE_CLS[c] + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = '隨機一個' + BATTLE_CLS[c] + '人形（非王牌，可以重複）'; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleDollOrder(B, c); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 人形工廠：選槍種生產
+  for (const k of Object.keys(BATTLE_SV)) { const U = BATTLE_SV[k], b = document.createElement('button'); b.type = 'button'; b.dataset.s = k; b.innerHTML = U.name + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = '生命 ' + battleSvDef(k).maxHp + '、每發 ' + battleSvDef(k).weapon.damage + ' 傷害'; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleSvOrder(B, k); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 鐵血：自己的單位
   for (const k of ['nova', 'maid88', 'sqAT', 'sqMortar', 'sqGL']) { const U = BATTLE_MECH[k], b = document.createElement('button'); b.type = 'button'; b.dataset.m = k; b.innerHTML = U.name + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = U.pool ? '重裝小隊，隨機一種：' + U.pool.map((i) => CHARACTERS[i].name).join('、') : U.name; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleMechOrder(B, k); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 綜合機甲工廠（格里芬）
-  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'mech', 'expand', 'research', 'power', 'energy', 'node', 'shaxiang', 'commission', 'mindlab', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '，擴編一起），全陣營最多 ' + T.cap + ' 個單位；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; if (SB.tool && SB.tool.build && SB.tool.item.b === kk) sbGhostEnd(); else battleGhostBuild(kk); rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
+  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'svdoll', 'mech', 'expand', 'research', 'power', 'energy', 'node', 'shaxiang', 'commission', 'mindlab', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', svdoll: '生產一階鐵血單位（捷豹、切割者、殘獸、胡蜂）；升級到二級解鎖二階（痛擊者、獵鷗、龍騎兵）', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '，擴編一起），全陣營最多 ' + T.cap + ' 個單位；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; if (SB.tool && SB.tool.build && SB.tool.item.b === kk) sbGhostEnd(); else battleGhostBuild(kk); rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
   tapBtn($('rtsCom'), () => { const B = battleSelB; if (B && B.kind === 'commission') battleComRelease(B); rtsPanel(); });   // 委託中心：停止委託（釋放入駐的小兵）
   tapBtn($('rtsAutoExp'), () => { const B = battleSelB; if (!B || B.kind !== 'expand') return; B.autoOff = !B.autoOff; rtsPanel(); });   // 自動擴編中心：開關
   tapBtn($('rtsUp'), () => { if (!battleSelB) return; const err = battleUpgrade(battleSelB); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); });
@@ -30676,7 +30776,7 @@ function draw(t) {
   for (const e of enemies) if (e.boss && !e.B.ai) drawBossTargets(e);
   drawNpcCorpses();   // 倒下的敵對 NPC（訓練場）：畫在地上，其他角色會蓋過去
   if (rtsOn()) { battleDrawUnitShadows(); battleDrawEliteDoll(); rtsDrawGround(); battleDrawSelRange(); battleDrawPlace(); sbDrawGhost(); }   // 戰局（RTS）：資源點（蓋在地面層最上面）、選取圈、移動標記、放建築的預覽
-  const actors = [...mapActors(), ...(isTrain() || drillMode ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() || drillMode ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...(rtsOn() ? battleUnits.filter((u) => u.kind === 'inf' || u.kind === 'elite').map((it) => ({ it, k: it.kind === 'elite' ? 'BE' : 'BI' })) : []), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(drillMode ? drillTanks.filter((V) => V.rider !== player).map((it) => ({ it, k: 'V' })) : []), ...(player && state !== 'menu' ? [...(!vsDead() && !rtsOn() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
+  const actors = [...mapActors(), ...(isTrain() || drillMode ? liveNpcs().map((it) => ({ it, k: 'N' })) : []), ...(isTrain() || drillMode ? trainKids.map((it) => ({ it, k: 'K' })) : []), ...(bigMap() && MAPGEN.npcs ? MAPGEN.npcs.map((it) => ({ it, k: 'N' })) : []), ...nightActors(), ...covers().map((it) => ({ it, k: 'c' })), ...enemies.map((it) => ({ it, k: 'e' })), ...(rtsOn() ? battleUnits.filter((u) => u.kind === 'inf' || u.kind === 'elite' || u.ant).map((it) => ({ it, k: it.ant ? 'BA' : it.kind === 'elite' ? 'BE' : 'BI' })) : []), ...pAnts.map((it) => ({ it, k: 'ant' })), ...aiAllies.map((it) => ({ it, k: 'a' })), ...(isTrain() && trainVeh && trainVeh.rider !== player ? [{ it: trainVeh, k: 'V' }] : []), ...(drillMode ? drillTanks.filter((V) => V.rider !== player).map((it) => ({ it, k: 'V' })) : []), ...(player && state !== 'menu' ? [...(!vsDead() && !rtsOn() ? [{ it: player, k: 'p' }] : []), ...(!vsDead() || isDef() ? clones.map((it) => ({ it, k: 'm' })) : [])] : [])].sort((a, b) => a.it.y - b.it.y);
   drawLater = []; drawMiniBossLater = [];
   const occP = occPlayerRect();
   for (const { it, k } of actors) {
@@ -30698,6 +30798,7 @@ function draw(t) {
     const q = proj(it.x, it.y);
     if (!onScreen(q, 120 * q.k)) continue;
     if (k === 'e' && (it.stunT > 0 || it.marked || it.atkDownT > 0 || it.jhT > 0 || it.wdT > 0 || it.avT > 0 || preyN(it) || gameTime < (it.mstU || 0) || it.skullT > 0 || (player && it === player.savPrey))) drawLater.push(it);   // 沙維奇99型的獵物標記
+    if (k === 'BA') { battleDrawAnt(it); continue; }   // 戰局：鐵血的工程蟻
     if (k === 'BI') { battleDrawInf(it); continue; }   // 戰局的小兵
     if (k === 'BE') { battleDrawElite(it); continue; }   // 戰局的精英機甲
     if (k === 'e' && it.dummy) { drawDummy(it); continue; }
