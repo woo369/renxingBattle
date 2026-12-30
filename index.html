@@ -7267,7 +7267,8 @@ function vsSync() {
   aiAllies = al; enemies = en;
 }
 const vsFoesOf = (f) => f.vsTeam === vs.myTeam ? (f.rts && rtsOn() ? battleDollFoes(f) : trainDummies.length ? enemies.filter((e) => !e.dummy) : enemies) : [...(vsDead() ? [] : [player]), ...clones, ...aiAllies];
-const vsFriendsOf = (f) => f.vsTeam === vs.myTeam ? [...(vsDead() ? [] : [player]), ...clones, ...aiAllies] : enemies;
+const vsFriendsOf = (f) => f.rts && f.owner != null && selectedLevel === 'battle' && rtsOn() ? clones.filter((c) => c.rts && c.hp > 0 && c.owner != null && !battleFoe(f.owner, c.owner)) : f.vsTeam === vs.myTeam ?   // 戰局：友軍只算同陣營的人形
+   [...(vsDead() ? [] : [player]), ...clones, ...aiAllies] : enemies;
 const vsAlive = (u) => !!u && (u.bproxy || (u.unit && rtsOn()) ? battleLive(u) : u === player ? !vsDead() : u.clone ? clones.includes(u) : u.guard ? !u.dead : u.fighter ? (u.isClone ? !u.lead.dead && u.lead.clones.includes(u) : !u.dead) : u.allyNpc ? !!(vs && vs.drill && u.hp > 0 && !u.dead) : !!(vs && vs.night && u.hp > 0 && enemies.includes(u)));   // 演習：紅方 AI 也會打藍方小兵
 const vsUnitDef = (u) => u.def || cfg;
 const vsLineClear = (ax, ay, bx, by) => { const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 40); for (let i = 1; i < n; i++) if (mapSolidAt(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 3, true)) return false; return true; };
@@ -30709,7 +30710,8 @@ function drawCharacter(en, isEnemy, ghost) {
   if (!ghost && !ffSkin) {
   ground(q, en.x, en.y);
   const tcol = vs ? (en.vsTeam || (en.clone || en === player ? vs.myTeam : null)) : null;   // 對戰：腳下的圈用隊伍顏色
-  ctx.strokeStyle = tcol ? (tcol === 'blue' ? 'rgba(74,168,255,0.85)' : 'rgba(255,90,80,0.85)') : en.defGuard ? 'rgba(180,184,190,0.7)' : en.clone ? 'rgba(140,210,255,0.7)' : 'rgba(202,160,255,0.55)';   // 滅星行動的防禦人形：灰色 ctx.lineWidth = tcol ? 2 : 1.5;
+  const bOwn = en.clone && en.owner != null && selectedLevel === 'battle' && rtsOn();   // 戰局的人形：腳下的圈＝玩家顏色（選取中＝綠色）
+  ctx.strokeStyle = bOwn ? (rtsSel.includes(en) || rtsSel.includes(en.rtsLead) ? 'rgba(120,255,150,0.95)' : battleEco[en.owner].colHex) : tcol ? (tcol === 'blue' ? 'rgba(74,168,255,0.85)' : 'rgba(255,90,80,0.85)') : en.defGuard ? 'rgba(180,184,190,0.7)' : en.clone ? 'rgba(140,210,255,0.7)' : 'rgba(202,160,255,0.55)';   // 滅星行動的防禦人形：灰色 ctx.lineWidth = tcol ? 2 : 1.5;
   ctx.beginPath(); ctx.arc(en.x, en.y, en.r, 0, Math.PI * 2); ctx.stroke();
   ctx.save();
   ctx.translate(en.x + Math.cos(en.angle) * (en.r + 6), en.y + Math.sin(en.angle) * (en.r + 6)); ctx.rotate(en.angle + Math.PI);
@@ -30978,7 +30980,7 @@ function draw(t) {
       if (it.hp < it.maxHp || it.shield > 0 || goldSum(it) > 0 || it.hazmat > 0) {
         upright(q, it.x, it.y);
         ctx.fillStyle = '#d23b3b'; ctx.fillRect(it.x - 16, it.y - 44, 32, 4);
-        ctx.fillStyle = '#4fd36a'; ctx.fillRect(it.x - 16, it.y - 44, 32 * Math.max(0, it.hp) / it.maxHp, 4);
+        ctx.fillStyle = it.clone && it.owner != null && selectedLevel === 'battle' && battleFoe(battleMe(), it.owner) ? '#ff6b6b' : '#4fd36a'; ctx.fillRect(it.x - 16, it.y - 44, 32 * Math.max(0, it.hp) / it.maxHp, 4);   // 戰局：敵方人形紅色血條
         if (it.shield > 0) { ctx.fillStyle = '#6fb6ff'; ctx.fillRect(it.x - 16, it.y - 49, 32 * Math.min(1, it.shield / it.maxHp), 3); }   // 護盾
         const gs = goldSum(it); if (gs > 0) { ctx.fillStyle = '#ffd34d'; ctx.fillRect(it.x - 16, it.y - (it.shield > 0 ? 54 : 49), 32 * Math.min(1, gs / it.maxHp), 3); }   // 金盾
         if (it.hazmat > 0) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(it.x - 16, it.y - 44, 32 * Math.min(1, it.hazmat / it.maxHp), 4); }   // 生化服：白色蓋在血條上
