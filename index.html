@@ -18941,7 +18941,7 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
   extractor: { name: '鑽井平臺', hp: 1200, dw: 330, gy: 498, w: 200, h: 80, cost: 400, buildT: 20, income: 8, onRes: true },   // 只能蓋在資源點上
   parts: { name: '零件工廠', img: 'partsFactory', hp: 1300, dw: 380, gy: 502, w: 300, h: 90, cost: 800, buildT: 20, partsIncome: 10, perHq: 3, up: { name: '二級零件工廠', img: 'partsFactory2', cost: 600, t: 20, hp: 1500, partsIncome: 40 } },   // 零件：拿來生產戰鬥單位；每座指揮中心（含備用）可蓋 3 座；可升級成二級（每秒 40 零件、生命 1500）
   // 帕拉蒂斯的基礎砲塔：指南針砲台（素材包 compass：c00 收起、a01～a19 彈出）。敵人進射程才升起開火；收在地下時減傷 90%；射界內 10 秒沒有敵人就縮回（彈出動畫倒放）
-  compass: { name: '指南針砲台', sprite: 'compass', crop: 208, gy: 202, dw: 170, w: 110, h: 60, hp: 500, cost: 500, parts: 20, buildT: 10, range: 380, dmg: 30, gap: 0.125, bulletSpd: 900, closedRes: 0.9, retract: 10, openT: 0.4, frames: 19, muzzleX: 6, muzzleY: [80, 86, 104, 110], faction: 'paradeus' },
+  compass: { name: '指南針砲台', sprite: 'compass', crop: 208, gy: 202, dw: 170, w: 110, h: 60, hp: 500, cost: 500, parts: 20, buildT: 10, range: 380, dmg: 30, gap: 0.125, bulletSpd: 900, closedRes: 0.9, retract: 10, openT: 0.4, frames: 19, muzzles: [[9, 83], [71, 89], [9, 106], [71, 112]], mag: 10, reload: 4, faction: 'paradeus' },   // muzzles＝四根砲管的砲口（原圖座標：外側兩根長管、內側兩根短管）；彈匣 10 發、換彈 4 秒
   // 格里芬的人形工廠：生產人形（一級：手槍、衝鋒槍、突擊步槍、步槍；二級解鎖較重裝的機槍、霰彈槍）。人形的數值、價格之後再加
   pdoll: { name: '人形工廠', img: 'dollFactory', faction: 'paradeus', hp: 1500, dw: 400, gy: 505, w: 310, h: 90, cost: 1000, buildT: 30, up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, desc: '已解鎖重砲士、劍盾士（研發通用涅托素體後還有涅托）' } },   // 帕拉蒂斯的人形工廠：一級＝射擊士、擲彈士、警備士
   arsenal: { name: '大型兵工廠', img: 'arsenal', faction: 'paradeus', hp: 4000, dw: 600, gy: 500, w: 500, h: 150, cost: 4000, parts: 300, buildT: 60 },   // 帕拉蒂斯：特洛伊、槍騎兵
@@ -18967,7 +18967,7 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
   expand: { name: '自動擴編中心', img: 'expandCenter', hp: 1000, dw: 300, gy: 490, w: 160, h: 70, cost: 500, buildT: 14, range: 500, every: 1 },
   // 戰地修復塔（各勢力都能蓋；目前都用格里芬的圖，鐵血、正規軍的版本之後畫）：650 範圍內的自己單位、建築（蓋好的）每秒修復 20 生命；多座修復塔不疊加；不修自己
   repair: { name: '戰地修復塔', img: 'repairTower', hp: 1000, dw: 300, gy: 500, w: 150, h: 70, cost: 1200, parts: 10, buildT: 20, healR: 650, heal: 20, beams: 6, scanP: { griffin: [300, 144], sangvis: [300, 146], kcco: [300, 196], paradeus: [300, 144] } },   // scanP：各勢力圖上掃描頭的位置（畫布座標），修復時從這裡打藍色掃描光
-  turret: { name: '防衛砲塔', hp: 600, dw: 300, gy: 494, w: 120, h: 70, cost: 800, buildT: 15, range: 550, dmg: 25, gap: 0.125, bulletSpd: 900,piv: [300, 262], gun: 'turret_gun', gunPiv: [88, 62], gunK: 1.8, gunBody: 'turret_gun_body', bars: [{ img: 'turret_bar0', tip: [182.9, 8.9], u: [0.932, -0.362] }, { img: 'turret_bar1', tip: [209.2, 7.4], u: [0.941, -0.337] }, { img: 'turret_bar2', tip: [187.9, 34.4], u: [0.93, -0.369] }, { img: 'turret_bar3', tip: [214.9, 32.3], u: [0.938, -0.347] }], fireOrder: [0, 3, 1, 2], native: 0.363, turn: 2.5, elMin: -0.6, elMax: 0.35, aimTol: 0.08, recoil: 7, recIn: 0.035, recOut: 0.2 },   // 四聯裝：砲管各自後座、輪流開火；native＝砲管原本的仰角（20.8°）；搖擺範圍 elMin～elMax（-34°～+20°），每秒擺 2.5 弧度  // 砲身＝虎式重裝套件的四聯防空砲（圖上槍管上翹 27.5°），畫在底座的轉軸上，可以左右翻、上下擺（B.faceLeft、B.el）   // 射程、傷害、射速照虎式四聯防空機槍原本的數據（射程 700、子彈 28、4 管各 0.5 秒＝每秒 8 發、彈速 900）
+  turret: { name: '防衛砲塔', hp: 600, dw: 300, gy: 494, w: 120, h: 70, cost: 800, buildT: 15, range: 550, dmg: 25, gap: 0.125, bulletSpd: 900, mag: 10, reload: 4,piv: [300, 262], gun: 'turret_gun', gunPiv: [88, 62], gunK: 1.8, gunBody: 'turret_gun_body', bars: [{ img: 'turret_bar0', tip: [182.9, 8.9], u: [0.932, -0.362] }, { img: 'turret_bar1', tip: [209.2, 7.4], u: [0.941, -0.337] }, { img: 'turret_bar2', tip: [187.9, 34.4], u: [0.93, -0.369] }, { img: 'turret_bar3', tip: [214.9, 32.3], u: [0.938, -0.347] }], fireOrder: [0, 3, 1, 2], native: 0.363, turn: 2.5, elMin: -0.6, elMax: 0.35, aimTol: 0.08, recoil: 7, recIn: 0.035, recOut: 0.2 },   // 四聯裝：砲管各自後座、輪流開火；native＝砲管原本的仰角（20.8°）；搖擺範圍 elMin～elMax（-34°～+20°），每秒擺 2.5 弧度  // 砲身＝虎式重裝套件的四聯防空砲（圖上槍管上翹 27.5°），畫在底座的轉軸上，可以左右翻、上下擺（B.faceLeft、B.el）   // 射程、傷害、射速照虎式四聯防空機槍原本的數據（射程 700、子彈 28、4 管各 0.5 秒＝每秒 8 發、彈速 900）
 };
 let battleCfg = null, battleBlds = [];
 const battleDefault = () => ({ map: 'cross', mode: 'team', players: [{ ai: false, spawn: 0, team: 'A', fac: null }, { ai: true, spawn: 1, team: 'B', fac: 'random' }] });
@@ -19256,14 +19256,15 @@ function battleTurretTick(B, dt) {
   for (const X of battleFoeUnits(B.owner)) { const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }   // 先打單位（無人機、小兵、人形）
   if (!tg) for (const X of battleBlds) if (battleFoe(B.owner, X.owner)) { const d = Math.hypot(X.x - B.x, X.y - B.y); if (d < bd) { bd = d; tg = X; } }
   B.fireT = Math.max(0, B.fireT - dt); for (let i = 0; i < 4; i++) B.rec[i] += dt;
+  if (B.ammo == null) B.ammo = T.mag; if (B.rlT > 0) { B.rlT -= dt; if (B.rlT <= 0) { B.rlT = 0; B.ammo = T.mag; } }   // 彈匣 10 發、換彈 4 秒（換彈中照樣瞄準）
   if (!tg) return;
   if (tg !== B.tg) { B.tg = tg; B.aimOff = battleIsU(tg) ? [0, battleAimH(tg)] : [rand(-0.35, 0.35) * BATTLE_BLD[tg.kind].w, rand(40, 120)]; }   // 打建築：每換一次目標挑建築上的一個點
   const m = battleTurretMount(B), q = proj(tg.x + (battleIsU(tg) ? 0 : B.aimOff[0]), battleIsU(tg) ? tg.y : tg.y + BATTLE_BLD[tg.kind].h / 2), sx = q.x - m.x, sy = q.y - B.aimOff[1] * q.k - m.y;
   B.faceLeft = sx < 0;   // 搖擺砲塔：左右直接翻面，只在一定角度內上下擺動
   const want = clamp(Math.atan2(-sy, Math.abs(sx)) - T.native, T.elMin, T.elMax), step = T.turn * dt, de = want - (B.el || 0);
   B.el = (B.el || 0) + (Math.abs(de) <= step ? de : Math.sign(de) * step);
-  if (B.fireT > 0 || Math.abs(want - B.el) > T.aimTol) return;   // 還沒擺到位：先擺
-  B.fireT = T.gap; B.shot = ((B.shot || 0) + 1) % 4; const i = T.fireOrder[B.shot]; B.rec[i] = 0;
+  if (B.fireT > 0 || B.rlT > 0 || Math.abs(want - B.el) > T.aimTol) return;   // 還沒擺到位：先擺
+  B.fireT = T.gap; if (--B.ammo <= 0) B.rlT = T.reload; B.shot = ((B.shot || 0) + 1) % 4; const i = T.fireOrder[B.shot]; B.rec[i] = 0;
   const mz = battleTurretMuzzle(B, i, 0), by = B.y + T.h / 2;
   const b0 = battleIsU(tg) ? [tg.x, tg.y, 0, -battleAimH(tg)] : [tg.x + B.aimOff[0], tg.y + BATTLE_BLD[tg.kind].h / 2, 0, -B.aimOff[1]];
   battleFx.push({ a: [B.x, by, mz.x - B.x, mz.y - by], b: b0, e: 0, dur: Math.hypot(tg.x - B.x, tg.y - B.y) / T.bulletSpd, tg, dmg: T.dmg, vx: tg.x - B.x });   // 子彈從那一根砲管的砲口射出（彈速 900，飛到才扣血）
@@ -19526,15 +19527,16 @@ function battleTurretTarget(B, R) {   // 射程內最近的敵人：先單位（
 }
 function battleCompassTick(B, dt) {   // 指南針砲台：closed → opening（升起）→ open（開火）→ 10 秒沒敵人 → closing（倒放）→ closed
   const T = BATTLE_BLD.compass, tg = battleTurretTarget(B, T.range);
-  B.cstate = B.cstate || 'closed'; B.ct = B.ct || 0; B.fireT = Math.max(0, B.fireT - dt);
+  B.cstate = B.cstate || 'closed'; B.ct = B.ct || 0; B.fireT = Math.max(0, B.fireT - dt); if (B.flash) B.flash.t -= dt;
   if (tg) B.idleT = 0; else B.idleT = (B.idleT || 0) + dt;
   if (B.cstate === 'closed') { if (tg) { B.cstate = 'opening'; B.ct = 0; } return; }
   if (B.cstate === 'opening') { B.ct += dt / T.openT; if (B.ct >= 1) { B.ct = 1; B.cstate = 'open'; } return; }
   if (B.cstate === 'closing') { if (tg) { B.cstate = 'opening'; return; } B.ct -= dt / T.openT; if (B.ct <= 0) { B.ct = 0; B.cstate = 'closed'; } return; }
   if (B.idleT >= T.retract) { B.cstate = 'closing'; return; }   // 射界內 10 秒沒有敵人：縮回地下
-  if (!tg || B.fireT > 0) return;
-  B.faceLeft = tg.x < B.x; B.fireT = T.gap; B.barrel = ((B.barrel || 0) + 1) % 4;
-  const s = T.dw / T.crop, by = B.y + T.h / 2, mx = (T.muzzleX - T.crop / 2) * s * (B.faceLeft ? 1 : -1), my = (T.muzzleY[B.barrel] - T.gy) * s;   // 原圖砲管朝左，朝右時翻面
+  if (B.ammo == null) B.ammo = T.mag; if (B.rlT > 0) { B.rlT -= dt; if (B.rlT <= 0) { B.rlT = 0; B.ammo = T.mag; } }   // 彈匣 10 發、換彈 4 秒
+  if (!tg || B.fireT > 0 || B.rlT > 0) return;
+  B.faceLeft = tg.x < B.x; B.fireT = T.gap; B.barrel = ((B.barrel || 0) + 1) % 4; if (--B.ammo <= 0) B.rlT = T.reload; B.flash = { i: B.barrel, t: 0.06 };
+  const s = T.dw / T.crop, by = B.y + T.h / 2, M = T.muzzles[B.barrel], mx = (M[0] - T.crop / 2) * s * (B.faceLeft ? 1 : -1), my = (M[1] - T.gy) * s;   // 從那一根砲管的砲口射出（原圖砲管朝左，朝右時翻面）
   const tb = battleIsU(tg) ? tg.y : tg.y + BATTLE_BLD[tg.kind].h / 2, b0 = battleIsU(tg) ? [tg.x, tb, 0, -battleAimH(tg)] : [tg.x, tb, rand(-60, 60), -rand(40, 140)];
   battleFx.push({ a: [B.x, by, mx, my], b: b0, e: 0, dur: Math.hypot(tg.x - B.x, tg.y - B.y) / T.bulletSpd, tg, dmg: T.dmg, vx: tg.x - B.x });
 }
@@ -20247,6 +20249,7 @@ function drawBattleBld(o) {   // 建築圖（底部對齊碰撞範圍前緣）�
       const top = Y(T.gy - (T.crop ? CW * 0.6 : 470)), cut = by - (by - top) * bp; ctx.save(); ctx.beginPath(); ctx.rect(X(0), cut, T.dw, by + 200 - cut); ctx.clip(); ctx.drawImage(im, X(0), Y(0), T.dw, T.dw); ctx.restore();
       if (B.scanning) { ctx.strokeStyle = 'rgba(150,230,255,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(o.x - T.w * 0.6, cut); ctx.lineTo(o.x + T.w * 0.6, cut); ctx.stroke(); }
     } else ctx.drawImage(im, X(0), Y(0), T.dw, T.dw);
+    if (B.kind === 'compass' && bp >= 1 && B.flash && B.flash.t > 0) { const M = T.muzzles[B.flash.i], fx = X(M[0]), fy = Y(M[1]), a = B.flash.t / 0.06; ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 16); g.addColorStop(0, 'rgba(255,255,230,' + a + ')'); g.addColorStop(0.4, 'rgba(120,230,255,' + 0.8 * a + ')'); g.addColorStop(1, 'rgba(95,242,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(fx - 6, fy, 18, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }   // 指南針砲台：開火那根砲管的砲口焰
   }
   if (bp < 1) { const bw2 = T.dw * 0.5, y2 = by + 14; ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(o.x - bw2 / 2, y2, bw2, 9); ctx.fillStyle = '#ffd36a'; ctx.fillRect(o.x - bw2 / 2 + 1, y2 + 1, (bw2 - 2) * bp, 7); ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9b0'; ctx.fillText((B.scanning ? '施工中 ' : '等待無人機 ') + Math.floor(bp * 100) + '%', o.x, y2 + 24); }
   if (B.kind === 'bunker' && bp >= 1) { battleDrawBunkerGun(B); if (B.lv === 2) { const mp = battleBunkerMgPiv(B); battleDrawQuad(B.mg || { el: 0, rec: [9, 9, 9, 9] }, mp.ux, mp.uy, BATTLE_BLD.bunker.up.mg.k, I); const r = 15 * 0.5 * 0.69; ctx.fillStyle = '#4a4d52'; ctx.strokeStyle = '#141518'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(mp.ux, mp.uy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = battleEco[B.owner].colHex; ctx.beginPath(); ctx.arc(mp.ux, mp.uy, r * 0.4, 0, Math.PI * 2); ctx.fill(); } }   // 轉軸蓋（跟防衛砲塔一樣）   // 碉堡：射口伸出的砲管；二級：頂上的機槍塔（只有砲身）
@@ -20821,6 +20824,7 @@ function rtsPanel() {
   } else if (bat && battleSelB && !sel.length) {   // 戰局：選取的建築＝顯示它的資訊與功能
     const B = battleSelB, T = BATTLE_BLD[B.kind], nm = B.lv === 2 && T.up ? T.up.name : T.name;
     rows.push(['', nm + (battleDone(B) ? '' : '（施工中 ' + Math.floor((B.prog || 0) * 100) + '%）')], ['生命', Math.ceil(B.hp) + ' / ' + B.maxHp, B.hp / B.maxHp]);
+    if ((B.kind === 'turret' || B.kind === 'compass') && battleDone(B)) { const T0 = BATTLE_BLD[B.kind]; rows.push(['彈匣', B.rlT > 0 ? '換彈中 ' + B.rlT.toFixed(1) + ' 秒' : (B.ammo ?? T0.mag) + ' / ' + T0.mag, B.rlT > 0 ? 1 - B.rlT / T0.reload : (B.ammo ?? T0.mag) / T0.mag]); }   // 砲塔彈匣
     if (B.kind === 'mindlab') { const T0 = BATTLE_BLD.mindlab, g = (B.lab || [])[0]; rows.push(['菁英', battleEliteCount(B.owner) + ' / ' + T0.cap + ' 個單位']); if (g) rows.push(['處理中', g.sq[0].def.name + (g.sq.length > 1 ? '＋擴編 ' + (g.sq.length - 1) : '') + '（' + Math.ceil(g.need - g.t) + ' 秒）', g.t / g.need]); if ((B.lab || []).length > 1) rows.push(['排隊', (B.lab.length - 1) + ' 個單位']); if (!g) rows.push(['', '選人形後點這裡＝菁英化（每個單位 ' + T0.eCost + ' 資金＋' + T0.eParts + ' 零件、' + T0.eT + ' 秒）']); }   // 心智實驗室
     if (B.kind === 'research' && B.res) { const T0 = BATTLE_TECH[B.res.id]; rows.push(['研發中', T0.name + '（' + Math.ceil(T0.t - B.res.t) + ' 秒）', B.res.t / T0.t]); }   // 科技研究中心
     if (B.kind === 'commission') { const n = (B.gar || []).length, T0 = BATTLE_BLD.commission; rows.push(['入駐', n + ' / ' + T0.cap + ' 個小兵'], ['收入', '每 ' + T0.every + ' 秒 +' + n * T0.pay + ' 資金']); }   // 委託中心
