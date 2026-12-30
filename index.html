@@ -2283,8 +2283,8 @@ const CHARACTERS = {
       max: 15, resPer: 0.01,                               // 音符最多 15 個；每個音符＝自身抗性 1%
       dmg: 0.5,                                            // 未滿 12 個：自身傷害 +50%
       rateAt: 12, rateR: 500, rate: 0.3,                   // 12～14 個：500 內友方射速 +30%
-      full: { r: 500, armor: 100, gold: 200, time: 40 },   // 滿 15 個：清空，500 內友方霰彈槍人形護甲 +100、金盾 200，40 秒
-      desc: '被動：每 15 秒檢查周圍 400 範圍內的友方單位（含自身與擴編人形），每個機槍人形 +2、機槍擴編人形 +1、霰彈槍人形 +4、霰彈槍擴編人形 +2 個音符，最多 15 個；每個音符給予自身 1% 抗性。\n音符少於 12 個時：自身傷害提升 50%。\n音符 12～14 個時：500 範圍內的友方射速提升 30%。\n音符達到 15 個時：清除所有音符，500 範圍內的友方霰彈槍人形護甲 +100，並獲得 200 點金盾，持續 40 秒。',
+      full: { r: 500, armor: 100, gold: 200, spd: 0.1, time: 40 },   // 滿 15 個：清空，500 內友方霰彈槍人形護甲 +100、金盾 200、移速 +10%，40 秒
+      desc: '被動：每 15 秒檢查周圍 400 範圍內的友方單位（含自身與擴編人形），每個機槍人形 +2、機槍擴編人形 +1、霰彈槍人形 +4、霰彈槍擴編人形 +2 個音符，最多 15 個；每個音符給予自身 1% 抗性。\n音符少於 12 個時：自身傷害提升 50%。\n音符 12～14 個時：500 範圍內的友方射速提升 30%。\n音符達到 15 個時：清除所有音符，500 範圍內的友方霰彈槍人形護甲 +100、移動速度 +10%，並獲得 200 點金盾，持續 40 秒。',
     },
     portrait: 'portrait_spas15',
     assets: ASSETS.spas15,
@@ -14114,7 +14114,7 @@ function ensureClass(cls) {
 // 首頁卡片：出擊的人形（亂序戰事：主要角色＋副角色）
 let battleMode = 'normal';   // 戰局：一般模式／沙盒模式
 function updatePick() {
-  // 協議同歸只能在測試模式、菁英對決使用：換到其他模式時換回之前的人形
+  // 協議同歸只能在測試模式、菁英對決、訓練場使用：換到其他模式時換回之前的人形
   const fb = (other) => Object.keys(CHARACTERS).find((id) => id !== other);
   if (!charOK(CHARACTERS[selectedId])) selectedId = lastMain && lastMain !== subId ? lastMain : fb(subId);
   if (subId && CHARACTERS[subId] && !charOK(CHARACTERS[subId])) subId = lastSub && lastSub !== selectedId ? lastSub : fb(selectedId);
@@ -14157,7 +14157,7 @@ function buildClassTabs(box, current, onPick, order = CLASS_ORDER) {
   }
 }
 let selClass = 'SG', selSlot = 'main';
-const protoOK = () => selectedLevel === 'test' || selectedLevel === 'duel';   // 協議同歸：只開放測試模式、菁英對決
+const protoOK = () => selectedLevel === 'test' || selectedLevel === 'duel' || selectedLevel === 'training';   // 協議同歸：開放測試模式、菁英對決、訓練場
 const squadOK = () => selectedLevel === 'test' || selectedLevel === 'training';   // 重裝小隊（支援型）：只開放測試模式、訓練場
 const charOK = (D) => !D || (D.squad ? squadOK() : D.proto ? protoOK() : true);
 let lastMain = null, lastSub = null;   // 正在幫哪一個欄位選角色
@@ -21864,14 +21864,14 @@ function rennetTick() {
 /* ───── SPAS-15：音籟共鳴（純被動） ─────
    每 15 秒數一次 400 內的友方（含自身、擴編）：機槍人形 +2、機槍擴編 +1、霰彈人形 +4、霰彈擴編 +2（強化 N 段＝擴編 N 次）
    音符上限 15，每個音符＝自身抗性 1%；未滿 12：自身傷害 +50%；12～14：500 內友方射速 +30%；
-   滿 15：清空音符，500 內友方霰彈槍人形護甲 +100、金盾 200（40 秒） */
+   滿 15：清空音符，500 內友方霰彈槍人形護甲 +100、移速 +10%、金盾 200（40 秒） */
 const spasDefOf = (u) => (u === player ? cfg : u && (u.def || (u.lead && u.lead.def)) || null);
 const spasIsExp = (u) => !!u && u !== player && (!!u.isClone || !!u.rtsLead || (!u.rts && !u.liuSup && clones.includes(u) && myClones().includes(u)));   // 擴編人形（玩家、AI、戰局）
 function spasPool(s) {   // s 那一方的友方人形（不含小組、機甲、守衛）
   let L;
   if (s.rts && s.owner != null && typeof battleEco !== 'undefined' && battleEco[s.owner]) L = clones.filter((c) => c.rts && battleEco[c.owner] && !battleFoe(c.owner, s.owner));   // 戰局：同一隊
   else L = fateAllies(s, 1e9);
-  return L.filter((x) => x && x.hp > 0 && !x.dead && !x.aiSq && !x.dsq && !x.squad && !x.mech && !x.guard && !x.defGuard && !(x === player && rtsOn()));
+  return L.filter((x) => x && x.hp > 0 && !x.dead && !x.fake && !x.dummy && !(x.T && !x.fighter && !x.isClone && !x.clone) && !x.aiSq && !x.dsq && !x.squad && !x.mech && !x.guard && !x.defGuard && !(x === player && rtsOn()));
 }
 function spasGain(s, sk) {
   let n = 0;
@@ -21893,7 +21893,7 @@ function spasSelf(s, sk, n = s.spasN || 0) {   // 自身：抗性 1%／音符；
 function spasFull(s, sk) {   // 滿 15：清空，500 內友方霰彈槍人形護甲 +100、金盾 200（40 秒）
   s.spasN = 0;
   for (const x of spasPool(s)) if (Math.hypot(x.x - s.x, x.y - s.y) <= sk.full.r && spasDefOf(x)?.weapon?.class === 'SG') {
-    addEffect(x, { id: 'spas_armor', name: '音籟共鳴：護甲 +' + sk.full.armor, mark: '甲', color: '#ffd34d', armorFlat: sk.full.armor, time: sk.full.time }, s);
+    addEffect(x, { id: 'spas_armor', name: '音籟共鳴：護甲 +' + sk.full.armor + '、移速 +' + Math.round(sk.full.spd * 100) + '%', mark: '甲', color: '#ffd34d', armorFlat: sk.full.armor, spd: sk.full.spd, time: sk.full.time }, s);
     addGold(x, sk.full.gold, sk.full.time);
   }
   rings.push({ x: s.x, y: s.y, r: sk.full.r, life: 0.8, max: 0.8, color: '#ffd34d', inner: '#fff3c4', linear: true });
@@ -21901,8 +21901,8 @@ function spasFull(s, sk) {   // 滿 15：清空，500 內友方霰彈槍人形�
 }
 function spasTick(dt) {
   const rc = rtsOn(), seen = new Set();
-  for (const s of [player, ...clones, ...aiAllies, ...enemies, ...((vs && vs.fighters) || [])]) {
-    if (!s || seen.has(s)) continue; seen.add(s);
+  for (const s of [player, ...clones, ...aiAllies, ...enemies.filter((e) => e.fighter || e.isClone), ...((vs && vs.fighters) || [])]) {   // 敵人只算人形（一般敵人、訓練場標靶的 def 也是玩家的 cfg，不能當成 SPAS-15）
+    if (!s || seen.has(s) || s.fake || s.dummy) continue; seen.add(s);
     if (!(s.hp > 0) || s.dead || (s === player && rc) || spasIsExp(s)) continue;
     const D = spasDefOf(s), sk = D && D.skill; if (!sk || sk.id !== 'spasres') continue;
     if (s.spasN == null) { s.spasN = 0; s.spasT = 0; }
