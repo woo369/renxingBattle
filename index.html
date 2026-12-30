@@ -10451,13 +10451,13 @@ const PROTO = {
   witch: { main: '過熱模式', sub: '魔法彈', mainCd: 22, subCd: 10, mark: '咒', color: '#c58cff' },
   moth: { main: '無盡彈雨', sub: '強化彈', mainCd: 20, subCd: 8, mark: '蛾', color: '#9f8cff' },
   elk: { main: '轟炸炮擊', sub: '雪球砲', mainCd: 22, subCd: 8, mark: '雪', color: '#bfe6ff' },
-  archnvw: { main: '水彈亂鬥', sub: '切換攻擊模式', mainCd: 20, subCd: 1, mark: '浪', color: '#7fd8ff' },   // 第二個技能＝切換機槍／機砲（間隔 1 秒）；蹈海是被動，自動觸發
+  archnvw: { main: '水彈亂鬥', sub: '切換攻擊模式', mainCd: 20, subCd: 3, mark: '浪', color: '#7fd8ff' },   // 第二個技能＝切換機槍／機砲（間隔 1 秒）；蹈海是被動，自動觸發
 };
 const PROTO_SUBDESC = {
   witch: '魔杖揮出一顆追蹤魔法球（20 傷害），命中使目標移速 −30%、易傷 10%（8 秒），同時召喚三隻兵蟻在身邊護航（場上最多 6 隻，滿了就只發射魔法球）。',
   moth: '停下轉槍瞄準，射出 3 倍速的高速子彈（15 傷害），命中使目標易傷 20%、移速 −20%（5 秒）。',
   elk: '停在原地快速水平打出 12 發雪球（帶散佈），每發 5 傷害並緩速 70%（1 秒，不疊加，時間累加）。',
-  archnvw: '切換普通攻擊：機槍（每發 16、穿甲 10，每秒 3 發，彈匣 6 發）⇄ 機砲（半徑 45 爆炸 50，每秒 0.9 發，彈匣 2 發，最遠 700）。兩種武器的彈匣分開計算，切換間隔 1 秒。\n被動「蹈海」：周圍 300 內有敵人時自動放出一圈全方位的海浪（速度 200、從 0 擴散到 360），被打到的敵人擊退 40、移速 −20%（3 秒），冷卻 10 秒。',
+  archnvw: '切換普通攻擊：機槍（每發 16、穿甲 10，每秒 3 發，彈匣 6 發）⇄ 機砲（半徑 45 爆炸 50，每秒 0.9 發，彈匣 2 發，最遠 700）。切換時兩種武器的彈匣都補滿，冷卻 3 秒。\n被動「蹈海」：周圍 300 內有敵人時自動放出一圈全方位的海浪（速度 200、從 0 擴散到 360），被打到的敵人擊退 40、移速 −20%（3 秒），冷卻 10 秒。',
 };
 for (const id of PROTO_IDS) {
   const B = BOSSES[id], P = PROTO[id], dmg = id === 'elk' ? B.shot.dmg : B.bulletDmg, spd = id === 'elk' ? B.shot.speed : id === 'archnvw' ? B.mg.speed : B.bulletSpeed;
@@ -13243,10 +13243,10 @@ function protoMain() {
 function protoSub() {
   if (!cfg || !cfg.proto || state !== 'play') return;
   const pb = protoPb(player);
-  if (pb.id === 'archnvw') {   // 切換機槍／機砲：兩種武器的彈匣各自保留；換彈中切換＝中斷換彈
+  if (pb.id === 'archnvw') {   // 切換機槍／機砲：兩種武器的彈匣都補滿
     if ((player.subCd || 0) > 0 || pb.busy || player.dodgeT > 0) return;
     const A = pb.ammoOf || (pb.ammoOf = { mg: pb.B.mg.mag, cannon: pb.B.cannon.mag }), from = pb.wep || 'mg', to = from === 'mg' ? 'cannon' : 'mg';
-    A[from] = player.ammo; pb.wep = to; player.ammo = A[to]; player.reload = 0; pb.mode = null; pb.lastWep = null;
+    A.mg = pb.B.mg.mag; A.cannon = pb.B.cannon.mag; pb.wep = to; player.ammo = A[to]; player.reload = 0; pb.mode = null; pb.lastWep = null;   // 切換：機槍、機砲都補滿（換彈中＝直接完成）
     player.subCd = cfg.sub.cooldown; $('ammoLabel').textContent = cfg.weapon.name + '彈藥'; updateAmmo(); protoSubUI(); floatText(player.x, player.y - 90, cfg.weapon.name, PROTO.archnvw.color); return;
   }
   if ((player.subCd || 0) > 0 || pb.busy || player.dodgeT > 0) return;
@@ -13494,7 +13494,8 @@ function drawProtoShells() {
       ctx.fillStyle = 'rgba(60,170,255,' + (0.12 + 0.2 * kk) + ')'; ctx.beginPath(); ctx.arc(s.tx, s.ty, s.r * kk, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'rgba(140,220,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.tx, s.ty, s.r, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.tx, s.ty, s.splashR, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const im = vehImg('shell_he'), L = 20 * q.k; if (im) { ctx.save(); ctx.translate(q.x, q.y - h * q.k); ctx.drawImage(im, -L / 2, -L * 0.4, L, L * 0.8); ctx.restore(); }
+      const k2 = Math.min(1, (s.t + 0.02) / s.T), x2 = s.sx + (s.tx - s.sx) * k2, y2 = s.sy + (s.ty - s.sy) * k2, h2 = s.h0 * (1 - k2) + s.peak * 4 * k2 * (1 - k2), q2 = proj(x2, y2), a = Math.atan2((q2.y - h2 * q2.k) - (q.y - h * q.k), q2.x - q.x), L = 28 * q.k, Wd = 12 * q.k;   // 跟敵人一樣的砲彈圖
+      ctx.save(); ctx.translate(q.x, q.y - h * q.k); ctx.rotate(a); ctx.drawImage(BULLET_SPR.shell, -L * 0.95, -Wd / 2, L, Wd); ctx.restore();
       continue;
     }
     if (s.kind === 'lob' || s.kind === 'air' || s.kind === 'mortar') {   // MK-47 的榴彈／空爆彈、2B14 的迫擊砲彈：沿著畫面上的飛行方向轉
@@ -13512,7 +13513,10 @@ function drawProtoShells() {
       continue;
     }
     if (s.kind === 'orb') { ctx.fillStyle = '#c58cff'; ctx.shadowColor = '#b06bff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(q.x, q.y - h * q.k, s.r * q.k, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; }
-    else { ctx.fillStyle = '#3d3a34'; ctx.strokeStyle = s.burn ? '#ff6b3d' : '#ffb347'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y - h * q.k, 5.5 * q.k, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    else {   // 浮掠麋影的平射砲彈、轟炸炸彈，建築師-NVW型的機砲砲彈：跟敵人一樣的砲彈圖（沿畫面上的飛行方向轉）
+      let a; if (s.kind === 'flat') { const q2 = proj(s.x + s.dx, s.y + s.dy); a = Math.atan2(q2.y - q.y, q2.x - q.x); } else { const k2 = Math.min(1, (s.t + 0.02) / s.T), x2 = s.sx + (s.tx - s.sx) * k2, y2 = s.sy + (s.ty - s.sy) * k2, q2 = proj(x2, y2); a = Math.atan2((q2.y - s.h0 * (1 - k2) * q2.k) - (q.y - h * q.k), q2.x - q.x); }
+      const L = 24 * q.k, Wd = 10 * q.k; ctx.save(); ctx.translate(q.x, q.y - h * q.k); ctx.rotate(a); ctx.drawImage(BULLET_SPR.shell, -L * 0.95, -Wd / 2, L, Wd); ctx.restore();
+    }
     if (s.kind === 'drop') { const gq = proj(s.tx, s.ty); ground(gq, s.tx, s.ty); ctx.strokeStyle = 'rgba(255,154,90,0.55)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.tx, s.ty, s.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
   }
 }
