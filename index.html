@@ -19767,6 +19767,11 @@ function battleSvTick(u, dt) {   // 指令層（跟小兵一樣的綠線／黃�
   if (T.ai === 'gdp' && T.guard) battleGdpNotice(u);
   const run = (X) => { u.aiTg = X; u.lastTg = { x: X.x, y: X.y }; };
   if (u.path && u.path.length && !u.amove && !u.atk) { for (const k of ['ramT', 'gunT', 'slamT', 'castT', 'snipeT', 'aimT', 'sweepT', 'swingT', 'nadeT']) u[k] = null; if (!u.artyOut) u.artyT = null; if (u.T.ai === 'nham') u.dashT = null; u.gdT = 0; }   // 綠線移動：中斷攻擊動作（閃避、跳躍照樣做完）
+  if (u.dodgeT > 0 && !u.dgO) u.dgO = { x: u.x, y: u.y };   // 切割者開始閃避：記下原點（閃避開始那一幀還沒移動）
+  if (u.dgO && !(u.dodgeT > 0)) {   // 閃完：先回到原點再繼續打（有移動指令就不回）
+    if ((u.path && u.path.length) || Math.hypot(u.dgO.x - u.x, u.dgO.y - u.y) < 8) u.dgO = null;
+    else { battleSvIdle(u, dt); battleSvStep(u, u.dgO.x, u.dgO.y, dt); return; }
+  }
   if (battleSvBusy(u)) { const X = u.rtsFoe && battleLive(u.rtsFoe) ? u.rtsFoe : null; if (X) run(X); else u.aiTg = battleSvGhost(u); return; }   // 動作做到一半：先做完
   if (T.ai === 'troy' && u.modeT > 0) { battleSvIdle(u, dt); u.modeT -= dt; u.moving = false; u.path = null; if (u.modeT <= 0) { u.modeT = 0; u.bomb = u.toBomb; floatText(u.x, u.y - 110, u.bomb ? '砲擊模式' : '一般模式', '#ffd36a'); } return; }   // 特洛伊切換模式（5 秒）
   for (const o of battleUnits) if (o !== u && o.kind === 'inf') { const dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy); if (d > 0 && d < 26) { const k = (26 - d) / d * 0.5 * Math.min(1, dt * 10), nx = u.x + dx * k, ny = u.y + dy * k; if (!mapSolidAt(nx, ny, 12)) { u.x = nx; u.y = ny; } } }   // 不要疊在一起
@@ -20046,9 +20051,12 @@ function battleMaidTick(e, dt) {   // 狂飆武裝女僕-88：邊移動邊開槍
   if (e.mode !== 'throw') { if (tg) e.faceLeft = tg.x < e.x; else if (Math.abs(e.vx) > 30) e.faceLeft = e.vx < 0; }
   const up = e.mode === 'dash'; e.liftUp = up; e.lift = clamp((e.lift || 0) + (up ? 1 : -1) * dt / B.dash.liftTime, 0, 1);
   let want = 0, dx = 0, dy = 0;
-  if (C.go && e.mode !== 'throw' && e.mode !== 'idle') { dx = C.go.x - e.x; dy = C.go.y - e.y; const d = Math.hypot(dx, dy); want = d < 8 ? 0 : Math.min(e.mode === 'dash' ? B.dash.speed : e.mode === 'gatling' ? G.speed : B.speed * (C.slow ? 0.5 : 1), d * 4); }
-  const dl = Math.hypot(dx, dy) || 1, wvx = want ? dx / dl * want : 0, wvy = want ? dy / dl * want : 0, k = Math.min(1, B.accel * dt / Math.max(1, Math.hypot(wvx - e.vx, wvy - e.vy)));
-  e.vx += (wvx - e.vx) * k; e.vy += (wvy - e.vy) * k;
+  if (e.dgO && !(e.dgT > 0) && ((e.path && e.path.length) || Math.hypot(e.dgO.x - e.x, e.dgO.y - e.y) < 8)) e.dgO = null;   // 回到原位了（有移動指令就照指令走）
+  const back = !!(e.dgO && !(e.dgT > 0)), go = back ? e.dgO : C.go;   // 閃完：先回到閃之前的位置
+  if (go && e.mode !== 'throw' && (e.mode !== 'idle' || back)) { dx = go.x - e.x; dy = go.y - e.y; const d = Math.hypot(dx, dy); want = d < 8 ? 0 : Math.min(e.mode === 'dash' ? B.dash.speed : e.mode === 'gatling' ? G.speed : B.speed * (C.slow ? 0.5 : 1), d * 4); }
+  const dl = Math.hypot(dx, dy) || 1, wvx = want ? dx / dl * want : 0, wvy = want ? dy / dl * want : 0, k = Math.min(1, B.accel * (back ? 6 : 1) * dt / Math.max(1, Math.hypot(wvx - e.vx, wvy - e.vy)));   // 閃完回原位：煞車快一點，不會滑太遠
+  if (e.dgT > 0) e.dgT -= dt; else { e.vx += (wvx - e.vx) * k; e.vy += (wvy - e.vy) * k; }   // 側閃中：照閃的速度飛
+  if (e.mode !== 'throw') { const t0 = e.dgT; battleFlipB(e, true); maidDodge(e, dt); battleFlipB(e, false); if (e.dgT !== t0 && e.dgT > 0 && !e.dgO) e.dgO = { x: e.x, y: e.y }; }   // 躲子彈（照原本：0.5 秒內會打中自己的敵方子彈 → 往側邊閃）；記下原點
   e.moving = Math.hypot(e.vx, e.vy) > 30; if (e.moving) { const sp = Math.hypot(e.vx, e.vy); battleEliteMove(e, { x: e.x + e.vx / sp * 40, y: e.y + e.vy / sp * 40 }, sp, dt); }
   if (tg && !(e.reloadT > 0) && e.ammo > 0 && e.cool <= 0 && !e.mode && !(e.lift > 0)) {   // 步槍（電漿、穿透）
     const mz = maidPt(e, m.muzzle); battleEliteShot(e, mz, tg, B.bulletSpeed, B.bulletDmg, { style: 'plasma', thin: 0.55, thruE: true }); burst(mz.x, mz.y, '#9fe8ff', 5);
