@@ -19075,6 +19075,7 @@ const BATTLE_SV = {
   dragoon: { T: 'DRAGOON', hp: 4, atk: 3, src: 'f2', cost: 1500, parts: 30, buildT: 14 },
   guard: { T: 'GUARD', hp: 4, atk: 5, src: 'mech', cost: 1800, parts: 40, buildT: 20 }, lion: { T: 'LION', hp: 5, atk: 8, src: 'mech', cost: 2500, parts: 60, buildT: 24 },
   scorp: { T: 'SCORP', hp: 4, atk: 5, src: 'mech', cost: 5000, parts: 150, buildT: 30 },
+  goliath: { T: 'GOLIATH', hp: 3, atk: 3 }, gfac: { T: 'GFAC', hp: 4 },   // 歌利亞（自爆傷害 ×3）、歌利亞工廠：還沒有生產來源（只有沙盒能放）；工廠生產的歌利亞屬於工廠的玩家
   // 帕拉蒂斯（sh＝護盾倍率；beam＝光束武器（穩態光束武器 +30%）；neto＝涅托（戰鬥涅托素體 閃避 +25%）；tech＝要先研發才能生產）
   pgun: { fac: 'paradeus', T: 'PGUN', hp: 1, sh: 2, atk: 1.5, src: 'pf1', cost: 400, buildT: 5 }, gren: { fac: 'paradeus', T: 'GRENADIER', hp: 1.5, atk: 2, src: 'pf1', cost: 450, buildT: 5 },
   gdp: { fac: 'paradeus', T: 'SENTRY', hp: 1.5, sh: 1.2, atk: 1, src: 'pf1', cost: 450, buildT: 5 },
@@ -19087,7 +19088,7 @@ const BATTLE_SV = {
   troy: { fac: 'paradeus', T: 'TROY', hp: 4, atk: 2, src: 'arsenal', cost: 6000, parts: 200, buildT: 60 }, lancer: { fac: 'paradeus', T: 'LANCER', hp: 3, sh: 2, atk: 2, src: 'arsenal', cost: 5000, parts: 180, buildT: 40 },
 };
 const BATTLE_ANT = { name: '工程蟻', hp: 120, size: 1.2, r: 19, foot: [62, 116], eye: [28, 81] };   // size：兵蟻圖的 1.2 倍；foot、eye＝圖框裡腳底中心、眼睛的位置（腳底對齊單位位置，碰撞圈畫在腳底）   // 鐵血的建造單位（取代建造無人機）：地上跑的兵蟻（橘黃外殼），施工光從眼睛發出；攻擊跟兵蟻一樣
-const battleSvT = (k) => ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP, PGUN, GRENADIER, SENTRY, HEAVYGUN, SWORDSHIELD, NETO, NHAM, NEYE, NWING, LIGHTCANNON, SCEPTER, SCOUT, ORGAN, GLAD, HAMMER, TROY, LANCER })[BATTLE_SV[k].T];
+const battleSvT = (k) => ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP, PGUN, GRENADIER, SENTRY, HEAVYGUN, SWORDSHIELD, NETO, NHAM, NEYE, NWING, LIGHTCANNON, SCEPTER, SCOUT, ORGAN, GLAD, HAMMER, TROY, LANCER, GOLIATH, GFAC })[BATTLE_SV[k].T];
 const battleSvDefs = {};
 function battleSvDef(k, beam) {   // 戰局用的數值（給小兵的 AI 用）；beam＝研發了穩態光束武器之後生產的光束單位（攻擊 +30%）
   const key = k + (beam ? '+b' : ''); if (battleSvDefs[key]) return battleSvDefs[key];
@@ -19732,7 +19733,7 @@ function battleDebuffAround(o, x, y, r, deb) {   // 光炮干擾：射速 −15%
 //   指令層（battleSvTick）決定這一幀要打誰（u.aiTg）；有目標就在主迴圈裡當成敵人跑原本的 update（目標＝player 代理），沒有就照指令走路
 //   走路時不跑 AI（不會開火）；動作做到一半（閃避、跳躍、蓄力、火砲、舉盾……）會先做完
 const BSV_CFG = { noEvade: true, dodge: 0, weapon: { class: '' }, armor: { value: 0, blockLow: 0, blockHigh: 0 } };   // 目標是單位／建築時給原本 AI 的 cfg（迴避、護甲由戰局自己算）
-const battleSvBusy = (u) => u.ramT != null || u.gunT != null || u.slamT != null || u.castT != null || u.snipeT != null || u.aimT != null || u.sweepT != null || u.swingT != null || u.artyT != null || u.nadeT != null
+const battleSvBusy = (u) => u.exitT > 0 || !!u.prod || u.ramT != null || u.gunT != null || u.slamT != null || u.castT != null || u.snipeT != null || u.aimT != null || u.sweepT != null || u.swingT != null || u.artyT != null || u.nadeT != null
   || (u.T.ai === 'nham' && u.dashT != null) || (u.T.ai === 'sws' && u.dashT > 0) || u.gdT > 0 || u.dodgeT > 0 || u.jumpT > 0;
 function battleSvGhost(u) {   // 目標沒了但動作還沒做完：瞄著原本的位置（不會被打到、也不會被當成單位）
   const g = u.ghost || (u.ghost = { ghost: true, r: 16, invT: 99, hp: 1, maxHp: 1, effects: [] }), L = u.lastTg || u; g.x = L.x; g.y = L.y; return g;
@@ -19741,6 +19742,7 @@ const battleSvTgP = (u) => { const X = u.aiTg; if (!X) return null; if (X.ghost)
 function battleSvIdle(u, dt) {   // 沒跑 AI 的這一幀：冷卻、換彈照常計時
   u.cool -= dt; u.atkT = (u.atkT ?? 9) + dt; u.phase = (u.phase || 0) + dt;
   for (const k of ['jumpCd', 'dashCd', 'dodgeCd', 'gdCd', 'wcd', 'touchCd']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt);
+  if (u.prodT > 0) u.prodT -= dt;   // 歌利亞工廠走路時生產計時照走
   if (u.trail) { for (const g of u.trail) g.life -= dt; u.trail = u.trail.filter((g) => g.life > 0); }   // 殘影淡出
   if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) { u.reloadT = 0; u.ammo = u.T.magazine; } }
 }
@@ -19766,7 +19768,8 @@ function battleSvTick(u, dt) {   // 指令層（跟小兵一樣的綠線／黃�
   if ((u.lcanUntil || 0) > gameTime && u.cool > 0) u.cool += dt * 0.15;   // 光炮干擾：射速 −15%（開火冷卻走得比較慢）
   if (T.ai === 'gdp' && T.guard) battleGdpNotice(u);
   const run = (X) => { u.aiTg = X; u.lastTg = { x: X.x, y: X.y }; };
-  if (u.path && u.path.length && !u.amove && !u.atk) { for (const k of ['ramT', 'gunT', 'slamT', 'castT', 'snipeT', 'aimT', 'sweepT', 'swingT', 'nadeT']) u[k] = null; if (!u.artyOut) u.artyT = null; if (u.T.ai === 'nham') u.dashT = null; u.gdT = 0; }   // 綠線移動：中斷攻擊動作（閃避、跳躍照樣做完）
+  if (u.exitDx != null && !(u.exitT > 0) && !u.exitHold) { u.exitHold = true; u.hold = { x: u.x, y: u.y }; }   // 從工廠跑出來：跑完的位置當待命點
+  if (u.path && u.path.length && !u.amove && !u.atk) { for (const k of ['ramT', 'gunT', 'slamT', 'castT', 'snipeT', 'aimT', 'sweepT', 'nadeT']) u[k] = null; if (T.ai !== 'bomber') u.swingT = null; if (!u.artyOut) u.artyT = null; if (u.T.ai === 'nham') u.dashT = null; u.gdT = 0; }   // 綠線移動：中斷攻擊動作（閃避、跳躍、歌利亞的自爆蓄力照樣做完）
   if (u.dodgeT > 0 && !u.dgO) u.dgO = { x: u.x, y: u.y };   // 切割者開始閃避：記下原點（閃避開始那一幀還沒移動）
   if (u.dgO && !(u.dodgeT > 0)) {   // 閃完：先回到原點再繼續打（有移動指令就不回）
     if ((u.path && u.path.length) || Math.hypot(u.dgO.x - u.x, u.dgO.y - u.y) < 8) u.dgO = null;
@@ -19807,10 +19810,11 @@ function battleSvTick(u, dt) {   // 指令層（跟小兵一樣的綠線／黃�
   if (moving) { u.engaged = false; u.rtsFoe = null; follow(); return; }   // 綠線：只管走
   const h = u.hold || (u.hold = { x: u.x, y: u.y }), away = Math.hypot(h.x - u.x, h.y - u.y);   // 待命：打鎖敵範圍附近的敵人，追擊不離開待命點 idleLeash
   const f = keepFoe(R + RTS.keep) || battleInfFoe(u, R + RTS.keep); u.engaged = !!f; u.rtsFoe = f;
-  if (f && away <= RTS.idleLeash + 60) {
+  if (f && (away <= RTS.idleLeash + 60 || T.ai === 'bomber')) {   // 歌利亞：鎖敵範圍內有敵人就衝過去自爆（不受待命點限制）
     if (battleEdgeD(u, f) <= R) { run(f); return; }
     if (Math.hypot(f.x - h.x, f.y - h.y) < R + RTS.idleLeash) { const dx = f.x - h.x, dy = f.y - h.y, d = Math.hypot(dx, dy) || 1, g = Math.min(RTS.idleLeash, d); battleSvIdle(u, dt); battleSvStep(u, h.x + dx / d * g, h.y + dy / d * g, dt); return; }
   }
+  if (T.ai === 'factory' && away <= 12) { u.lastTg = { x: u.x + (u.faceLeft ? -1 : 1), y: u.y }; u.aiTg = battleSvGhost(u); return; }   // 歌利亞工廠：待命時也照原本的節奏生產
   battleSvIdle(u, dt); u.moving = false; u.aiming = false;
   if (away > 12) battleSvStep(u, h.x, h.y, dt);   // 打完：走回待命點
   else if (T.magazine && u.ammo < T.magazine && !(u.reloadT > 0) && !f) u.reloadT = T.reload;   // 空檔補滿彈匣
@@ -29725,7 +29729,8 @@ function updateFactory(e, dt, toward, dist) {
       P.spawned = true;
       const dp = spritePoint(e, m, m.door), dir = e.faceLeft ? Math.PI - 0.25 : 0.25, gx = dp.x, gy = e.y + 8;
       const G = GOLIATH;
-      enemies.push({ T: G, x: gx, y: gy, r: G.radius, hp: G.hp, ammo: 0, angle: 0, cool: 1, touchCd: 0, def: cfg, shot: 0, moving: true, phase: rand(0, 6),
+      if (e.bsv) { const g = battleSpawnUnit('sv:goliath', e.owner, gx, gy); if (g) Object.assign(g, { faceLeft: e.faceLeft, exitT: F.exit, exitDx: Math.cos(dir), exitDy: Math.sin(dir), fromFactory: true }); burst(gx, gy - 10, '#cfd8dc', 10); }   // 戰局：歌利亞屬於工廠的玩家
+      else enemies.push({ T: G, x: gx, y: gy, r: G.radius, hp: G.hp, ammo: 0, angle: 0, cool: 1, touchCd: 0, def: cfg, shot: 0, moving: true, phase: rand(0, 6),
         orbitA: 0, off: 0, kvx: 0, kvy: 0, faceLeft: e.faceLeft, exitT: F.exit, exitDx: Math.cos(dir), exitDy: Math.sin(dir), fromFactory: true });
       burst(gx, gy - 10, '#cfd8dc', 10);
     }
@@ -29742,7 +29747,7 @@ function updateFactory(e, dt, toward, dist) {
   }
   e.prodT -= dt;
   if (e.prodT <= 0) {
-    const nFac = enemies.filter((o) => o.T === GFAC).length, nGol = enemies.filter((o) => o.T === GOLIATH).length;
+    const nFac = e.bsv ? battleUnits.filter((o) => o.sv === 'gfac' && o.owner === e.owner).length : enemies.filter((o) => o.T === GFAC).length, nGol = e.bsv ? battleUnits.filter((o) => o.sv === 'goliath' && o.owner === e.owner).length : enemies.filter((o) => o.T === GOLIATH).length;   // 戰局：只算自己玩家的
     if (nGol < F.cap * nFac) { e.prod = { t: 0, spawned: false }; e.prodT = F.every; }   // 有空位才生產；滿了就等
   }
 }
@@ -29769,7 +29774,13 @@ function updateBomber(e, dt, toward, dist) {
       eleuFx.zones.push({ x: e.x, y: e.y, r: X.r, t: 0, Z: T.zone, seed: Math.random() * 9 });
     } else {
     blasts.push({ x: e.x, y: e.y, r: X.r, life: 0.6, max: 0.6, level: 0 }); rings.push({ x: e.x, y: e.y, r: X.r, life: 0.5, max: 0.5, color: '#ff8a3d' });
-    burst(e.x, e.y, '#ff6b3d', 40); burst(e.x, e.y, '#ffd27a', 26); shake = Math.max(shake, 12); sfx.boom();
+    burst(e.x, e.y, '#ff6b3d', 40); burst(e.x, e.y, '#ffd27a', 26);
+    if (e.bsv) { const nd = Math.hypot(e.x - cam.x, e.y - cam.y); if (nd < 900) { shake = Math.max(shake, 12 * (1 - nd / 900)); sfx.boom(); } } else { shake = Math.max(shake, 12); sfx.boom(); }   // 戰局：離鏡頭遠的爆炸不晃畫面
+    }
+    if (e.bsv) {   // 戰局：炸到 e.owner 的敵方人形、單位、建築（套用戰局倍率），歌利亞自己消失（不算被擊殺）
+      battleAoe(e.owner, e.x, e.y, X.r, X.dmg * atkMulNow * e.def.am);
+      if (e.lead) e.lead.exp = e.lead.exp.filter((m) => m !== e); else if (e.exp && e.exp.length) battlePromote(e);
+      battleUnits = battleUnits.filter((u) => u !== e); battleSel = battleSel.filter((u) => u !== e); rtsSel = rtsSel.filter((u) => u !== e); return true;
     }
     if (player.invT <= 0 && !vsDead() && Math.hypot(player.x - e.x, player.y - e.y) <= X.r + player.r) damage(X.dmg * atkMulNow);
     for (const c of [...clones]) if (!(c.invT > 0) && Math.hypot(c.x - e.x, c.y - e.y) <= X.r + c.r) damageClone(c, X.dmg * atkMulNow);
