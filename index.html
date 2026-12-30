@@ -230,7 +230,7 @@ body:not(.touch) .only-touch{display:none}
 .rts-btns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 #rtsPanel .rts-btns button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px}
 #rtsPanel .rts-btns small{font-size:10px;color:#a9c9b2}
-#rtsTroy:not([hidden]){display:flex;flex-direction:column;align-items:center;width:100%}#rtsTroy small{font-size:10px;color:#ffd36a}#rtsTech{display:grid;gap:4px}#rtsTech button{display:flex;flex-direction:column;align-items:center;gap:1px}#rtsTech small{font-size:10px;color:#c8a8ff}
+#rtsTroy:not([hidden]),#rtsMod:not([hidden]){display:flex;flex-direction:column;align-items:center;width:100%}#rtsTroy small,#rtsMod small{font-size:10px;color:#ffd36a}#rtsTech{display:grid;gap:4px}#rtsTech button{display:flex;flex-direction:column;align-items:center;gap:1px}#rtsTech small{font-size:10px;color:#c8a8ff}
 #rtsAuto b{color:#8a958f}
 #rtsAuto.on b{color:#8dff9f}
 #rtsAuto.mix b{color:#ffd76a}
@@ -544,6 +544,7 @@ body.touch #testPanel{max-height:38vh}   /* 手機：不要擋到左下的移動
   <button id="rtsCom" type="button" hidden>停止委託<small></small></button>
   <div id="rtsTech" hidden></div>
   <button id="rtsTroy" type="button" hidden>砲擊模式<small></small></button>
+  <button id="rtsMod" type="button" hidden>改造<small></small></button>
   <button id="rtsAutoExp" type="button" hidden title="範圍 500 內可以擴編的自己單位自動擴編（花零件）">自動擴編<b></b></button>
   <button id="rtsDesel" type="button">取消選擇所有</button>
   <div id="rtsGroups"></div>
@@ -13497,7 +13498,7 @@ let best = Number(store.get('rxxlc-best')) || 0;
    每個人形／敵人的動畫圖放在 assets/<素材包>.json；網頁本身只帶設定（meta）與介面圖（ui）。
    離線單檔版會把圖片直接打包進網頁，這時就不用另外下載。 */
 const ASSET_BASE = 'assets/';
-const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e186af0938","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"e2e99d6464","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"db8b51bcf3","codexf_paradeus":"4f0c5eae6f","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048","carc91":"15c7a8f331","liurf":"0bb57f5d83","liukid":"4e533d982e","sav99":"3bb77e10f9","savkid":"07126c057c","kar98k":"a06e51bb12","zb26":"5fb793b1e4","mg3":"f9796bb033","lamg":"86176eceb3","m240l":"e5d6588ace","ump9":"bae2c0fbaa","ump9kid":"a8264530b9","g36c":"466c699bff","organ":"2ae11c6699","eleu":"a5ebe6097f","hydraE":"642ef6996f","neto":"cad2127b81","nham":"318a5c2790","neye":"2881851e67","nwing":"f4cb904f72","dunfit":"98172ee39f","nahis":"c0141f16e8","bld":"05039455a5","compass":"33550a682d","aa02":"dd36d885ad"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
+const ASSET_VER = {"triple_crown":"42a6eaf59e","hk433":"df9cc9f7f7","type82":"19d6eb08aa","mh":"d23c2759a3","ouro":"ab4a21e936","cyc":"e3e7f09e34","meye":"a41da84ea9","hb":"dba320370d","dreamer":"87285c47db","scarecrow":"498db0f898","xm":"08da1bca4f","wasp":"0d68029acb","beast":"c322e71a84","lion":"3c116d5e13","intr":"e0de4d19e7","ceye":"82a6aca9a7","cent":"c58be64dbf","sws":"54ff5cb0d8","ouroE":"28421ec974","arch":"fcf8a15108","judge":"0904b780f7","lycan":"21ec39a3b9","aegis":"722f1b93d1","scep":"80de946a2c","hind":"a262c79af5","hindb":"7254d52230","spk":"0e62710a7f","cycl":"3a9c2e4863","orth":"9c90fcde75","defd":"f956f38dd2","meyed":"4b09be5366","cycc":"3d385931e2","ti":"07477aefc9","lcan":"5b4b46404f","aeq":"3b96bb238d","scout":"cd3b141af2","hammer":"b9220bbb9f","gsw":"43b26bea32","mino":"5aa7e3b31c","agent":"462fa8a126","de":"a0d77eed11","vhs":"48d898f5b3","sp9":"d43d1c3717","sat8":"59d571a15b","m110":"12ad1ce260","kord":"f4dbe7d0e1","t561":"5c635a3d9d","rpk":"29db8d90a9","x95":"7e54a51692","carc":"e53118059f","qbu":"c58ec9b7b2","js9":"03d38ccb7b","a545":"27ec9c0b1e","m327":"5a0edf9239","hs2000":"386bb679a4","maxim":"44eefbe620","c14":"5a7d88d016","lynx":"3b35ad681f","vepr":"92599c5ba5","m43":"e0946c81d9","cf05":"03e91467ef","apc":"d2864c0e2a","m1":"d22e6b28c6","ak47":"b028b322c8","m1014":"92d8a1ba05","qsb":"84e6728a11","tmp":"6955c1ca7b","hk23":"b71daae737","arx":"be1893c679","m14":"d075a74229","p30":"df88574ca5","garand":"746158ebaa","c96":"8e7c0cbdf9","ar57":"e0af25f525","m1a1":"8f6313c0a9","hy88n":"73b09eb7df","type81":"bd1fdfbcfd","cave":"b705beca83","argo":"dafa49b3a2","ltlx":"b6ce01075b","m1918":"53c55d6776","ump45":"bb99d895d1","ots14":"1dfa67ca83","scarh":"913b000e18","scarl":"fd29fe283a","m6":"83431e3f5f","hydra":"b369a4278c","quail":"5bc9991ecd","maid88":"daf4f42961","nova":"47d1c76e73","wb":"a1920ee4d7","aa12":"c0b5a9004a","t100":"63d9404ba2","mg4":"b55fb8363b","t80":"3ddaf16c11","an94":"3070abd310","ak12":"2dae4c8826","ak15":"0b364881fb","p50":"68eba04a46","tkb408":"ea8731c07b","mg338":"afefbde785","ro635":"de6c04375d","wilde":"c54ad51ce0","k5":"7a16da22e3","p22":"8cb9d2423b","p10c":"b7c97bdc30","tps":"1fd7b2c571","hy88":"98439623b9","m950":"e7757f6551","ntw":"7b558a5c50","dp12":"02850f045c","pal":"ef7f21595c","typ":"fc83ca75b5","ladon":"c871fa41a6","ripper":"0177fde288","pgun":"6c8dcb6da9","striker":"a53db882b5","guard":"40371cd495","dino":"7ccee24d47","scorp":"3fd7432e18","jaeg":"5a8356a33b","dragoon":"2e490725b9","jaguar":"70994c9621","goliath":"a619ae409b","gfac":"c2d3a20712","jupiter":"9825161850","defbase":"6cd68c880e","night":"71559edb8d","lancer":"38f55fae5b","glad":"e0c43bf51c","hanni":"45449ba701","elea":"e316fdb054","witch":"547a075909","bgm71":"ec6ca9e04f","mk47":"e3b0569099","ags30":"6168095d56","rpg29":"f13882d3a0","m2":"9d1b78945f","m2b14":"fc82820f95","at4":"b0902166ee","at4kid":"45d652ff7c","agskid":"7c7f41e25e","rpgkid":"8b3c38b8f1","m2kid":"41416e278d","kalinakid":"5ca03bdf93","hk416kid":"f8f697042e","kid2b14":"197441a944","intro":"cd1b684ead","exe":"dddfc1dbb9","hunter":"92bfd5255f","moth":"687f8b5ccb","dest":"f6ddf3f6c9","elk":"e4719d2fda","dose":"78ae5bf532","train":"e186af0938","class_SG":"43c4030433","class_AR":"582dcf473f","class_SMG":"c9e8bc3f82","class_RF":"e2e99d6464","class_HG":"cbcd4528e8","class_MG":"21e545374a","codexf_sf":"2e8c48ef72","codexf_kcco":"db8b51bcf3","codexf_paradeus":"4f0c5eae6f","codexf_unknown":"8453079010","codex_menu":"bef89b2e82","rpk16kid":"8e476e8e96","ak12kid":"cdf2b8350e","mercu":"210734a68e","nemo":"99bdeabee3","gdp":"f8f7bb7aba","hgun":"230006e36c","chiron":"08acb15b27","nessus":"a7b638f37b","ascout":"d700623ac9","aglad":"f8c782a232","heli":"cba1d8abba","gren":"98da142b85","cmdr":"aa42f689bf","pen":"585604932d","mech":"f86e7dfbc7","troy":"4a37df2db0","ssg":"9b096a529c","mat49":"5ea8f4b02e","m82":"989d8138f7","vpm5":"49aebdd8ef","fed":"8bdf716da2","galil":"cdc55798d7","astra":"1c36bd83e7","drillobs":"5dc87c9a27","drillminer":"6f437861b5","drillpro":"9920358e18","vhskid":"3a17b77d0b","whiskykid":"d79fc419c1","ump45kid":"df4b508597","ro635kid":"0e5db39a13","agentkid":"71b591299f","rpk203":"e6f3b54b09","rpk203kid":"4e4aff108e","m1887":"d3a26f8ce3","m26":"9d165c9fc5","unfit":"d39ac30ff1","saye":"556197a7dc","m110kid":"97f507de33","rfbkid":"59e0950048","carc91":"15c7a8f331","liurf":"0bb57f5d83","liukid":"4e533d982e","sav99":"3bb77e10f9","savkid":"07126c057c","kar98k":"a06e51bb12","zb26":"5fb793b1e4","mg3":"f9796bb033","lamg":"86176eceb3","m240l":"e5d6588ace","ump9":"bae2c0fbaa","ump9kid":"a8264530b9","g36c":"466c699bff","organ":"2ae11c6699","eleu":"a5ebe6097f","hydraE":"642ef6996f","neto":"cad2127b81","nham":"318a5c2790","neye":"2881851e67","nwing":"f4cb904f72","dunfit":"98172ee39f","nahis":"c0141f16e8","bld":"729b84495b","compass":"33550a682d","aa02":"dd36d885ad"};   // 素材檔的內容雜湊（拆檔版）：網址帶版本，更新後不會吃到瀏覽器裡的舊快取
 const assetUrl = (name) => ASSET_BASE + name + '.json' + (ASSET_VER[name] ? '?v=' + ASSET_VER[name] : '');
 const packOf = (assets) => Object.keys(ASSETS).find((k) => ASSETS[k] === assets);
 const packBox = {};                                  // 素材包 → 解碼後的圖片放在 imgs 的哪一格
@@ -18960,7 +18961,7 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
   energy: { name: '能源設施', img: 'energyFacility', faction: 'kcco', hp: 3000, dw: 560, gy: 520, w: 470, h: 130, cost: 3000, buildT: 50, compute: 80 },
   mindlab: { name: '心智實驗室', img: 'mindLab', faction: 'griffin', tech: 'mimic', unique: true, hp: 2000, dw: 420, gy: 494, w: 330, h: 100, cost: 2500, buildT: 35, cap: 10, eCost: 1500, eParts: 100, eT: 30, mul: 3 },   // 格里芬：研發單兵擬態圖譜後才能蓋；把人形菁英化（生命、攻擊 ×3），全陣營最多 10 個菁英單位（主人形＋擴編算一個）
   shaxiang: { name: '沙阿象容器', img: 'shaXiang', faction: 'paradeus', unique: true, hp: 10000, dw: 640, gy: 496, w: 620, h: 300, cost: 15000, parts: 2000, buildT: 80, compute: 200 },   // 帕拉蒂斯的算力建築：半埋的五角形屋頂＋能源容器罐，只能蓋一座
-  sf0: { name: '0號總工廠', img: 'factory0', faction: 'sangvis', unique: true, hp: 12000, dw: 600, gy: 524, w: 560, h: 160, cost: 10000, parts: 600, buildT: 90 },   // 鐵血：大型工廠＋基地，生產鐵血工造的菁英人形（一階起，二、三階要研發），只能蓋一座
+  sf0: { name: '0號總工廠', img: 'factory0', faction: 'sangvis', unique: true, hp: 12000, dw: 600, gy: 510, w: 560, h: 160, cost: 10000, parts: 600, buildT: 90 },   // 鐵血：大型工廠＋基地，生產鐵血工造的菁英人形（一階起，二、三階要研發），只能蓋一座
   node: { name: '算力節點', img: 'computeNode', faction: 'sangvis', hp: 2000, dw: 500, gy: 504, w: 420, h: 120, cost: 2500, buildT: 40, compute: 30 },   // 鐵血的算力建築：運算尖塔＋地熱發電＋太陽能板矩陣；上一行是正規軍的算力建築：核分裂反應爐＋核融合＋電容組
   // 委託中心（格里芬專屬，每個陣營只能蓋一座）：櫃檯後面是格琳娜小將；選取小兵後點委託中心＝入駐（最多 10 個，入駐時消失、不能攻擊），每個入駐的小兵每 10 秒 +500 資金；選取後按「停止委託」釋放
   commission: { name: '委託中心', img: 'commissionCenter', faction: 'griffin', unique: true, hp: 1500, dw: 420, gy: 486, w: 300, h: 90, cost: 1000, buildT: 20, cap: 10, every: 10, pay: 500 },
@@ -19080,9 +19081,10 @@ const BATTLE_SV = {
   goliath: { T: 'GOLIATH', hp: 3, atk: 3 },   // 歌利亞（自爆傷害 ×3）：只由歌利亞工廠生產
   sdrone: { T: 'DRONE', hp: 3, atk: 3 },   // 稻草人召喚的浮游砲（跟著稻草人的倍率）
   // 鐵血菁英（boss＝原本的精英；0號總工廠生產；生命、攻擊 ×3；同一個菁英同時最多 1 隻；二、三階要研發）
-  ouroboros: { boss: 'ouroboros', tier: 1 }, architect: { boss: 'architect', tier: 1 }, hunter: { boss: 'hunter', tier: 1 }, exe: { boss: 'exe', tier: 1 }, interferer: { boss: 'interferer', tier: 1 }, scarecrow: { boss: 'scarecrow', tier: 1 },
-  ouroboros_elite: { boss: 'ouroboros_elite', tier: 2 }, dreamer: { boss: 'dreamer', tier: 2 }, judge: { boss: 'judge', tier: 2 }, dose: { boss: 'dose', tier: 2 }, dest: { boss: 'dest', tier: 2 },
-  agent: { boss: 'agent', tier: 3 }, witch: { boss: 'witch', tier: 3 }, elk: { boss: 'elk', tier: 3 }, moth: { boss: 'moth', tier: 3 },
+  //   who＝同一個人（數量上限一起算）；up＝可以補價差改造成的菁英
+  ouroboros: { boss: 'ouroboros', tier: 1, up: 'ouroboros_elite' }, architect: { boss: 'architect', tier: 1 }, hunter: { boss: 'hunter', tier: 1 }, exe: { boss: 'exe', tier: 1 }, interferer: { boss: 'interferer', tier: 1, up: 'witch' }, scarecrow: { boss: 'scarecrow', tier: 1 },
+  ouroboros_elite: { boss: 'ouroboros_elite', tier: 2, who: 'ouroboros' }, dreamer: { boss: 'dreamer', tier: 2 }, judge: { boss: 'judge', tier: 2 }, dose: { boss: 'dose', tier: 2 }, dest: { boss: 'dest', tier: 2, up: 'elk' },
+  agent: { boss: 'agent', tier: 3 }, witch: { boss: 'witch', tier: 3, who: 'interferer' }, elk: { boss: 'elk', tier: 3, who: 'dest' }, moth: { boss: 'moth', tier: 3, who: 'hunter' },
   // 帕拉蒂斯（sh＝護盾倍率；beam＝光束武器（穩態光束武器 +30%）；neto＝涅托（戰鬥涅托素體 閃避 +25%）；tech＝要先研發才能生產）
   pgun: { fac: 'paradeus', T: 'PGUN', hp: 1, sh: 2, atk: 1.5, src: 'pf1', cost: 400, buildT: 5 }, gren: { fac: 'paradeus', T: 'GRENADIER', hp: 1.5, atk: 2, src: 'pf1', cost: 450, buildT: 5 },
   gdp: { fac: 'paradeus', T: 'SENTRY', hp: 1.5, sh: 1.2, atk: 1, src: 'pf1', cost: 450, buildT: 5 },
@@ -19096,16 +19098,19 @@ const BATTLE_SV = {
 };
 const BATTLE_ANT = { name: '工程蟻', hp: 120, size: 1.2, r: 19, foot: [62, 116], eye: [28, 81] };   // size：兵蟻圖的 1.2 倍；foot、eye＝圖框裡腳底中心、眼睛的位置（腳底對齊單位位置，碰撞圈畫在腳底）   // 鐵血的建造單位（取代建造無人機）：地上跑的兵蟻（橘黃外殼），施工光從眼睛發出；攻擊跟兵蟻一樣
 const BATTLE_SVE = { 1: { cost: 8000, parts: 250, buildT: 45 }, 2: { cost: 10000, parts: 350, buildT: 55, tech: 'sfe2' }, 3: { cost: 13000, parts: 450, buildT: 70, tech: 'sfe3' } };   // 鐵血菁英：依階級的價格、時間、要研發的科技
-for (const S of Object.values(BATTLE_SV)) if (S.boss) Object.assign(S, { src: 'sf0', hp: 3, atk: 3 }, BATTLE_SVE[S.tier]);
+for (const [k, S] of Object.entries(BATTLE_SV)) if (S.boss) Object.assign(S, { src: 'sf0', hp: 3, atk: 3, who: S.who || k }, BATTLE_SVE[S.tier]);
+const battleWho = (k) => BATTLE_SV[k] && BATTLE_SV[k].who;   // 菁英是哪一個人（銜尾蛇＝銜尾蛇Elite……）
+const battleBossCap = (o, k) => (battleEco[o].tech || {}).sfe4 ? (battleWho(k) === 'dreamer' ? 4 : battleWho(k) === 'agent' ? 5 : 3) : 1;   // 同一個人同時最多幾個：1；同步網路系統：一般 3、夢想家 4、代理人 5
+const battleBossN = (o, k) => { const w = battleWho(k); return battleUnits.filter((u) => u.owner === o && u.sv && battleWho(u.sv) === w).length + battleBlds.filter((b) => b.owner === o).reduce((a, b) => a + (b.queue || []).filter((q) => q.startsWith('sv:') && battleWho(q.slice(3)) === w).length, 0); };   // 場上＋生產中
 const battleSvT = (k) => BATTLE_SV[k].boss ? BOSSES[BATTLE_SV[k].boss] : ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP, PGUN, GRENADIER, SENTRY, HEAVYGUN, SWORDSHIELD, NETO, NHAM, NEYE, NWING, LIGHTCANNON, SCEPTER, SCOUT, ORGAN, GLAD, HAMMER, TROY, LANCER, GOLIATH, GFAC, DRONE })[BATTLE_SV[k].T];
-const battleSvReady = (k) => BATTLE_SV[k].boss ? !!packReady[battleSvPack(k)] : !!imgs['enemy_' + battleSvT(k).sprite];   // 素材載完才出廠
-const battleSvPack = (k) => BATTLE_SV[k].boss ? packOf(BOSSES[BATTLE_SV[k].boss].assets) : battleSvT(k).sprite;   // 要載入的素材包
+const battleSvReady = (k) => BATTLE_SV[k].boss || battleSvT(k).ai === 'drone' ? !!packReady[battleSvPack(k)] : !!imgs['enemy_' + battleSvT(k).sprite];   // 素材載完才出廠
+const battleSvPack = (k) => BATTLE_SV[k].boss ? packOf(BOSSES[BATTLE_SV[k].boss].assets) : battleSvT(k).ai === 'drone' ? packOf(BOSSES.scarecrow.assets) : battleSvT(k).sprite;   // 浮游砲用稻草人的素材   // 要載入的素材包
 const battleSvDefs = {};
 function battleSvDef(k, beam) {   // 戰局用的數值（給小兵的 AI 用）；beam＝研發了穩態光束武器之後生產的光束單位（攻擊 +30%）
   const key = k + (beam ? '+b' : ''); if (battleSvDefs[key]) return battleSvDefs[key];
   const S = BATTLE_SV[k], T = battleSvT(k), melee = T.lockRange <= 110 && !!(T.meleeDmg || T.melee || T.slam || T.lockRange <= 80), dmg = melee ? (T.meleeDmg ?? (T.melee && T.melee.dmg) ?? (T.slam && T.slam.dmg) ?? T.contactDmg) : S.rocket ? T.rocket.dmg : T.bulletDmg;
   const am = (S.atk ?? 1) * (beam ? 1.3 : 1), dmg2 = T.shellBoom ? T.shellBoom.dmg : dmg;
-  return (battleSvDefs[key] = { am, id: 'sv_' + k, sv: k, preview: true, name: T.name, sprite: T.sprite, speed: T.speed, lockRange: T.lockRange, maxHp: Math.round(T.hp * (S.hp ?? 1)), melee, armor: T.armor || 0,
+  return (battleSvDefs[key] = { am, id: 'sv_' + k, sv: k, preview: true, bossA: S.boss ? T.assets : undefined, name: T.name, sprite: T.sprite, speed: T.speed, lockRange: T.lockRange, maxHp: Math.round(T.hp * (S.hp ?? 1)), melee, armor: T.armor || 0,
     shield: Math.round((T.shield || 0) * (S.sh ?? 1)), shieldRegen: T.shieldRegen || 15, evade: T.evade || 0, noAtk: T.fireCooldown >= 50 || T.ai === 'hammer', beamUp: !!beam,
     weapon: { magazine: T.magazine || 0, reload: T.reload || 0, cooldown: T.fireCooldown, damage: Math.round(dmg2 * am * 10) / 10, pellets: T.pellets || 1, speed: [T.bulletSpeed || 420, T.bulletSpeed || 420], class: 'RF' } });
 }
@@ -19121,7 +19126,7 @@ const battleReady = new Set();   // 素材載完的人形（生產時才載入�
 const battleCropCache = {};
 function battleCropPreview(D) {   // 重裝小隊、精英：用動畫的一張（圖本身已經裁好人物範圍），縮成頭像
   if (battleCropCache[D.id]) return battleCropCache[D.id];
-  const A = D.squad ? D.assets : ASSETS[D.sprite], box = imgs[packBox[packOf(A)]] || {}, im = box[D.squad ? D.frames.preview : D.id === 'nova' ? 'i01' : 'w01'] || box[Object.keys(box)[0]];
+  const A = D.squad ? D.assets : D.bossA || ASSETS[D.sprite], box = imgs[packBox[packOf(A)]] || {}, im = box[D.squad ? D.frames.preview : D.id === 'nova' ? 'i01' : 'w01'] || box[Object.keys(box)[0]];
   if (!im || !im.complete || !im.naturalWidth) return null;
   const cv = document.createElement('canvas'), k = 96 / Math.max(im.naturalWidth, im.naturalHeight); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
   cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); return (battleCropCache[D.id] = cv.toDataURL());
@@ -19148,7 +19153,7 @@ const BATTLE_TECH = { mimic: { name: '單兵擬態圖譜', fac: 'griffin', compu
   neto2: { name: '戰鬥涅托素體', fac: 'paradeus', req: 'neto1', compute: 2500, t: 60, desc: '所有涅托閃避 +25%、移動速度 +20%' },
   sfe2: { name: '改良專用素體', fac: 'sangvis', compute: 3000, t: 60, desc: '0號總工廠可以生產二階菁英：銜尾蛇Elite、夢想家、法官、劑量官、破壞者' },
   sfe3: { name: '迭代專用素體', fac: 'sangvis', req: 'sfe2', compute: 5000, t: 100, desc: '0號總工廠可以生產三階菁英：代理人、終幕魔女、浮掠麋影、裳夜落蛾' },
-  sfe4: { name: '同步網路系統', fac: 'sangvis', req: 'sfe3', compute: 60000, t: 100, desc: '同一個菁英可以同時有好幾個：一般 3 個、夢想家 4 個、代理人 5 個' } };   // 科技研究中心可以研發的科技（之後再加）
+  sfe4: { name: '同步網路系統', fac: 'sangvis', req: 'sfe3', compute: 24000, t: 100, desc: '同一個菁英可以同時有好幾個：一般 3 個、夢想家 4 個、代理人 5 個' } };   // 科技研究中心可以研發的科技（之後再加）
 let battleSelB = null;   // 選取中的自己建築（目前用來升級零件工廠）
 const battleTurretKind = (o) => (battleEco[o] && battleEco[o].fac === 'paradeus' ? 'compass' : 'turret');   // 各勢力的基礎砲塔（目前：帕拉蒂斯＝指南針砲台，其他＝防衛砲塔）
 const battleIsTurret = (B) => B.kind === 'turret' || B.kind === 'compass' || B.kind === 'bunker';
@@ -19633,7 +19638,7 @@ function battleSvOrder(B, k) {   // 鐵血：指揮中心／人形工廠／綜�
   const E = battleEco[B.owner], U = BATTLE_SV[k];
   if (!battleSvSrc(B).includes(U.src)) return U.src === 'f2' || U.src === 'pf2' ? '二級人形工廠才能生產' : '這裡不能生產'; if (U.tech && !(E.tech || {})[U.tech]) return '要先研發' + BATTLE_TECH[U.tech].name; if (!battleAfford(E, U)) return battleShort(E, U);
   const cap = B.kind === 'hq' ? 5 : 10; if ((B.queue || []).length >= cap) return '生產佇列已滿（' + cap + '）';
-  if (U.boss) { const n = battleUnits.filter((u) => u.owner === B.owner && u.sv === k).length + battleBlds.filter((b) => b.owner === B.owner).reduce((a, b) => a + (b.queue || []).filter((q) => q === 'sv:' + k).length, 0); const cap = (E.tech || {}).sfe4 ? (k === 'dreamer' ? 4 : k === 'agent' ? 5 : 3) : 1; if (n >= cap) return cap > 1 ? U.name + '最多同時 ' + cap + ' 個' : '同時只能有一個' + U.name; }   // 菁英：同一個同時最多 1 個（含生產中）；同步網路系統：一般 3、夢想家 4、代理人 5
+  if (U.boss) { const cap = battleBossCap(B.owner, k), nm = BATTLE_SV[battleWho(k)].name; if (battleBossN(B.owner, k) >= cap) return cap > 1 ? nm + '最多同時 ' + cap + ' 個' : '同時只能有一個' + nm; }   // 菁英：認人（銜尾蛇和銜尾蛇Elite算同一個），含生產中
   ensurePack(battleSvPack(k)).catch(() => {}); if (k === 'witch') ensurePack(DINO.sprite).catch(() => {});
   E.money -= U.cost; E.parts -= U.parts || 0; (B.queue || (B.queue = [])).push('sv:' + k); return '';
 }
@@ -19785,8 +19790,34 @@ function battleGdpNotice(u) {   // 警備士：附近有敵方人形用技能 �
   u.gdT = G.time; u.gdCd = G.cd; u.swingT = null; u.moving = false; if (u.shield == null) u.shield = u.sh;
   floatText(u.x, u.y - 62, '舉盾防禦', '#8fd0ff'); burst(u.x, u.y - 20, '#cfe6ff', 8);
 }
+const BSV_UP_T = 60;   // 菁英改造：固定 60 秒
+function battleUpCost(k) { const A = BATTLE_SV[k], B = BATTLE_SV[A.up]; return { cost: B.cost - A.cost, parts: (B.parts || 0) - (A.parts || 0) }; }   // 補價差
+function battleUpErr(u) {   // 為什麼不能改造（空字串＝可以）
+  const A = BATTLE_SV[u.sv], E = battleEco[u.owner]; if (!A || !A.up) return '不能改造'; const B = BATTLE_SV[A.up];
+  if (B.tech && !(E.tech || {})[B.tech]) return '要先研發' + BATTLE_TECH[B.tech].name; if (u.upT != null) return '改造中'; return battleAfford(E, battleUpCost(u.sv)) ? '' : battleShort(E, battleUpCost(u.sv));
+}
+function battleUpStart(u) {   // 開始改造：扣價差；改造中不能移動、不能攻擊
+  const err = battleUpErr(u); if (err) return err; const c = battleUpCost(u.sv), E = battleEco[u.owner];
+  E.money -= c.cost; E.parts -= c.parts; u.upT = 0; u.path = null; u.atk = null; u.amove = false; u.patrol = null; u.special = null; u.engaged = false; u.rtsFoe = null; u.moving = false; u.hold = { x: u.x, y: u.y };
+  floatText(u.x, u.y - 120, '改造中（' + BSV_UP_T + ' 秒）', '#ffd36a'); return '';
+}
+function battleUpCancel(u, why) {   // 取消／中斷：退回價差
+  if (u.upT == null) return; const c = battleUpCost(u.sv), E = battleEco[u.owner]; E.money += c.cost; E.parts += c.parts; u.upT = null;
+  floatText(u.x, u.y - 120, why || '取消改造', '#ff8f83');
+}
+function battleUpDone(u) {   // 改造完成：換成新的菁英（同一個位置、同樣的生命比例、選取和待命點照舊）
+  const to = BATTLE_SV[u.sv].up; battleSpawnUnit.quiet = true; let n; try { n = battleSpawnUnit('sv:' + to, u.owner, u.x, u.y); } finally { battleSpawnUnit.quiet = false; }
+  n.hp = Math.max(1, Math.round(n.maxHp * u.hp / u.maxHp)); n.hold = { x: u.x, y: u.y }; n.faceLeft = u.faceLeft;
+  const sw = (L) => L.map((x) => (x === u ? n : x));
+  battleUnits = battleUnits.filter((x) => x !== u); battleSel = sw(battleSel); rtsSel = sw(rtsSel);
+  burst(n.x, n.y - 40, '#ff2a3c', 20); burst(n.x, n.y - 40, '#ffd36a', 10); floatText(n.x, n.y - 120, '改造完成：' + n.B.name, '#7dff9a');
+}
 function battleSvTick(u, dt) {   // 指令層（跟小兵一樣的綠線／黃線／紅線／巡邏／待命），打的部分交給原本的 AI
   const D = u.def, R = D.lockRange, T = u.T; u.aiTg = null; u.slow = 0;
+  if (u.upT != null) {   // 改造中：不能移動、不能攻擊；下移動／攻擊指令＝中斷（退回價差）
+    if ((u.path && u.path.length) || u.atk || u.patrol) { battleUpCancel(u, '改造中斷'); }
+    else { u.moving = false; u.aiming = false; u.upT += dt; if (u.upT >= BSV_UP_T) battleUpDone(u); return; }
+  }
   if (u.stunT > 0) { u.stunT -= dt; u.moving = false; u.aiming = false; return; }   // 眩暈：不能移動、不能攻擊
   if ((u.lcanUntil || 0) > gameTime && u.cool > 0) u.cool += dt * 0.15;   // 光炮干擾：射速 −15%（開火冷卻走得比較慢）
   if (T.ai === 'gdp' && T.guard) battleGdpNotice(u);
@@ -20163,11 +20194,13 @@ function battleDrawInf(u) {   // 小兵：NPC 的圖；腳下的圈＝玩家顏�
 }
 function battleDrawSv(u) {   // 鐵血／帕拉蒂斯單位：原本敵人的動畫；腳下玩家顏色的圈、血條
   const T = u.T; if (u.boss) { const pid = packOf(u.B.assets); if (pid && !packReady[pid]) { ensurePack(pid).catch(() => {}); return; } }   // 菁英：原本精英的素材包
+  else if (T.ai === 'drone') { const pid = packOf(BOSSES.scarecrow.assets); if (!packReady[pid]) { ensurePack(pid).catch(() => {}); return; } }   // 浮游砲：稻草人的素材
   else if (!imgs['enemy_' + T.sprite]) { ensurePack(T.sprite).catch(() => {}); return; }
-  const q = proj(u.x, u.y), m = u.boss ? (u.B.assets && u.B.assets.meta) || {} : ASSETS[T.sprite].meta; ground(q, u.x, u.y); ctx.strokeStyle = u.ringCol; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  for (const g of u.trail || []) { ctx.save(); ctx.globalAlpha = 0.3 * g.life / 0.25; drawSpriteEnemy({ ...u, x: g.x, y: g.y, r: 0, trail: null, ghost: true }); ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 閃避殘影（切割者、劍盾士）
-  const r0 = u.r; u.r = 0; if (u.boss) (BOSS_DRAW[u.B.ai] || drawBoss)(u); else drawSpriteEnemy(u); u.r = r0; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);   // 原本敵人的畫法（動畫、槍口、預警圈都照原本），腳下的紅圈換成玩家顏色的圈
-  if (u.hp < u.maxHp || u.sh < u.shMax || u.xsh > 0) { const top = m.box ? (m.box[1] - m.cy) * m.scale : -(u.B && u.B.barY || 130), bw = Math.max(36, u.r * 2.4);   // 菁英的圖沒有 box：用血條高度 upright(q, u.x, u.y); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 10, bw, 5); ctx.fillStyle = u.barCol; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 9, (bw - 2) * Math.max(0, u.hp) / u.maxHp, 3);
+  const q = proj(u.x, u.y), m = u.boss ? (u.B.assets && u.B.assets.meta) || {} : T.ai === 'drone' ? {} : ASSETS[T.sprite].meta; ground(q, u.x, u.y); ctx.strokeStyle = u.ringCol; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!u.boss) for (const g of u.trail || []) { ctx.save(); ctx.globalAlpha = 0.3 * g.life / 0.25; drawSpriteEnemy({ ...u, x: g.x, y: g.y, r: 0, trail: null, ghost: true }); ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 閃避殘影（切割者、劍盾士）
+  const r0 = u.r; u.r = 0; if (u.boss) (BOSS_DRAW[u.B.ai] || drawBoss)(u); else if (u.T.ai === 'drone') drawDrone(u); else drawSpriteEnemy(u); u.r = r0; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (u.upT != null) { upright(q, u.x, u.y); const w = 70, k = u.upT / BSV_UP_T, y = u.y + 14; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - w / 2, y, w, 6); ctx.fillStyle = '#ffd36a'; ctx.fillRect(u.x - w / 2 + 1, y + 1, (w - 2) * k, 4); ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a'; ctx.fillText('改造 ' + Math.ceil(BSV_UP_T - u.upT) + ' 秒', u.x, y + 18); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 改造進度   // 原本敵人的畫法（動畫、槍口、預警圈都照原本），腳下的紅圈換成玩家顏色的圈
+  if (u.hp < u.maxHp || u.sh < u.shMax || u.xsh > 0) { const top = m.box ? (m.box[1] - m.cy) * m.scale : u.B ? -(u.B.barY || 130) : -(DRONE_LIFT + 30), bw = Math.max(36, u.r * 2.4);   // 菁英的圖沒有 box：用血條高度 upright(q, u.x, u.y); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 10, bw, 5); ctx.fillStyle = u.barCol; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 9, (bw - 2) * Math.max(0, u.hp) / u.maxHp, 3);
     const shv = Math.max(0, u.sh || 0) + (u.xsh || 0), shm = Math.max(u.shMax || 0, shv); if (shm > 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 15, bw, 4); ctx.fillStyle = '#8fd0ff'; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 14, (bw - 2) * shv / shm, 2); }   // 護盾條（藍，含額外護盾）
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 }
@@ -20902,7 +20935,7 @@ function rtsPanel() {
       rows.push(['擴編', (u.exp || []).length + ' 人']);
       if (sk) rows.push(['冷卻', u.skillCd > 0 ? Math.ceil(u.skillCd) + ' / ' + sk.cooldown + ' 秒' : sk.cooldown + ' 秒']);   // 技能：只顯示冷卻時間（冷卻中＝剩餘／總長）
     }
-    const st = (u) => u.atk ? '攻擊' : u.engaged || (u.rtsFoe && u.target) ? '交戰' : u.patrol ? '巡邏' : u.path && u.path.length ? (u.amove ? '攻擊移動' : '移動') : '待命', cnt = {};
+    const st = (u) => u.upT != null ? '改造中' : u.atk ? '攻擊' : u.engaged || (u.rtsFoe && u.target) ? '交戰' : u.patrol ? '巡邏' : u.path && u.path.length ? (u.amove ? '攻擊移動' : '移動') : '待命', cnt = {};
     for (const u of sel) cnt[st(u)] = (cnt[st(u)] || 0) + 1;
     rows.push(['狀態', Object.entries(cnt).map(([k, n]) => sel.length > 1 ? k + ' ' + n : k).join('・')]);
   }
@@ -20922,6 +20955,8 @@ function rtsPanel() {
   const me = battleMe(), E = me != null ? battleEco[me] : null;   // 戰局：資金、建造按鈕
   const hq0 = me != null ? battleBlds.find((B) => B.owner === me && B.kind === 'hq') : null, pin = me != null ? battleBlds.reduce((s, B) => s + (B.owner === me ? battlePartsInc(B) : 0), 0) : 0, nd = battleUnits.filter((u) => u.owner === me).length;
   { const cb = $('rtsCom'), CB = battleSelB && battleSelB.kind === 'commission' && battleSelB.owner === me && battleDone(battleSelB) ? battleSelB : null; cb.hidden = !CB; if (CB) { const n = (CB.gar || []).length; cb.disabled = !n; cb.querySelector('small').textContent = n ? '釋放 ' + n + ' 個小兵' : '目前沒有小兵入駐'; } }
+  { const ub = $('rtsMod'), L = rtsSel.filter((u) => u.owner === me && u.sv && BATTLE_SV[u.sv].up), ing = L.filter((u) => u.upT != null);   // 菁英改造：選到可以改造的菁英才出現
+    ub.hidden = !L.length; if (L.length) { if (ing.length === L.length) { ub.firstChild.textContent = '取消改造'; ub.querySelector('small').textContent = '退回價差・剩 ' + Math.ceil(BSV_UP_T - Math.max(...ing.map((u) => u.upT))) + ' 秒'; ub.disabled = false; } else { const u = L.find((x) => x.upT == null), c = battleUpCost(u.sv), err = battleUpErr(u); ub.firstChild.textContent = '改造成' + BATTLE_SV[BATTLE_SV[u.sv].up].name; ub.querySelector('small').textContent = err && !/^資金|^零件/.test(err) ? err : '資金 ' + c.cost + (c.parts ? '・零件 ' + c.parts : '') + '・' + BSV_UP_T + ' 秒'; ub.disabled = !!err; } } }
   { const yb = $('rtsTroy'), L = rtsSel.filter((u) => u.sv === 'troy' && u.owner === me); yb.hidden = !L.length; if (L.length) { const sw = L.find((u) => u.modeT > 0), bm = L.every((u) => u.bomb); yb.firstChild.textContent = sw ? '切換中…' : bm ? '切回一般模式' : '切換砲擊模式'; yb.querySelector('small').textContent = sw ? Math.ceil(sw.modeT) + ' 秒' : bm ? '機砲＋火砲、可以移動（切換 5 秒）' : '只用火砲、射程 1500、不能移動（切換 5 秒）'; } }   // 特洛伊：切換模式
   { const tb = $('rtsTech'), RB = battleSelB && battleSelB.kind === 'research' && battleSelB.owner === me && battleDone(battleSelB) ? battleSelB : null, L = RB ? Object.entries(BATTLE_TECH).filter(([, T]) => T.fac === E.fac) : []; tb.hidden = !L.length;   // 科技研究中心：這個陣營能研發的科技
     if (L.length) { const key = L.map(([id, T]) => id + ((E.tech || {})[id] ? 'd' : RB.res && RB.res.id === id ? 'r' : '') + (T.req && !(E.tech || {})[T.req] ? 'L' : '') + (RB.res ? 'B' : '')).join(); if (tb.dataset.k !== key) { tb.dataset.k = key; tb.textContent = ''; for (const [id, T] of L) { const b = document.createElement('button'); b.type = 'button'; const done = (E.tech || {})[id], run = RB.res && RB.res.id === id; const lock = T.req && !(E.tech || {})[T.req]; b.disabled = !!(done || run || RB.res || lock); b.innerHTML = (done ? '已研發：' : run ? '研發中：' : '研發：') + T.name + '<small>' + (done ? T.desc : lock ? '要先研發' + BATTLE_TECH[T.req].name : '算力 ' + T.compute + '・' + T.t + ' 秒・' + T.desc) + '</small>'; tapBtn(b, () => { battleResStart(RB, id); tb.dataset.k = ''; rtsPanel(); }); tb.append(b); } } } }
@@ -20953,6 +20988,7 @@ function rtsPanelInit() {
   for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'svdoll', 'pdoll', 'mech', 'sf0', 'arsenal', 'expand', 'research', 'power', 'energy', 'node', 'shaxiang', 'commission', 'mindlab', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', pdoll: '生產射擊士、擲彈士、警備士；升級到二級解鎖重砲士、劍盾士（研發通用涅托素體後還有涅托）', arsenal: '生產特洛伊、槍騎兵', svdoll: '生產一階鐵血單位（捷豹、切割者、殘獸、胡蜂）；升級到二級解鎖二階（痛擊者、獵鷗、龍騎兵）', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '，擴編一起），全陣營最多 ' + T.cap + ' 個單位；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; if (SB.tool && SB.tool.build && SB.tool.item.b === kk) sbGhostEnd(); else battleGhostBuild(kk); rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
   tapBtn($('rtsCom'), () => { const B = battleSelB; if (B && B.kind === 'commission') battleComRelease(B); rtsPanel(); });   // 委託中心：停止委託（釋放入駐的小兵）
   tapBtn($('rtsAutoExp'), () => { const B = battleSelB; if (!B || B.kind !== 'expand') return; B.autoOff = !B.autoOff; rtsPanel(); });   // 自動擴編中心：開關
+  tapBtn($('rtsMod'), () => { const L = rtsSel.filter((u) => u.owner === battleMe() && u.sv && BATTLE_SV[u.sv].up); if (L.length && L.every((u) => u.upT != null)) { for (const u of L) battleUpCancel(u); } else for (const u of L) if (u.upT == null) { const err = battleUpStart(u); if (err) { floatText(u.x, u.y - 120, err, '#ff8f83'); break; } } rtsPanel(); });
   tapBtn($('rtsTroy'), () => { const L = rtsSel.filter((u) => u.sv === 'troy' && u.owner === battleMe() && !(u.modeT > 0)); const to = !L.every((u) => u.bomb); for (const u of L) { u.toBomb = to; u.modeT = 5; u.artyT = null; u.artyOut = false; u.path = null; floatText(u.x, u.y - 110, '切換中（5 秒）', '#ffd36a'); } rtsPanel(); });
   tapBtn($('rtsUp'), () => { if (!battleSelB) return; const err = battleUpgrade(battleSelB); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); });
   tapBtn($('rtsDesel'), () => { rtsSel = []; battleSel = []; battleSelB = null; rtsPanel(); });
