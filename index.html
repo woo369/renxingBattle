@@ -19639,7 +19639,7 @@ function battleSpawnUnit(k, o, x, y) {
     if (o === battleMe()) floatText(x, y - 70, D.name + ' 完成', '#7dff9a'); return c;
   }
   if (k.startsWith('sv:')) {   // 鐵血單位：當成小兵跑 AI（指令、擴編都一樣），開火、畫圖用原本敵人的
-    const sk = k.slice(3), E0 = battleEco[o] || {}, D = battleSvDef(sk, BATTLE_SV[sk].beam && (E0.tech || {}).beam2), T = battleSvT(sk), u = { unit: true, kind: 'inf', sv: sk, T, owner: o, def: D, x, y, r: Math.min(30, T.radius || 18), hp: D.maxHp, maxHp: D.maxHp, sh: D.shield, shMax: D.shield, shT: 0, ammo: D.weapon.magazine, reloadT: 0, cool: 0.5, atkT: 9, animT: 0, faceLeft: false, moving: false, ph: Math.random() * 2, hold: { x, y }, ev: {} };
+    const sk = k.slice(3), E0 = battleEco[o] || {}, D = battleSvDef(sk, BATTLE_SV[sk].beam && (E0.tech || {}).beam2), T = battleSvT(sk), u = { unit: true, kind: 'inf', sv: sk, T, owner: o, def: D, x, y, r: Math.min(30, T.radius || 18), hp: D.maxHp, maxHp: D.maxHp, sh: D.shield, shMax: D.shield, shT: 0, ammo: D.weapon.magazine, reloadT: 0, cool: 0.5, atkT: 9, animT: 0, faceLeft: true, moving: false, ph: Math.random() * 2, hold: { x, y }, bsv: true, shield: D.shield, phase: rand(0, 6), angle: 0, touchCd: 0, shot: 0, orbitA: 0, off: rand(-0.8, 0.8), kvx: 0, kvy: 0, effects: [] };   // bsv：跑原本敵人的 AI（欄位跟原本的敵人一樣）
     u.skey = k; battleUnits.push(u); if (o === battleMe() && !battleSpawnUnit.quiet) floatText(x, y - 70, D.name + ' 完成', '#7dff9a'); return u;
   }
   if (k.startsWith('inf:')) {   // 小兵：用 NPC 的圖和武器
@@ -19651,7 +19651,7 @@ function battleSpawnUnit(k, o, x, y) {
   battleUnits.push(u); if (o === battleMe()) floatText(x, y - (u.ant ? 70 : 120), (u.ant ? BATTLE_ANT.name : U.name) + ' 完成', '#7dff9a'); return u;
 }
 function battleHitUnit(u, dmg, vx) { if (u.hp <= 0) return; battleHitUnit0(u, dmg, vx); if (u.hp <= 0) { if (u.lead) { u.lead.exp = (u.lead.exp || []).filter((m) => m !== u); } else if (u.exp && u.exp.length) battlePromote(u); } }   // 擴編：本體倒下由擴編接替
-function battleHitUnit0(u, dmg, vx) { if (u.sv) { const E = battleEco[u.owner] || {}, ev = u.def.evade + (BATTLE_SV[u.sv].neto && (E.tech || {}).neto2 ? 0.25 : 0); if (u.invT > 0) return; if (!battleSureHit && battleSvEvade(u)) return; if (ev && !battleSureHit && Math.random() < ev) return; const ar = u.def.armor || 0; if (ar && !battleSureHit && Math.random() < (dmg <= ar ? 0.6 : 0.5)) dmg = Math.max(1, dmg - ar); if (u.xsh > 0) { const a = Math.min(u.xsh, dmg); u.xsh -= a; dmg -= a; if (dmg <= 0) return; } if (u.sh > 0) { const a = Math.min(u.sh, dmg); u.sh -= a; dmg -= a; if (u.sh <= 0) { u.shT = u.def.shieldRegen; burst(u.x, u.y - 30, '#8fd0ff', 8); } if (dmg <= 0) return; } }   // 鐵血／帕拉蒂斯單位：閃避、護盾先吃傷害（打破後 shieldRegen 秒整個恢復）
+function battleHitUnit0(u, dmg, vx) { if (u.sv) { const E = battleEco[u.owner] || {}, ev = u.def.evade + (BATTLE_SV[u.sv].neto && (E.tech || {}).neto2 ? 0.25 : 0); if (u.invT > 0 || u.dodgeT > 0 || u.jumpT > 0) return; if (ev && !battleSureHit && Math.random() < ev) return; const ar = u.def.armor || 0; if (ar && !battleSureHit && Math.random() < (dmg <= ar ? 0.6 : 0.5)) dmg = Math.max(1, dmg - ar); if (u.xsh > 0) { const a = Math.min(u.xsh, dmg); u.xsh -= a; dmg -= a; if (dmg <= 0) return; } if (u.sh > 0) { const a = Math.min(u.sh, dmg); u.sh -= a; dmg -= a; if (u.sh <= 0) { u.shT = u.def.shieldRegen; burst(u.x, u.y - 30, '#8fd0ff', 8); } if (dmg <= 0) return; } }   // 鐵血／帕拉蒂斯單位：閃避、護盾先吃傷害（打破後 shieldRegen 秒整個恢復）
   if (u.kind === 'elite') { if (u.ffT > 0) return; (u.dmgWin || (u.dmgWin = [])).push({ t: gameTime, d: dmg }); } u.hp -= dmg; if (u.hp <= 0) { battleUnits = battleUnits.filter((x) => x !== u); battleSel = battleSel.filter((x) => x !== u); if (u.kind === 'elite') { blasts.push({ x: u.x, y: u.y, r: 110, life: 0.6, max: 0.6, level: 0 }); burst(u.x, u.y, '#ff6b3d', 26); burst(u.x, u.y, '#ffd27a', 14); sfx.boom(); if (u.owner === battleMe()) floatText(u.x, u.y - 100, u.B.name + ' 被擊毀', '#ff8f83'); rtsSel = rtsSel.filter((x) => x !== u); return; }   /* 精英倒下：爆炸 */ if (u.kind === 'inf' && u.sv) { burst(u.x, u.y - 20, '#ff6b3d', 16); burst(u.x, u.y - 20, '#cfd8dc', 10); return; }   /* 鐵血／帕拉蒂斯單位倒下：爆開（沒有 NPC 的屍體動畫） */ if (u.kind === 'inf') { const c = { def: u.def, x: u.x, y: u.y, dead: true, atkT: 9, keep: 0, faceLeft: u.faceLeft, aimA: u.aimA }; npcDie(c, vx); const dm = ASSETS[u.def.sprite].meta.death; c.keep = (dm ? dm.dur : 0) + 3; npcCorpses.push(c); return; }   /* 小兵倒下：播 NPC 的死亡動畫 */ burst(u.x, u.y - BATTLE_UNIT[u.kind].alt, '#ffb070', 14); } }
 // ── 單位：小兵（格里芬指揮中心生產）──
 //   待命：打鎖敵範圍內最近的敵人（先打單位、再打建築），追擊不超過待命點 250；一般移動：只管走，到了才開火；點敵人＝紅線攻擊（追過去打）
@@ -19679,7 +19679,7 @@ function battleDollFoes(f) {   // 人形（AI 戰鬥）看得到的敵人：敵�
 function battleBulletHit(b) {   // 人形（隊伍 p）的子彈打到敵方單位／建築（建築本身也會擋子彈：在擋之前先算傷害）；誰的子彈看射手的 owner
   const me = b.src && b.src.owner != null ? b.src.owner : battleMe();
   for (const c of clones) if (c.rts && c.hp > 0 && c.owner != null && c !== b.src && battleFoe(b.bel ?? me, c.owner) && Math.hypot(b.x - c.x, b.y - c.y) < b.r + (c.r || 18)) { const D = b.def || cfg, d = ((b.pdmg ?? D.weapon.damage) + (b.flat || 0)) * (b.buff || 1); hitDirA = Math.atan2(-b.vy, b.vx); damageClone(c, d); burst(b.x, b.y, '#f6cb76', 4); return true; }   // 不同陣營的人形互打（沙盒切換陣營後）
-  for (const u of battleUnits) if (battleFoe(b.bel ?? me, u.owner) && !(b.missedB && b.missedB.has(u)) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (battleAir(u) ? 40 : u.r || 16)) { battleBulletDmg(b, u); if (b.thruE) { (b.missedB || (b.missedB = new Set())).add(u); return false; } return true; }   // 穿透子彈（電漿、電磁）：打中單位後繼續飛
+  for (const u of battleUnits) if (battleFoe(b.bel ?? me, u.owner) && !(b.missedB && b.missedB.has(u)) && !(u.dodgeT > 0 || u.jumpT > 0) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (battleAir(u) ? 40 : u.r || 16)) { battleBulletDmg(b, u); if (b.thruE) { (b.missedB || (b.missedB = new Set())).add(u); return false; } return true; }   // 穿透子彈（電漿、電磁）：打中單位後繼續飛
   for (const B of battleBlds) { if (!battleFoe(b.bel ?? me, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) { battleBulletDmg(b, B); return true; } }
   return false;
 }
@@ -19715,127 +19715,152 @@ function battleInfChase(u, X, dt) {   // 追目標（目標會動：每秒重新
   const P = u.cpath; while (P.length > 1 && Math.hypot(P[0].x - u.x, P[0].y - u.y) < 16) P.shift();
   if (P[0]) battleInfStep(u, P[0].x, P[0].y, dt);
 }
-// ── 鐵血／帕拉蒂斯單位的特殊能力（照原本敵人的能力）──
+// ── 戰局單位的狀態：不可迴避的攻擊、移動速度倍率、光炮干擾 ──
 let battleSureHit = false;   // 這一發不可迴避（電磁、貫穿）
-const battleSlowed = (X) => !!X && ((X.slowUntil || 0) > gameTime || (X.clone && (X.effects || []).some((e) => e.spd < 0)));
-function battleSpdMul(u) {   // 移動速度倍率：戰鬥涅托素體 +20%、輔翼涅托攻擊支援、被減速、光炮干擾
+function battleSpdMul(u, noWing) {   // 移動速度倍率：戰鬥涅托素體 +20%、輔翼涅托攻擊支援、被減速、光炮干擾
   const E = battleEco[u.owner] || {}; let m = 1;
   if (u.sv && BATTLE_SV[u.sv].neto && (E.tech || {}).neto2) m += 0.2;
-  if ((u.wingT || 0) > gameTime) m += u.wingSpd || 0;
+  if (!noWing && (u.wingT || 0) > gameTime) m += u.wingSpd || 0;
   if ((u.slowUntil || 0) > gameTime) m *= u.slowM || 1;
   if ((u.lcanUntil || 0) > gameTime) m *= 0.9;
   return m;
 }
-const battleDmgMul = (u) => 1 + ((u.wingT || 0) > gameTime ? u.wingDmg || 0 : 0);   // 輔翼涅托攻擊支援：傷害加成
-const battleRateMul = (u) => ((u.lcanUntil || 0) > gameTime ? 0.85 : 1);   // 光炮干擾：射速 −15%
-function battleSvOnHit(u) {   // 子彈打中人形時的附加效果：命中減益（靈蛇權杖）、易傷（聖歌風琴）
-  const T = u.T; if (!T || !(T.accDown || T.vulnHit)) return null;
-  return (X) => { if (!X.clone || !clones.includes(X)) return; if (T.accDown) addAccDown(X, T.accDown); if (T.vulnHit) addVulnStack(X, T.vulnHit); };
-}
-function battleStunAround(o, x, y, r, chance, time) {   // 範圍內的敵方地面單位、人形：機率眩暈
-  for (const X of battleFoeUnits(o)) { if (battleAir(X) || Math.hypot(X.x - x, X.y - y) > r + (X.r || 16) || Math.random() >= chance) continue; X.stunT = Math.max(X.stunT || 0, time); floatText(X.x, X.y - 60, '眩暈', '#ffd36a'); }
-}
-function battleSlowAround(o, x, y, r, pct, time, eff) {   // 範圍內的敵方：減速（人形用原本的減益）
-  for (const X of battleFoeUnits(o)) { if (battleAir(X) || Math.hypot(X.x - x, X.y - y) > r + (X.r || 16)) continue; if (X.clone) { if (eff) addEffect(X, eff, null); } else { X.slowUntil = gameTime + time; X.slowM = 1 - pct; } }
-}
 function battleDebuffAround(o, x, y, r, deb) {   // 光炮干擾：射速 −15%、移速 −10%
   for (const X of battleFoeUnits(o)) { if (battleAir(X) || Math.hypot(X.x - x, X.y - y) > r + (X.r || 16)) continue; if (X.clone) addEffect(X, deb, null); else X.lcanUntil = gameTime + deb.time; }
 }
-function battleSvEvade(u) {   // 被打中的那一下觸發閃避動作（冷卻好才會）：切割者側閃、劍盾士衝刺、偵查士跳躍；成功＝這一下沒打到
-  const T = u.T; if (u.busyEv) return true;
-  const go = (k, cd, time, dist) => { if ((u[k] || 0) > gameTime) return false; u[k] = gameTime + cd; const a = (u.faceLeft ? 0 : Math.PI) + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2; u.evMove = { t: 0, time, vx: Math.cos(a) * dist / time, vy: Math.sin(a) * dist / time }; u.invT = time; return true; };
-  if (T.dodge) return go('dodgeAt', T.dodge.cd, T.dodge.time, T.dodge.dist);
-  if (T.ai === 'sws' && T.dash) { if (go('dashAt', T.dash.cd, T.dash.time, T.dash.dist)) { u.ev.dashT = T.dash.time; return true; } return false; }
-  if (T.jump) { if ((u.jumpAt || 0) > gameTime) return false; u.jumpAt = gameTime + T.jump.cd; u.jumpT = T.jump.time; u.invT = T.jump.time; u.ev.jumpT = T.jump.time; u.ev.jumpStart = gameTime; burst(u.x, u.y + 10, '#cfe6ff', 8); return true; }
+// ── 鐵血／帕拉蒂斯單位：跑原本敵人的 AI（開火、子彈、特效、技能、走位、躲子彈都跟原本的敵人一樣）──
+//   指令層（battleSvTick）決定這一幀要打誰（u.aiTg）；有目標就在主迴圈裡當成敵人跑原本的 update（目標＝player 代理），沒有就照指令走路
+//   走路時不跑 AI（不會開火）；動作做到一半（閃避、跳躍、蓄力、火砲、舉盾……）會先做完
+const BSV_CFG = { noEvade: true, dodge: 0, weapon: { class: '' }, armor: { value: 0, blockLow: 0, blockHigh: 0 } };   // 目標是單位／建築時給原本 AI 的 cfg（迴避、護甲由戰局自己算）
+const battleSvBusy = (u) => u.ramT != null || u.gunT != null || u.slamT != null || u.castT != null || u.snipeT != null || u.aimT != null || u.sweepT != null || u.swingT != null || u.artyT != null || u.nadeT != null
+  || (u.T.ai === 'nham' && u.dashT != null) || (u.T.ai === 'sws' && u.dashT > 0) || u.gdT > 0 || u.dodgeT > 0 || u.jumpT > 0;
+function battleSvGhost(u) {   // 目標沒了但動作還沒做完：瞄著原本的位置（不會被打到、也不會被當成單位）
+  const g = u.ghost || (u.ghost = { ghost: true, r: 16, invT: 99, hp: 1, maxHp: 1, effects: [] }), L = u.lastTg || u; g.x = L.x; g.y = L.y; return g;
+}
+const battleSvTgP = (u) => { const X = u.aiTg; if (!X) return null; if (X.ghost) return X; if (!battleIsU(X)) { const p = battleProxy(u, X); p.invT = 0; return p; } if (X.invT == null) X.invT = 0; if (!X.effects) X.effects = []; return X; };   // 給原本 AI 的目標：建築用碰撞範圍上最近的點
+function battleSvIdle(u, dt) {   // 沒跑 AI 的這一幀：冷卻、換彈照常計時
+  u.cool -= dt; u.atkT = (u.atkT ?? 9) + dt; u.phase = (u.phase || 0) + dt;
+  for (const k of ['jumpCd', 'dashCd', 'dodgeCd', 'gdCd', 'wcd', 'touchCd']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt);
+  if (u.trail) { for (const g of u.trail) g.life -= dt; u.trail = u.trail.filter((g) => g.life > 0); }   // 殘影淡出
+  if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) { u.reloadT = 0; u.ammo = u.T.magazine; } }
+}
+function battleSvStep(u, wx, wy, dt) {   // 照指令走一步：蹲著的先站起來；特洛伊一步一停（停頓的那幾幀腳踩在地上不前進）
+  const T = u.T; u.shot = 0; u.aiming = false;
+  if (T.ai === 'crouch' && u.crouch > 0) { u.crouch = Math.max(0, u.crouch - dt / T.upTime); u.moving = false; u.faceLeft = wx < u.x; return true; }
+  if (T.ai === 'troy') {
+    const mv = ASSETS.troy.meta.move, c = (u.walkT = (u.walkT || 0) + dt) % mv.dur; u.tst = 'walk';
+    if (c < mv.t[4] || (c >= mv.t[42] && c < mv.t[44])) { u.moving = true; u.atkT = Math.max(u.atkT || 0, 99); u.faceLeft = wx < u.x; return true; }
+  }
+  return battleInfStep(u, wx, wy, dt);
+}
+function battleGdpNotice(u) {   // 警備士：附近有敵方人形用技能 → 舉盾防禦（原本是玩家用技能時呼叫 gdpNoticeSkill）
+  const G = u.T.guard, seen = u.seenCd || (u.seenCd = new WeakMap()); let hit = false;
+  for (const c of battleDolls()) { if (!battleFoe(u.owner, c.owner)) continue; const p = seen.get(c); seen.set(c, c.skillCd); if (p != null && c.skillCd > p + 0.5 && Math.hypot(c.x - u.x, c.y - u.y) <= G.range) hit = true; }
+  if (!hit || u.gdT > 0 || u.gdCd > 0) return;
+  u.gdT = G.time; u.gdCd = G.cd; u.swingT = null; u.moving = false; if (u.shield == null) u.shield = u.sh;
+  floatText(u.x, u.y - 62, '舉盾防禦', '#8fd0ff'); burst(u.x, u.y - 20, '#cfe6ff', 8);
+}
+function battleSvTick(u, dt) {   // 指令層（跟小兵一樣的綠線／黃線／紅線／巡邏／待命），打的部分交給原本的 AI
+  const D = u.def, R = D.lockRange, T = u.T; u.aiTg = null; u.slow = 0;
+  if (u.stunT > 0) { u.stunT -= dt; u.moving = false; u.aiming = false; return; }   // 眩暈：不能移動、不能攻擊
+  if ((u.lcanUntil || 0) > gameTime && u.cool > 0) u.cool += dt * 0.15;   // 光炮干擾：射速 −15%（開火冷卻走得比較慢）
+  if (T.ai === 'gdp' && T.guard) battleGdpNotice(u);
+  const run = (X) => { u.aiTg = X; u.lastTg = { x: X.x, y: X.y }; };
+  if (u.path && u.path.length && !u.amove && !u.atk) { for (const k of ['ramT', 'gunT', 'slamT', 'castT', 'snipeT', 'aimT', 'sweepT', 'swingT', 'nadeT']) u[k] = null; if (!u.artyOut) u.artyT = null; if (u.T.ai === 'nham') u.dashT = null; u.gdT = 0; }   // 綠線移動：中斷攻擊動作（閃避、跳躍照樣做完）
+  if (battleSvBusy(u)) { const X = u.rtsFoe && battleLive(u.rtsFoe) ? u.rtsFoe : null; if (X) run(X); else u.aiTg = battleSvGhost(u); return; }   // 動作做到一半：先做完
+  if (T.ai === 'troy' && u.modeT > 0) { battleSvIdle(u, dt); u.modeT -= dt; u.moving = false; u.path = null; if (u.modeT <= 0) { u.modeT = 0; u.bomb = u.toBomb; floatText(u.x, u.y - 110, u.bomb ? '砲擊模式' : '一般模式', '#ffd36a'); } return; }   // 特洛伊切換模式（5 秒）
+  for (const o of battleUnits) if (o !== u && o.kind === 'inf') { const dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy); if (d > 0 && d < 26) { const k = (26 - d) / d * 0.5 * Math.min(1, dt * 10), nx = u.x + dx * k, ny = u.y + dy * k; if (!mapSolidAt(nx, ny, 12)) { u.x = nx; u.y = ny; } } }   // 不要疊在一起
+  if (T.ai === 'troy' && u.bomb) {   // 砲擊模式：不移動，只用火砲（射程 1500），火砲照原本的動作（瞄準 → 背上大砲射出 → 後座）
+    const X = T.arty, m = ASSETS.troy.meta; u.path = null; u.moving = false; battleSvIdle(u, dt);
+    const f = u.atk && battleLive(u.atk) && Math.hypot(u.atk.x - u.x, u.atk.y - u.y) <= X.range ? u.atk : battleTroyFoe(u, X.range);
+    if (f && (u.artyAt || 0) <= gameTime) { u.rtsFoe = f; u.artyT = 0; u.artyOut = false; u.tx = f.x; u.ty = f.y; u.mags = 0; u.artyAt = gameTime + X.aim + m.arty.dur + T.reload; run(f); floatText(u.x, u.y - 110, '火砲瞄準', '#ffb347'); }
+    return;
+  }
+  if (T.ai === 'nwing' && !(u.wcd > 0) && !u.path && battleUnits.some((o) => o !== u && o.sv && o.owner === u.owner && isParadeusUnit(o) && Math.hypot(o.x - u.x, o.y - u.y) <= Math.min(T.guard.r, T.boost.r))) {   // 輔翼涅托：範圍內有友軍就支援（沒有敵人也會）
+    u.castK = Math.random() < 0.5 ? 'guard' : 'boost'; u.castT = 0; u.castDone = false; u.wcd = T.cd; u.aiTg = battleSvGhost(u); return;
+  }
+  if (u.atk && !battleLive(u.atk)) { u.atk = u.rtsFoe = null; u.path = null; u.engaged = false; u.hold = { x: u.x, y: u.y }; }   // 紅線目標沒了：原地待命
+  const keepFoe = (r) => { const o = u.rtsFoe; return u.engaged && battleLive(o) && battleEdgeD(u, o) < r ? o : null; };
+  const chase = (X) => { battleSvIdle(u, dt); if (!u.cpath || (u.cpathT = (u.cpathT || 0) - dt) <= 0) { u.cpath = rtsPath(u, X.x, X.y) || [{ x: X.x, y: X.y }]; u.cpathT = 1; } const P = u.cpath; while (P.length > 1 && Math.hypot(P[0].x - u.x, P[0].y - u.y) < 16) P.shift(); if (P[0]) battleSvStep(u, P[0].x, P[0].y, dt); };
+  const fight = (X) => { if (battleEdgeD(u, X) <= R) run(X); else chase(X); };
+  const follow = () => { battleSvIdle(u, dt); const P = u.path; while (P && P.length && Math.hypot(P[0].x - u.x, P[0].y - u.y) < (P.length === 1 ? 6 : 24)) P.shift(); if (P && P.length) battleSvStep(u, P[0].x, P[0].y, dt); };
+  if (u.atk) { u.rtsFoe = u.atk; u.engaged = true; fight(u.atk); return; }
+  if (u.patrol) {
+    const f = keepFoe(R + RTS.patrolAlert + RTS.keep) || battleInfFoe(u, R + RTS.patrolAlert);
+    if (u.engaged && !f) u.wander = null; u.engaged = !!f; u.rtsFoe = f;
+    if (f) { fight(f); return; }
+    battleSvIdle(u, dt); battleInfWander(u, dt); return;
+  }
+  if (u.path && !u.path.length) { u.path = null; u.hold = { x: u.x, y: u.y }; u.amove = false; u.engaged = false; }   // 到了
+  const moving = !!(u.path && u.path.length);
+  if (u.amove && moving) {   // 黃線：鎖敵＋50 內有敵人 → 先停下來打（打完重新尋路回終點）
+    const was = u.engaged, f = keepFoe(R + RTS.keep) || battleInfFoe(u, R + RTS.atkPlus); u.engaged = !!f; u.rtsFoe = f;
+    if (was && !f && u.dest) u.path = rtsPath(u, u.dest.x, u.dest.y);
+    if (f) { fight(f); return; }
+    follow(); return;
+  }
+  if (moving) { u.engaged = false; u.rtsFoe = null; follow(); return; }   // 綠線：只管走
+  const h = u.hold || (u.hold = { x: u.x, y: u.y }), away = Math.hypot(h.x - u.x, h.y - u.y);   // 待命：打鎖敵範圍附近的敵人，追擊不離開待命點 idleLeash
+  const f = keepFoe(R + RTS.keep) || battleInfFoe(u, R + RTS.keep); u.engaged = !!f; u.rtsFoe = f;
+  if (f && away <= RTS.idleLeash + 60) {
+    if (battleEdgeD(u, f) <= R) { run(f); return; }
+    if (Math.hypot(f.x - h.x, f.y - h.y) < R + RTS.idleLeash) { const dx = f.x - h.x, dy = f.y - h.y, d = Math.hypot(dx, dy) || 1, g = Math.min(RTS.idleLeash, d); battleSvIdle(u, dt); battleSvStep(u, h.x + dx / d * g, h.y + dy / d * g, dt); return; }
+  }
+  battleSvIdle(u, dt); u.moving = false; u.aiming = false;
+  if (away > 12) battleSvStep(u, h.x, h.y, dt);   // 打完：走回待命點
+  else if (T.magazine && u.ammo < T.magazine && !(u.reloadT > 0) && !f) u.reloadT = T.reload;   // 空檔補滿彈匣
+}
+function battleFlipB(u, on) {   // 躲子彈用：原本的 AI 只看隊伍 p 的子彈 → 這一幀暫時把「u 的敵人打的子彈」標成 p、自己人的標成 e
+  if (!on) { for (const [b, t] of u.bsvFlip || []) b.team = t; u.bsvFlip = null; return; }
+  const L = u.bsvFlip = [];
+  for (const b of bullets) { const o = b.team === 'p' ? (b.bel ?? (b.src && b.src.owner) ?? battleMe()) : b.bel; if (o == null) continue; const want = battleFoe(u.owner, o) ? 'p' : 'e'; if (b.team !== want) { L.push([b, b.team]); b.team = want; } }
+}
+function battleSvAfter(e, nb0, nm0, nh0, ns0) {   // 這個單位這一幀射出的子彈、導彈、衝擊波：記下陣營（打 e.owner 的敵人），套用戰局的攻擊倍率
+  const k = e.def.am;
+  for (let j = nb0; j < bullets.length; j++) { const b = bullets[j]; if (b.team !== 'e' || b.bel != null) continue; b.bel = e.owner; b.dmg = (b.dmg ?? ENEMY.bulletDmg) * k; if (b.boom) b.boom = { ...b.boom, dmg: b.boom.dmg * k }; }
+  for (const L of [missiles.slice(nm0), homers.slice(nh0), shockWaves.slice(ns0)]) for (const m of L) { if (m.bown != null) continue; m.bown = e.owner; if (m.dmg != null) m.dmg *= k; if (m.splashDmg != null) m.splashDmg *= k; }
+}
+function battleEBulletHit(b) {   // 鐵血／帕拉蒂斯單位（隊伍 e）的子彈打到 b.bel 的敵方人形、單位、建築；回傳 true＝子彈消失（光束、貫穿彈打到單位會繼續飛）
+  const o = b.bel, dmg = b.dmg ?? ENEMY.bulletDmg, gone = (set, X) => { (b[set] || (b[set] = new Set())).add(X); return false; };
+  for (const c of clones) {
+    if (!c.rts || !(c.hp > 0) || c.owner == null || !battleFoe(o, c.owner) || (b.missedC && b.missedC.has(c)) || c.invT > 0 || Math.hypot(b.x - c.x, b.y - c.y) >= b.r + (c.r || 18) || overProne(b, c)) continue;
+    if (b.own) c.lastHitBy = b.own;
+    if (!b.elec && Math.random() < evadeRate(c.def) + effSum(c, 'evade') + defEv(c) + jhAccEv(b)) { floatText(c.x, c.y - 36, 'MISS', '#bfefff'); return gone('missedC', c); }   // 迴避：子彈繼續往前飛
+    if (b.eff) addEffect(c, b.eff, b.own); if (b.vulnHit) addVulnStack(c, b.vulnHit); if (b.accDown) addAccDown(c, b.accDown);
+    hitDirA = Math.atan2(-b.vy, -b.vx); fixAdd = 0; damageClone(c, dmg, !!b.pierce || !!b.elec, b.apv || 0);
+    if (clones.includes(c)) { if (b.elec && b.slow) addSlow(c, b.slow, b.slowTime); if (b.atkDown) addAtkDown(c, b.atkDown); }
+    burst(b.x, b.y, b.beam ? '#8fd0ff' : '#ffb36b', 5);
+    return b.beam || b.thruE ? gone('missedC', c) : true;
+  }
+  for (const u of battleUnits) {
+    if (!battleFoe(o, u.owner) || !(u.hp > 0) || (b.missedB && b.missedB.has(u)) || u.dodgeT > 0 || u.jumpT > 0 || Math.hypot(b.x - u.x, b.y - u.y) >= b.r + (battleAir(u) ? 40 : u.r || 16)) continue;   // 切割者閃避、偵查士跳躍中：子彈穿過
+    battleSureHit = !!b.elec || !!b.pierce; battleHitUnit(u, dmg, b.vx); battleSureHit = false;
+    if (b.elec && b.slow) { u.slowUntil = gameTime + b.slowTime; u.slowM = 1 - b.slow; }
+    burst(b.x, b.y, b.beam ? '#8fd0ff' : '#ffb36b', 5);
+    return b.beam || b.thruE ? gone('missedB', u) : true;
+  }
+  for (const B of battleBlds) { if (!battleFoe(o, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) { battleHit(B, dmg, 0, b.elec || b.thruE ? 999 : b.apv || 0); burst(b.x, b.y, '#ffb36b', 5); return true; } }
   return false;
 }
-function battleGladSlam(u) { u.gslam = { t: 0, done: false }; }   // 角鬥士：躍起猛砸（範圍傷害＋減速）
-function battleSvFoe(u, R) { return u.atk && battleLive(u.atk) ? u.atk : u.rtsFoe && battleLive(u.rtsFoe) && battleEdgeD(u, u.rtsFoe) <= R ? u.rtsFoe : battleInfFoe(u, R); }
-function battleSvLob(u, f, r, dmg, flight, extra) {   // 拋射：飛 flight 秒落在目標位置（範圍）
-  battleFx.push({ a: [u.x, u.y, 0, -50], b: [f.x, f.y, 0, 0], e: 0, dur: flight, tg: null, dmg: 0, vx: f.x - u.x, thin: false, boom: { o: u.owner, x: f.x, y: f.y, r, dmg, ...(extra || {}) } });
-}
-function battleSvAb(u, dt) {   // 每一幀：特殊能力；回傳 true＝這一幀由能力接管（不做一般 AI）
-  const T = u.T, D = u.def, ev = u.ev, m = ASSETS[T.sprite].meta, am = D.am * battleDmgMul(u);
-  if (ev.shot > 0) ev.shot -= dt;
-  if (u.invT > 0) u.invT -= dt;
-  if (u.stunT > 0) { u.stunT -= dt; u.moving = false; return true; }
-  if (u.evMove) { const M = u.evMove; M.t += dt; const nx = u.x + M.vx * dt, ny = u.y + M.vy * dt; if (!mapSolidAt(nx, ny, 12)) { u.x = nx; u.y = ny; } u.moving = true; if (M.t >= M.time) { u.evMove = null; ev.dashT = 0; } return true; }   // 閃避位移中
-  if (u.jumpT > 0) { u.jumpT -= dt; ev.jumpT = u.jumpT; u.moving = false; return true; }   // 偵查士跳躍中
-  if (ev.slamT != null && T.ai === 'nham') { ev.slamT += dt; if (ev.slamT > m.attack.dur) ev.slamT = null; }
-  if (ev.atkT2 != null) { ev.atkT2 += dt; if (ev.atkT2 > ((m.attack || {}).dur || 0.4)) ev.atkT2 = null; }
-  if (ev.rkAnim != null) { ev.rkAnim += dt; if (!m.rocketAnim || ev.rkAnim > m.rocketAnim.dur) ev.rkAnim = null; }
-  // 角鬥士：躍起猛砸
-  if (u.gslam) { const G = u.gslam, X = T.slam, dur = m.slam ? m.slam.dur : 1; G.t += dt; ev.slamT = G.t; u.moving = false;
-    if (!G.done && G.t >= dur * 0.55) { G.done = true; battleAoe(u.owner, u.x, u.y, X.r, X.dmg * am); battleSlowAround(u.owner, u.x, u.y, X.r, 0.2, 5, typeof GLAD_SLOW !== 'undefined' ? GLAD_SLOW : null); rings.push({ x: u.x, y: u.y, r: X.r, life: 0.5, max: 0.5, color: '#ffd36a', linear: true }); burst(u.x, u.y, '#ffd36a', 16); }
-    if (G.t >= dur) { u.gslam = null; ev.slamT = null; } return true; }
-  // 警備士：附近有敵方人形用技能 → 舉盾防禦（站定，每秒護盾 +最大生命 5%）
-  if (T.ai === 'gdp' && T.guard) { const G = T.guard;
-    if (u.gdT > 0) { u.gdT -= dt; ev.gdT = u.gdT; u.moving = false; u.xsh = (u.xsh || 0) + D.maxHp * G.pct * dt; return true; } ev.gdT = 0;
-    if ((u.gdCd || 0) <= gameTime) { const seen = u.seenCd || (u.seenCd = new WeakMap()); let hit = false;
-      for (const c of battleDolls()) { if (!battleFoe(u.owner, c.owner)) continue; const p = seen.get(c); seen.set(c, c.skillCd); if (p != null && c.skillCd > p + 0.5 && Math.hypot(c.x - u.x, c.y - u.y) <= G.range) hit = true; }
-      if (hit) { u.gdT = G.time; u.gdCd = gameTime + G.cd; floatText(u.x, u.y - 62, '舉盾防禦', '#8fd0ff'); burst(u.x, u.y - 20, '#cfe6ff', 8); return true; } } }
-  // 輔翼涅托：隨機一種支援（保護：友軍加護盾；攻擊支援：友軍傷害＋，涅托再加移速）
-  if (T.ai === 'nwing') { const G = T.guard, B = T.boost;
-    if (u.cast) { const C = u.cast, A = m[C.k]; C.t += dt; ev.castT = C.t; ev.castK = C.k; u.moving = false;
-      if (!C.done && C.t >= (A.at || A.dur * 0.5)) { C.done = true; const R = C.k === 'guard' ? G.r : B.r, L = battleUnits.filter((o) => o.owner === u.owner && o.kind === 'inf' && Math.hypot(o.x - u.x, o.y - u.y) <= R);
-        for (const o of L) { const nt = o.sv && BATTLE_SV[o.sv].neto; if (C.k === 'guard') { const v = Math.round(nt ? o.hp * G.netoPct : G.shield); o.xsh = (o.xsh || 0) + v; floatText(o.x, o.y - 60, '護盾 +' + v, '#7fe8ff'); } else { o.wingT = gameTime + B.time; o.wingDmg = nt ? B.netoDmg : B.dmg; o.wingSpd = nt ? B.netoSpd : 0; burst(o.x, o.y - 20, '#ff6b6b', 6); } }
-        floatText(u.x, u.y - 90, (C.k === 'guard' ? '保護' : '攻擊支援') + '（' + L.length + '）', C.k === 'guard' ? '#7fe8ff' : '#ff8a8a'); rings.push({ x: u.x, y: u.y, r: R, life: 0.6, max: 0.6, color: C.k === 'guard' ? '#7fe8ff' : '#ff6b6b', linear: true }); }
-      if (C.t >= A.dur) { u.cast = null; ev.castT = null; } return true; }
-    if ((u.wcd ?? (u.wcd = gameTime + rand(1, 3))) <= gameTime && battleUnits.some((o) => o !== u && o.owner === u.owner && o.kind === 'inf' && Math.hypot(o.x - u.x, o.y - u.y) <= Math.min(G.r, B.r))) { u.cast = { k: Math.random() < 0.5 ? 'guard' : 'boost', t: 0, done: false }; u.wcd = gameTime + T.cd; return true; }
-    if (!u.path && !u.atk) { const L = battleUnits.filter((o) => o !== u && o.owner === u.owner && o.kind === 'inf' && Math.hypot(o.x - u.x, o.y - u.y) < 1200); if (L.length) { let cx = 0, cy = 0; for (const o of L) { cx += o.x; cy += o.y; } cx /= L.length; cy /= L.length; if (Math.hypot(cx - u.x, cy - u.y) > 110) { battleInfStep(u, cx, cy, dt); return true; } } }
-    return !u.path;   // 沒有攻擊：不會自己衝去打（有移動指令時照走）
-  }
-  // 擲彈士：換彈完成 → 站定瞄準 → 丟手雷（範圍）
-  if (T.ai === 'gren' && T.nade) { const N = T.nade;
-    if (u.nade) { const Q = u.nade; Q.t += dt; ev.nadeT = Q.t; u.moving = false; if (!Q.out && Q.t >= N.aim) { Q.out = true; if (battleLive(Q.f)) battleSvLob(u, Q.f, N.r, N.dmg * am, N.flight); } if (Q.t >= Math.max(N.aim, m.nade ? m.nade.dur : N.aim)) { u.nade = null; ev.nadeT = null; } return true; }
-    if (u.reloaded) { u.reloaded = false; const f = battleSvFoe(u, N.range); if (f) { u.nade = { t: 0, f, out: false }; u.faceLeft = f.x < u.x; return true; } } }
-  // 鷹眼涅托：換彈後機率狙擊（蹲下瞄準，貫穿彈）
-  if (T.ai === 'neye' && T.snipe) { const S = T.snipe;
-    if (u.snp) { const Q = u.snp; Q.t += dt; ev.snipeT = Q.t; u.moving = false; if (!Q.out && Q.t >= 0.5) { Q.out = true; const f = Q.f; if (battleLive(f)) { const d = Math.hypot(f.x - u.x, f.y - u.y); battleFx.push({ a: [u.x, u.y, 0, -40], b: [f.x, f.y, 0, -battleAimH(f)], e: 0, dur: d / S.speed, tg: f, dmg: S.dmg * am, vx: f.x - u.x, thin: true, sure: true }); } } if (Q.t >= (m.snipe ? m.snipe.dur : 0.8)) { u.snp = null; ev.snipeT = null; } return true; }
-    if (u.reloaded) { u.reloaded = false; const f = battleSvFoe(u, D.lockRange); if (f && Math.random() < S.chance) { u.snp = { t: 0, f, out: false }; u.faceLeft = f.x < u.x; return true; } } }
-  // 怒錘涅托：距離 min～max 衝向目標
-  if (T.ai === 'nham' && T.dash) { const Dh = T.dash, f = battleSvFoe(u, Dh.max + 20);
-    if (f && (u.ndashAt || 0) <= gameTime) { const d = Math.hypot(f.x - u.x, f.y - u.y); if (d >= Dh.min && d <= Dh.max) { u.ndashAt = gameTime + Dh.cd; const k = Math.min(Dh.dist, d - 40) / d; u.evMove = { t: 0, time: Dh.time, vx: (f.x - u.x) * k / Dh.time, vy: (f.y - u.y) * k / Dh.time }; u.faceLeft = f.x < u.x; return true; } } }
-  // 槍騎兵：火箭彈（填裝好、目標在射程內就發）
-  if (T.ai === 'lancer' && T.lrocket) { const R = T.lrocket, f = battleSvFoe(u, D.lockRange);
-    if (f && (u.rkAt || 0) <= gameTime) { u.rkAt = gameTime + R.reload; const d = Math.hypot(f.x - u.x, f.y - u.y); battleSvLob(u, f, R.r, R.dmg * am, d / R.speed); ev.rkAnim = 0; } }
-  // 重錘士：遠距離＝電磁砲（蓄力、不可迴避、命中減速）；靠近或目標被減速＝走過去用重錘（範圍）
-  if (T.ai === 'hammer') { const G = T.gun, H = T.slam;
-    if (u.hgun) { const Q = u.hgun; Q.t += dt; ev.gunT = Q.t; u.moving = false; if (!Q.out && Q.t >= G.charge) { Q.out = true; const f = Q.f; if (battleLive(f)) { const d = Math.hypot(f.x - u.x, f.y - u.y); battleFx.push({ a: [u.x, u.y, 0, -40], b: [f.x, f.y, 0, -battleAimH(f)], e: 0, dur: d / G.speed, tg: f, dmg: G.dmg * am, vx: f.x - u.x, thin: false, sure: true, onHit: (X) => { if (X.clone) addEffect(X, { id: 'hammer_slow', name: '電磁減速（移速 −' + Math.round(G.slow * 100) + '%）', mark: '緩', color: '#8fd0ff', spd: -G.slow, time: G.slowTime }, null); else { X.slowUntil = gameTime + G.slowTime; X.slowM = 1 - G.slow; } } }); } } if (Q.t >= (m.gun ? m.gun.dur : 0.7)) { u.hgun = null; ev.gunT = null; } return true; }
-    if (u.hslam) { const Q = u.hslam, hitT = (m.attack && m.attack.hit) || 0.5; Q.t += dt; ev.slamT = Q.t; u.moving = false; if (!Q.out && Q.t >= hitT) { Q.out = true; const f = Q.f, x = battleLive(f) ? f.x : u.x, y = battleLive(f) ? f.y : u.y; battleAoe(u.owner, x, y, H.r, H.dmg * am); burst(x, y, '#ffd36a', 12); rings.push({ x, y, r: H.r, life: 0.35, max: 0.35, color: '#ffd36a' }); } if (Q.t >= (m.attack ? m.attack.dur : 0.6) + H.recover) { u.hslam = null; ev.slamT = null; } return true; }
-    const f = battleSvFoe(u, D.lockRange); if (!f) return false; const d = battleEdgeD(u, f); u.engaged = true; u.rtsFoe = f;
-    if ((d <= G.min || battleSlowed(f)) && battleIsU(f)) { if (d <= H.range) { if ((u.hslamAt || 0) <= gameTime) { u.hslamAt = gameTime + H.cd; u.hslam = { t: 0, f, out: false }; u.faceLeft = f.x < u.x; } else u.moving = false; return true; } battleInfStep(u, f.x, f.y, dt); return true; }   // 走過去砸
-    if ((u.hgunAt || 0) <= gameTime) { u.hgunAt = gameTime + G.cd; u.hgun = { t: 0, f, out: false }; u.faceLeft = f.x < u.x; return true; }
-    if (!u.path) { u.moving = false; return true; } return false;
-  }
-  // 特洛伊：一般模式＝機砲＋每 3 輪彈匣一發火砲；砲擊模式＝只用火砲、射程 1500、不能移動；切換 5 秒
-  if (T.ai === 'troy') { const X = T.arty;
-    if (u.modeT > 0) { u.modeT -= dt; u.moving = false; u.path = null; if (u.modeT <= 0) { u.modeT = 0; u.bomb = u.toBomb; floatText(u.x, u.y - 110, u.bomb ? '砲擊模式' : '一般模式', '#ffd36a'); } return true; }
-    if (u.arty) { const Q = u.arty; Q.t += dt; ev.artyT = Q.t; ev.tx = Q.x; ev.ty = Q.y; u.moving = false; if (battleLive(Q.f) && Q.t < X.aim) { Q.x = Q.f.x; Q.y = Q.f.y; }
-      if (!Q.out && Q.t >= X.aim) { Q.out = true; ev.artyOut = true; battleFx.push({ a: [u.x, u.y, 0, -110], b: [Q.x, Q.y, 0, 0], e: 0, dur: X.flight, tg: null, dmg: 0, vx: Q.x - u.x, thin: false, boom: { o: u.owner, x: Q.x, y: Q.y, r: X.r, dmg: X.dmg * am, r2: X.splashR, dmg2: X.splashDmg * am } }); }
-      if (Q.t >= X.aim + (m.arty ? m.arty.dur : 1)) { u.arty = null; ev.artyT = null; ev.artyOut = false; u.artyAt = gameTime + (u.bomb ? T.reload : 0); } return true; }
-    if (u.bomb) { u.path = null; u.moving = false; const f = (u.atk && battleLive(u.atk) && Math.hypot(u.atk.x - u.x, u.atk.y - u.y) <= X.range) ? u.atk : battleTroyFoe(u, X.range); if (f && (u.artyAt || 0) <= gameTime) { u.arty = { t: 0, f, x: f.x, y: f.y, out: false }; u.faceLeft = f.x < u.x; } return true; }
-    if ((u.mags || 0) >= X.afterMags) { const f = battleSvFoe(u, D.lockRange); if (f) { u.mags = 0; u.arty = { t: 0, f, x: f.x, y: f.y, out: false }; u.faceLeft = f.x < u.x; return true; } }
-  }
+function battleETouch(b, o) {   // 砲彈（重砲士）碰到 o 的敵方人形、地面單位、建築
+  for (const c of clones) if (c.rts && c.hp > 0 && c.owner != null && battleFoe(o, c.owner) && Math.hypot(b.x - c.x, b.y - c.y) < b.r + (c.r || 18)) return true;
+  for (const u of battleUnits) if (battleFoe(o, u.owner) && !battleAir(u) && u.hp > 0 && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (u.r || 16)) return true;
+  for (const B of battleBlds) { if (!battleFoe(o, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) return true; }
   return false;
 }
 function battleTroyFoe(u, R) {   // 砲擊模式的目標：射程內最近的敵方地面單位，再來建築（不看視線）
   let best = null, bd = R; for (const X of battleFoeUnits(u.owner)) { if (battleAir(X)) continue; const d = Math.hypot(X.x - u.x, X.y - u.y); if (d < bd) { bd = d; best = X; } } if (best) return best;
   for (const B of battleBlds) { if (!battleFoe(u.owner, B.owner)) continue; const d = Math.hypot(B.x - u.x, B.y - u.y); if (d < bd) { bd = d; best = B; } } return best;
 }
-function battleSvShoot(u, tg) {   // 鐵血單位開火：近戰（殘獸、聖盾）＝直接打到；其他＝子彈（捷豹＝火箭）從槍口飛過去
-  const D = u.def, wp = D.weapon, T = u.T, m = ASSETS[T.sprite].meta, sc = m.scale, mz = m.muzzles ? m.muzzles[0] : m.muzzle || [m.cx, m.cy - 40];
-  u.faceLeft = tg.x < u.x; if (u.cool > 0 || u.reloadT > 0 || D.noAtk) return;
+function battleSvShoot(u, tg) {   // 工程蟻開火：跟兵蟻一樣從背上的小砲射出子彈（真的子彈，飛到才算，打 u.owner 的敵人）
+  const D = u.def, wp = D.weapon, T = u.T, m = ASSETS[T.sprite].meta, sc = m.scale * BATTLE_ANT.size, mz = m.muzzle || [m.cx, m.cy - 40];
+  u.faceLeft = tg.x < u.x; if (u.cool > 0 || u.reloadT > 0) return;
   if (wp.magazine && u.ammo <= 0) { u.reloadT = wp.reload; return; }
-  const ox = (u.faceLeft ? 1 : -1) * (mz[0] - m.cx) * sc, oy = (mz[1] - m.cy) * sc;   // 敵人的圖原本朝左
-  const T0 = battleIsU(tg) ? null : BATTLE_BLD[tg.kind], b0 = battleIsU(tg) ? [tg.x, tg.y, 0, -battleAimH(tg)] : [clamp(u.x, tg.x - T0.w * 0.4, tg.x + T0.w * 0.4), tg.y + T0.h / 2, 0, -rand(30, 110)];
-  const dist = Math.hypot(b0[0] - u.x, b0[1] - u.y), dmg = wp.damage * wp.pellets * battleDmgMul(u), onHit = battleSvOnHit(u);
-  if (D.melee && T.slam && T.ai === 'nham') { const H = T.slam; battleFx.push({ a: b0, b: b0, e: 0, dur: H.hit, tg: null, dmg: 0, thin: true, boom: { o: u.owner, x: tg.x, y: tg.y, r: H.r, dmg: H.dmg * D.am * battleDmgMul(u) }, onBoom: (K) => battleStunAround(u.owner, K.x, K.y, H.r, H.stun, H.stunTime) }); u.cool = H.cd; u.atkT = 0; u.ev.slamT = 0; return; }   // 怒錘涅托：重錘砸地（範圍、機率眩暈）
-  if (D.melee) { battleFx.push({ a: b0, b: b0, e: 0, dur: 0.12, tg, dmg, vx: tg.x - u.x, thin: true, melee: true, sure: !!T.elec, onHit }); if (T.ai === 'glad') { u.gHits = (u.gHits || 0) + 1; u.ev.atkT2 = 0; if (T.slam && u.gHits >= T.slam.after) { u.gHits = 0; battleGladSlam(u); } } }   // 角鬥士：打幾下之後躍起猛砸
-  else if (T.blastR || T.shellBoom) { const r = T.blastR || T.shellBoom.r; battleFx.push({ a: [u.x, u.y, ox, oy], b: b0, e: 0, dur: dist / wp.speed[0], tg: null, dmg: 0, vx: tg.x - u.x, thin: false, boom: { o: u.owner, x: tg.x, y: tg.y, r, dmg }, onBoom: T.hitDebuff ? (K) => battleDebuffAround(u.owner, K.x, K.y, r, T.hitDebuff) : null }); }   // 光炮士（光束彈）、重砲士（爆炸彈）：落點範圍
-
-  else battleFx.push({ onHit, sure: !!T.pierce, a: [u.x, u.y, ox, oy], b: b0, e: 0, dur: dist / (BATTLE_SV[u.sv || 'dino'].rocket ? T.rocket.speed : wp.speed[0]), tg, dmg, vx: tg.x - u.x, thin: !BATTLE_SV[u.sv || 'dino'].rocket, aoe: BATTLE_SV[u.sv || 'dino'].rocket ? { o: u.owner, r: T.rocket.r, x: tg.x, y: tg.y } : null });   // 捷豹的火箭：落點範圍爆炸
-  u.cool = wp.cooldown / battleRateMul(u); u.atkT = 0; if (u.ev) u.ev.shot = 0.08; if (wp.magazine) { u.ammo--; if (u.ammo <= 0) { u.reloadT = wp.reload; u.mags = (u.mags || 0) + 1; } }
+  const b = m.box, ox = (u.faceLeft ? 1 : -1) * (mz[0] - b[0] - BATTLE_ANT.foot[0]) * sc, oy = (mz[1] - b[1] - BATTLE_ANT.foot[1]) * sc, P = battleIsU(tg) ? tg : battleProxy(u, tg), sx = u.x + ox, sy = u.y + oy;   // 槍口：圖原本朝左，腳底對齊單位位置
+  const a = Math.atan2(P.y - sy, P.x - sx) + rand(-0.05, 0.05);
+  bullets.push({ x: sx, y: sy, vx: Math.cos(a) * T.bulletSpeed, vy: Math.sin(a) * T.bulletSpeed, age: 0, life: T.bulletLife, r: T.bulletR, team: 'e', dmg: wp.damage, style: T.bulletStyle, thin: T.bulletThin, bel: u.owner, own: u });
+  if (T.flash) burst(sx, sy, '#ffd27a', 4);
+  u.cool = wp.cooldown; u.atkT = 0; if (wp.magazine) { u.ammo--; if (u.ammo <= 0) u.reloadT = wp.reload; }
 }
 function battleInfShoot(u, tg) {
   if (u.sv) return battleSvShoot(u, tg);
@@ -19861,11 +19886,11 @@ function battleInfTick(u, dt) {
     else { u.atkT += dt; u.moving = false; if (!battleInfFollow(u, dt)) battleInfStep(u, B.x, B.y + T.h / 2 + 30, dt); return; }
   }
   if (u.lead) battleExpFollow(u);   // 其他勢力的擴編單位
+  if (u.sv) { battleSvTick(u, dt); return; }   // 鐵血／帕拉蒂斯單位：原本敵人的 AI
   const D = u.def, wp = D.weapon, R = D.lockRange;
   u.cool -= dt; u.atkT += dt; u.animT += dt; u.moving = false; u.slow = 0;
   if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) { u.reloadT = 0; u.ammo = wp.magazine; u.reloaded = true; } }
   if (!u.sv && u.stunT > 0) { u.stunT -= dt; u.moving = false; return; }   // 小兵被眩暈
-  if (u.sv && battleSvAb(u, dt)) return;   // 鐵血／帕拉蒂斯單位的特殊能力（手雷、狙擊、火砲、支援……）進行中：不做一般 AI
   for (const o of battleUnits) if (o !== u && o.kind === 'inf') { const dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy); if (d > 0 && d < 26) { const k = (26 - d) / d * 0.5 * Math.min(1, dt * 10), nx = u.x + dx * k, ny = u.y + dy * k; if (!mapSolidAt(nx, ny, 12)) { u.x = nx; u.y = ny; } } }   // 不要疊在一起
   if (u.atk && !battleLive(u.atk)) { u.atk = u.rtsFoe = null; u.path = null; u.engaged = false; u.hold = { x: u.x, y: u.y }; }   // 紅線目標沒了：原地待命
   const keepFoe = (r) => { const o = u.rtsFoe; return u.engaged && battleLive(o) && battleEdgeD(u, o) < r ? o : null; };   // 交戰中：同一個敵人打到死（或拉開）
@@ -20101,11 +20126,11 @@ function battleDrawInf(u) {   // 小兵：NPC 的圖；腳下的圈＝玩家顏�
   if (u.sv) { battleDrawSv(u); return; }
   drawNpc(u);
 }
-function battleDrawSv(u) {   // 鐵血單位：原本敵人的動畫（用一個代理物件給 drawSpriteEnemy 畫，不動到單位本身的計時）；腳下玩家顏色的圈、血條
+function battleDrawSv(u) {   // 鐵血／帕拉蒂斯單位：原本敵人的動畫；腳下玩家顏色的圈、血條
   const T = u.T; if (!imgs['enemy_' + T.sprite]) { ensurePack(T.sprite).catch(() => {}); return; }
   const q = proj(u.x, u.y), m = ASSETS[T.sprite].meta; ground(q, u.x, u.y); ctx.strokeStyle = u.ringCol; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const e = u.ev; Object.assign(e, { T, x: u.x, y: u.y, r: 0, phase: u.ph, moving: u.moving, atkT: u.moving ? 99 : u.atkT, lastT: gameTime, reloadT: u.reloadT, faceLeft: u.faceLeft, crouch: T.ai === 'crouch' && !u.moving && u.engaged ? 1 : 0, tst: u.moving ? 'walk' : 'gun', shT: 9, walkT: u.moving ? gameTime + u.ph : 0 });
-  drawSpriteEnemy(e); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const g of u.trail || []) { ctx.save(); ctx.globalAlpha = 0.3 * g.life / 0.25; drawSpriteEnemy({ ...u, x: g.x, y: g.y, r: 0, trail: null, ghost: true }); ctx.restore(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }   // 閃避殘影（切割者、劍盾士）
+  const r0 = u.r; u.r = 0; drawSpriteEnemy(u); u.r = r0; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);   // 原本敵人的畫法（動畫、槍口、預警圈都照原本），腳下的紅圈換成玩家顏色的圈
   if (u.hp < u.maxHp || u.sh < u.shMax || u.xsh > 0) { const top = (m.box[1] - m.cy) * m.scale, bw = Math.max(36, u.r * 2.4); upright(q, u.x, u.y); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 10, bw, 5); ctx.fillStyle = u.barCol; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 9, (bw - 2) * Math.max(0, u.hp) / u.maxHp, 3);
     const shv = Math.max(0, u.sh || 0) + (u.xsh || 0), shm = Math.max(u.shMax || 0, shv); if (shm > 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - bw / 2, u.y + top - 15, bw, 4); ctx.fillStyle = '#8fd0ff'; ctx.fillRect(u.x - bw / 2 + 1, u.y + top - 14, (bw - 2) * shv / shm, 2); }   // 護盾條（藍，含額外護盾）
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
@@ -20892,7 +20917,7 @@ function rtsPanelInit() {
   for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'svdoll', 'pdoll', 'mech', 'arsenal', 'expand', 'research', 'power', 'energy', 'node', 'shaxiang', 'commission', 'mindlab', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', pdoll: '生產射擊士、擲彈士、警備士；升級到二級解鎖重砲士、劍盾士（研發通用涅托素體後還有涅托）', arsenal: '生產特洛伊、槍騎兵', svdoll: '生產一階鐵血單位（捷豹、切割者、殘獸、胡蜂）；升級到二級解鎖二階（痛擊者、獵鷗、龍騎兵）', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '，擴編一起），全陣營最多 ' + T.cap + ' 個單位；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; if (SB.tool && SB.tool.build && SB.tool.item.b === kk) sbGhostEnd(); else battleGhostBuild(kk); rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
   tapBtn($('rtsCom'), () => { const B = battleSelB; if (B && B.kind === 'commission') battleComRelease(B); rtsPanel(); });   // 委託中心：停止委託（釋放入駐的小兵）
   tapBtn($('rtsAutoExp'), () => { const B = battleSelB; if (!B || B.kind !== 'expand') return; B.autoOff = !B.autoOff; rtsPanel(); });   // 自動擴編中心：開關
-  tapBtn($('rtsTroy'), () => { const L = rtsSel.filter((u) => u.sv === 'troy' && u.owner === battleMe() && !(u.modeT > 0)); const to = !L.every((u) => u.bomb); for (const u of L) { u.toBomb = to; u.modeT = 5; u.arty = null; u.ev.artyT = null; u.path = null; floatText(u.x, u.y - 110, '切換中（5 秒）', '#ffd36a'); } rtsPanel(); });
+  tapBtn($('rtsTroy'), () => { const L = rtsSel.filter((u) => u.sv === 'troy' && u.owner === battleMe() && !(u.modeT > 0)); const to = !L.every((u) => u.bomb); for (const u of L) { u.toBomb = to; u.modeT = 5; u.artyT = null; u.artyOut = false; u.path = null; floatText(u.x, u.y - 110, '切換中（5 秒）', '#ffd36a'); } rtsPanel(); });
   tapBtn($('rtsUp'), () => { if (!battleSelB) return; const err = battleUpgrade(battleSelB); if (err) floatText(player.x, player.y - 60, err, '#ff8f83'); rtsPanel(); });
   tapBtn($('rtsDesel'), () => { rtsSel = []; battleSel = []; battleSelB = null; rtsPanel(); });
   tapBtn($('rtsAuto'), () => { if (!rtsSel.length) return; const all = rtsSel.every((u) => u.rtsAuto !== false); for (const u of rtsSel) u.rtsAuto = !all; rtsPanel(); });   // 全部開著 → 全部關；否則全部開
@@ -23760,6 +23785,11 @@ function damage(amount, pierce, armorPen = 0) {
   if (player && player.fake) { if (player.ctrl) defHitCtrl(amount * atkMulNow); return; }   // 滅星行動：敵人帶路用的假目標／控制室
   if (player.defDown) return;   // 滅星行動／塌縮之谷：倒下（觀戰中）
   if (nightProxy && player === nightProxy && nightProxy.crewNpc) { const n = nightProxy; if (n.inTank && trainVeh && trainVeh.rider === n) vehDamage(trainVeh, amount * atkMulNow, pierce, armorPen); else npcHurt(n, amount * atkMulNow, 0); return; }   // 訓練場：敵人打的是坦克駕駛員（開著坦克＝打坦克）
+  if (nightProxy && player === nightProxy && curAtk && curAtk.bsv) {   // 戰局：鐵血／帕拉蒂斯單位的近戰、接觸傷害（套用攻擊倍率）
+    const o = nightProxy, v = amount * atkMulNow * curAtk.def.am; if (o.ghost) return;
+    if (o.bproxy) battleHit(o.bref, v, 0, pierce ? 999 : armorPen); else if (o.clone) damageClone(o, v, pierce, armorPen); else if (o.unit) { battleSureHit = !!pierce; battleHitUnit(o, v, o.x - curAtk.x); battleSureHit = false; }
+    return;
+  }
   if (nightProxy && player === nightProxy && nightProxy.T && enemies.includes(nightProxy)) { const o = nightProxy; hitEnemy(o, amount * atkMulNow, '#ffb070', true); if (o.hp <= 0 && enemies.includes(o)) killEnemy(o); return; }   // 中立敵對：敵人之間互打
   if (nightProxy && player === nightProxy) { damageClone(nightProxy, amount, pierce, armorPen); return; }   // 夜戰：敵人打的是 AI 隊友
   if (!player.ride && ffBlock(player)) return;   // K5 立場盾：不受傷害（穿透護盾也無效）
@@ -23830,6 +23860,7 @@ function moveWithCover(en, dx, dy) {
   if (en !== player && en.effects && en.effects.length) [dx, dy] = confMove(en, dx, dy);   // 混亂：移動方向被竄改（玩家在操作那裡處理）
   if (en.repHoldT > gameTime && en !== player && !(en.kvx || en.kvy)) return;   // 機巧士的「原地待命」：被維修的單位不能移動
   if (en.wingT > gameTime && en.wingSpd && en !== player) { dx *= 1 + en.wingSpd; dy *= 1 + en.wingSpd; }   // 輔翼涅托的攻擊支援：涅托移速 +20%
+  if (en.bsv) { const k = battleSpdMul(en, true); dx *= k; dy *= k; }   // 戰局：戰鬥涅托素體、被減速、光炮干擾
   if (en.cmdMoveT > gameTime && en !== player) { dx *= 1 + COMMANDER.orders[0].spd; dy *= 1 + COMMANDER.orders[0].spd; }   // 指揮士的機動指令：移速 +25%
   const hov = en.T && en.T.hover;   // 懸浮單位：不受地面減速
   if (!hov && isNight() && mudAt(en.x, en.y)) { dx *= 0.55; dy *= 0.55; }
@@ -25243,6 +25274,13 @@ function updateShockWaves(dt) {
     const w = shockWaves[i], B = BOSSES.agent.special; w.R += (w.speed || B.waveSpeed) * dt;
     // 只有波前那一圈有傷害；波前經過時正在閃避（無敵）就躲掉了。w.eff：命中附加的效果（角鬥士的減速）
     const front = (u) => Math.abs(Math.hypot(u.x - w.x, u.y - w.y) - w.R) < (w.band || B.band) + (u.r || 0);
+    if (w.bown != null) {   // 戰局：波前經過 bown 的敵方地面單位、人形、建築各打一次（減速照原本）
+      for (const X of battleFoeUnits(w.bown)) { if (battleAir(X) || w.hit.has(X) || !front(X)) continue; w.hit.add(X);
+        if (X.clone) { if (!(X.invT > 0)) { damageClone(X, w.dmg); if (w.eff && clones.includes(X)) addEffect(X, w.eff, null); } }
+        else { battleHitUnit(X, w.dmg, X.x - w.x); if (w.eff && w.eff.spd) { X.slowUntil = gameTime + w.eff.time; X.slowM = 1 + w.eff.spd; } } }
+      for (const Bd of battleBlds) { if (!battleFoe(w.bown, Bd.owner) || w.hit.has(Bd)) continue; const T = BATTLE_BLD[Bd.kind], d = Math.hypot(Math.max(0, Math.abs(w.x - Bd.x) - T.w / 2), Math.max(0, Math.abs(w.y - Bd.y) - T.h / 2)); if (d <= w.R) { w.hit.add(Bd); battleHit(Bd, w.dmg); } }
+      if (w.R >= w.max) shockWaves.splice(i, 1); continue;
+    }
     if (!w.hit.has(player) && front(player)) { w.hit.add(player); if (player.invT <= 0) { damage(w.dmg); burst(player.x, player.y, '#ff7ab8', 12); if (w.eff) { addEffect(player, w.eff, null); floatText(player.x, player.y - 52, '減速', '#7fb8ff'); } } else floatText(player.x, player.y - 40, '閃避', '#bfefff'); }
     for (const c of clones.slice()) if (!w.hit.has(c) && front(c)) { w.hit.add(c); if (!(c.invT > 0)) { damageClone(c, w.dmg); if (w.eff && clones.includes(c)) addEffect(c, w.eff, null); } }
     if (w.R >= w.max) shockWaves.splice(i, 1);
@@ -26424,6 +26462,11 @@ const jupH = (h0, d0, d) => Math.max(6, h0 + (28 - h0) * d / d0);
 function hgunShell(b, dt, blocks) {
   b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
   if (Math.random() < 0.5) particles.push({ x: b.x + rand(-3, 3), y: b.y + rand(-3, 3), vx: rand(-20, 20), vy: rand(-20, 20), life: 0.2, max: 0.2, color: Math.random() < 0.5 ? '#ffb066' : '#cfd8dc' });
+  if (b.bel != null && rtsOn()) {   // 戰局：碰到敵方（人形、地面單位、建築）、地形或飛完就爆炸，炸 b.bel 的敵人
+    const end = b.life <= 0 || mapSolidAt(b.x, b.y, b.r, true) || battleETouch(b, b.bel);
+    if (end) { const X = b.boom; blasts.push({ x: b.x, y: b.y, r: X.r, life: 0.3, max: 0.3, level: 0 }); rings.push({ x: b.x, y: b.y, r: X.r * 1.3, life: 0.3, max: 0.3, color: '#ff8a3d' }); burst(b.x, b.y, '#ffb066', 10); battleAoe(b.bel, b.x, b.y, X.r, X.dmg); }
+    return end;
+  }
   let end = b.life <= 0 || ((bigMap() || isNight() || isTrain()) && mapSolidAt(b.x, b.y, b.r, true));
   if (!end) for (const blk of blocks) if (Math.abs(b.x - blk.x) < b.r + blk.r && Math.abs(b.y - blk.y) < b.r + blk.r) { end = true; break; }
   if (!end) for (const c of clones) if (Math.hypot(b.x - c.x, b.y - c.y) < b.r + c.r) { end = true; break; }
@@ -28733,7 +28776,7 @@ function penDrawWorld() {   // 發動時從筆擴散出去的藍綠色光圈
   penRings = penRings.filter((g) => g.t < 0.6);
 }
 /* ───────── 指揮士：不攻擊；跟著友軍、離目標保持距離；有友軍在範圍內就發動指令（站定、舉手放出綠色訊號） ───────── */
-const cmdrAllies = (e, r) => enemies.filter((o) => o !== e && o.hp > 0 && !o.dummy && isParadeusUnit(o) && Math.hypot(o.x - e.x, o.y - e.y) <= r);
+const cmdrAllies = (e, r) => enemies.filter((o) => o !== e && o.hp > 0 && !o.dummy && isParadeusUnit(o) && (o.owner ?? null) === (e.owner ?? null) && Math.hypot(o.x - e.x, o.y - e.y) <= r);   // 戰局：只算同一個玩家的
 function cmdrApply(e, O) {
   const list = cmdrAllies(e, O.r).concat([e]);
   for (const o of list) {
@@ -29239,7 +29282,17 @@ function updateMissiles(dt) {
       ms.tx = ms.x; ms.ty = ms.y;
     } else if (ms.t < ms.T) continue;
     missiles.splice(i, 1);
-    if (ms.bown != null) { battleAoe(ms.bown, ms.tx, ms.ty, ms.r, ms.dmg); blasts.push({ x: ms.tx, y: ms.ty, r: ms.r, life: 0.4, max: 0.4, level: 0 }); burst(ms.tx, ms.ty, '#ff6b3d', 10); burst(ms.tx, ms.ty, '#ffb347', 6); sfx.boom(); continue; }   // 戰局：我方 88 號超新星機甲的導彈
+    if (ms.bown != null) {   // 戰局：爆炸打 bown 的敵方（地面單位、人形、建築）；濺射、命中減益照原本
+      battleAoe(ms.bown, ms.tx, ms.ty, ms.r, ms.dmg, ms.splashR, ms.splashDmg ?? ms.dmg);
+      if (ms.debuff) battleDebuffAround(ms.bown, ms.tx, ms.ty, ms.r, ms.debuff);
+      if (ms.eff || ms.burn) for (const X of battleFoeUnits(ms.bown)) if (X.clone && clones.includes(X) && Math.hypot(X.x - ms.tx, X.y - ms.ty) <= ms.r + X.r) { if (ms.eff) addEffect(X, ms.eff, null); if (ms.burn) addBurn(X, ms.burn); }
+      if (ms.splashR) { blasts.push({ x: ms.tx, y: ms.ty, r: ms.splashR, life: 0.35, max: 0.35, level: 0 }); rings.push({ x: ms.tx, y: ms.ty, r: ms.splashR, life: 0.35, max: 0.35, color: '#ff8a3d' }); }
+      blasts.push({ x: ms.tx, y: ms.ty, r: ms.r, life: 0.4, max: 0.4, level: 0 });
+      const nd = Math.hypot(ms.tx - cam.x, ms.ty - cam.y), sk = nd < 700 ? 1 - nd / 700 : 0;   // 離鏡頭遠的爆炸不晃畫面
+      if (ms.beamLob) { burst(ms.tx, ms.ty, '#8fd0ff', 12); burst(ms.tx, ms.ty, '#ffffff', 5); shake = Math.max(shake, 2 * sk); }
+      else { burst(ms.tx, ms.ty, '#ff6b3d', 10); burst(ms.tx, ms.ty, '#ffb347', 8); shake = Math.max(shake, 4 * sk); if (sk > 0) sfx.boom(); }
+      continue;
+    }   // 戰局：我方 88 號超新星機甲的導彈
     if (ms.team === 'p') { if (ms.foe) foeDo(() => vehBlast(ms.tx, ms.ty, ms.am)); else vehBlast(ms.tx, ms.ty, ms.am); continue; }   // 演習敵方坦克的火箭：炸我方   // 我方火箭（KV-2）：炸敵人
     if (ms.sayeSmoke) { const P = ms.sayeSmoke; sayeFx.smokes.push({ x: ms.tx, y: ms.ty, r: P.smokeR, life: P.life, t: 0, seed: Math.random() * 6 }); burst(ms.tx, ms.ty, '#cfd8dc', 16); continue; }   // 紗耶的煙霧彈
     if (ms.smoke) { smokes.push({ x: ms.tx, y: ms.ty, r: ms.smoke.r, life: ms.smoke.life, t: 0, eff: ms.smoke.eff, seed: Math.random() * 6 }); burst(ms.tx, ms.ty, '#cfd8dc', 14); continue; }   // 干擾煙霧彈
@@ -30185,17 +30238,20 @@ function update(dt) {
   }
 
   if (vs) vsUpdate(dt);
-  const vb0 = viewBounds(), far = vs || isDef() || drillMode || (phase && phase.collapse) ? 1e9 : Math.max(vb0.hw, -vb0.t, vb0.b) * 1.8;   // 對戰：遠處 AI 之間的子彈也要算
+  const vb0 = viewBounds(), far = vs || isDef() || drillMode || rtsOn() || (phase && phase.collapse) ? 1e9 : Math.max(vb0.hw, -vb0.t, vb0.b) * 1.8;   // 對戰：遠處 AI 之間的子彈也要算
   const P0 = player; feralOn = enemies.some((x) => x.T?.feral && x.hp > 0);
+  const bsvN = rtsOn() ? battleUnits.filter((u) => u.bsv && u.hp > 0) : null; if (bsvN && bsvN.length) enemies.push(...bsvN);   // 戰局：鐵血／帕拉蒂斯單位這一幀跑原本敵人的 AI（迴圈結束就拿出來）
   for (let i = enemies.length - 1; i >= 0; i--) {
+    if (enemies[i].bsv && !(enemies[i].aiTg && enemies[i].hp > 0)) { const s = enemies[i]; if (s.effects && s.effects.length) tickEffects(s, dt); continue; }   // 戰局：這一幀沒有要打的（照指令走路）→ 不跑 AI
     { const s = enemies[i]; if (s.effects && s.effects.length && !s.fighter) tickEffects(s, dt);   // 敵人身上的效果（例如混亂）也要倒數，不然會永遠掛著
       if (s.tpsDownT > 0) s.tpsDownT -= dt; if (s.stunT > 0 && !s.fighter) { s.stunT -= dt; s.moving = false; s.aiming = false; s.firing = false; continue; } }   // 眩暈：不能移動、不能攻擊（計時也停住）
     if (enemies[i].npcFoe) { if (!enemies[i].ride) npcStep(enemies[i], dt, true); continue; }   // 演習：開著坦克的駕駛員由坦克處理   // 訓練場召喚的敵對 NPC
     if (enemies[i].dummy) continue;   // 訓練場標靶：不動、不攻擊（傷害在 trainDummyTick 結算）
     if (enemies[i].hp0 == null) enemies[i].hp0 = enemies[i].hp;   // 出場時的生命（機巧士判斷要不要維修用）
-    const eO = enemies[i], nbF = bullets.length, C0 = clones; let nT = isNight() || isTrain() || (phase && phase.collapse) ? nightEnemyTarget(enemies[i]) : liuSups().length && !vs && !drillMode ? liuEnemyTarget(enemies[i]) : null;   // 劉氏步槍的支援人形：一般模式也會被敵人鎖定   // 夜戰：敵人會鎖定離自己最近的人形（含 AI 隊友）
+    const eO = enemies[i], nbF = bullets.length, C0 = clones, cfg0 = cfg; let nT = eO.bsv ? battleSvTgP(eO) : isNight() || isTrain() || (phase && phase.collapse) ? nightEnemyTarget(enemies[i]) : liuSups().length && !vs && !drillMode ? liuEnemyTarget(enemies[i]) : null;   // 劉氏步槍的支援人形：一般模式也會被敵人鎖定   // 夜戰：敵人會鎖定離自己最近的人形（含 AI 隊友）
     if (feralOn) { const ft = feralRetarget(enemies[i], nT || P0, P0, C0); if (ft) nT = ft; }   // 中立敵對：互相攻擊
-    if (nT && nT !== P0) { player = nT; clones = C0.filter((c) => c !== nT); nightProxy = nT; }
+    if (nT && nT !== P0) { player = nT; clones = C0.filter((c) => c !== nT && (!eO.bsv || (c.rts && c.owner != null && battleFoe(eO.owner, c.owner)))); nightProxy = nT; }   // 戰局：範圍攻擊只打得到敵方人形
+    if (eO.bsv) { cfg = nT.clone ? nT.def : BSV_CFG; eO.shield = eO.sh; if (eO.T.dodge || eO.T.jump) battleFlipB(eO, true); }   // 戰局：迴避用目標人形自己的；護盾跟戰局同步；躲子彈看敵人的子彈
     try {
     const e = enemies[i], toward = Math.atan2(player.y - e.y, player.x - e.x), dist = Math.hypot(player.x - e.x, player.y - e.y);
     if (e.fighter || e.guard) continue;   // 對戰模式的人形 AI 另外更新（vsUpdate）
@@ -30302,6 +30358,7 @@ function update(dt) {
     if (dist < e.r + player.r && e.touchCd <= 0 && player.invT <= 0) { damage(T.contactDmg); e.touchCd = T.contactEvery; }
     } finally {
       enemyShotSfx(e, nb0, nm0, nh0);
+      if (e.bsv) battleSvAfter(e, nb0, nm0, nh0, ns0);   // 戰局：子彈記下陣營、套用攻擊倍率
       for (let j = nb0; j < bullets.length; j++) if (bullets[j].team === 'e') bullets[j].own = e;   // 子彈記住射手
       curAtk = null;
       if (atkMulNow !== 1) {
@@ -30316,10 +30373,12 @@ function update(dt) {
     }
     } finally {
       if (nightProxy) { player = P0; clones = C0; nightProxy = null; }
+      if (eO.bsv) { cfg = cfg0; eO.sh = eO.shield ?? eO.sh; if (eO.bsvFlip) battleFlipB(eO, false); }
       if (eO.fac) { for (let k = nbF; k < bullets.length; k++) if (bullets[k].team === 'e' && !bullets[k].fac) bullets[k].fac = eO.fac;   // 塌縮之谷：子彈記下陣營，打得到別的陣營的敵人
         if (eO.colRetreat && colLine && colLine.landed && eO.x > colLine.x - 700) eO.x = colLine.x - 700; }   // 第二階段：被砲擊線擋在西邊的正規軍過不來
     }
   }
+  if (bsvN && bsvN.length) enemies = enemies.filter((x) => !x.bsv);
   tickTyphonBeams(dt);
   if (isNight()) nightAfterEnemies(dt);
   separateEnemies();
@@ -30349,6 +30408,7 @@ function update(dt) {
     if (b.life <= 0 || Math.hypot(b.x - player.x, b.y - player.y) > far) { bullets.splice(i, 1); continue; }
     if (isDef() && b.team !== 'p' && Math.hypot(b.x - DEF.modem.x, b.y - DEF.modem.y) < DEF.modem.r + b.r) { defHitCtrl(b.dmg || 0); burst(b.x, b.y, '#ffb36b', 3); bullets.splice(i, 1); continue; }   // 滅星行動：敵人的子彈打到數據機
     if (b.team === 'p' && rtsOn() && battleBulletHit(b)) { bullets.splice(i, 1); continue; }   // 戰局：我方人形的子彈打到敵方單位、建築
+    if (b.team === 'e' && b.bel != null && rtsOn() && battleEBulletHit(b)) { bullets.splice(i, 1); continue; }   // 戰局：鐵血／帕拉蒂斯單位的子彈
     if ((bigMap() || isNight() || isTrain()) && mapSolidAt(b.x, b.y, b.r, true)) { burst(b.x, b.y, '#c8c2b4', 3); bullets.splice(i, 1); continue; }   // 戰局：山、房屋、樹木擋子彈
     if (isDef() && b.team !== 'p' && inSafe(b)) { bullets.splice(i, 1); continue; }   // 滅星行動：敵人的子彈打不進網路操作站
     if ((bigMap() || isNight() || isTrain()) && lowCoverAt(b.x, b.y)) { b.overX = b.x; b.overY = b.y; }   // 子彈剛飛過半磚掩體（記下位置，見 overProne）
@@ -30359,6 +30419,7 @@ function update(dt) {
       a += clamp(d, -b.home.turn * dt, b.home.turn * dt); b.vx = Math.cos(a) * b.home.speed; b.vy = Math.sin(a) * b.home.speed + 34 * dt;
     }
     if (b.elec) { b.vy -= 34 * dt; if (!b.noSpark && Math.random() < 0.8) particles.push({ x: b.x + rand(-5, 5), y: b.y + rand(-5, 5), vx: rand(-40, 40) - b.vx * 0.05, vy: rand(-40, 40) - b.vy * 0.05, life: 0.3, max: 0.3, color: Math.random() < 0.5 ? '#7fd4ff' : '#c8f0ff' }); }
+    if (b.team === 'e' && b.bel != null && rtsOn()) continue;   // 戰局單位的子彈：上面已經算過（不會打到鏡頭的 player）
     // 陣營保險：子彈記下射手所屬的陣營（第一次檢查時決定）；射手是我方的子彈不會傷到我方（玩家、隊友、坦克），射手是敵方的子彈不會傷到敵人
     if (b.faction === undefined) b.faction = unitFaction(b.src || b.own) ?? (b.team === 'p' ? unitFaction(player) : null);   // 沒記射手的我方子彈＝玩家打的   // 子彈記下射手的陣營（第一次檢查時）
     const bFac = b.reflected ? null : b.faction;   // 被反彈的子彈：不套陣營判斷（反彈者的子彈照打）
