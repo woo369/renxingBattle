@@ -19327,20 +19327,20 @@ const BATTLE_SV = {
   gfac: { T: 'GFAC', hp: 4, src: 'mech', cost: 5500, parts: 100, buildT: 35 },
   raid: { T: 'RAID', air: true, hp: 1, atk: 1, src: 'mech', cost: 3000, parts: 100, buildT: 30 },   // 突襲：戰局限定的空中單位（數值直接是戰局用的）   // 歌利亞工廠：在綜合機甲工廠生產；生產的歌利亞屬於工廠的玩家
   // 正規軍（又貴又強：火砲＋裝甲；倍率照使用者 12/31 22:36 的表）
-  spk: { fac: 'kcco', T: 'SPIKE', hp: 3, src: 'khq', cost: 700, buildT: 5 },
+  spk: { fac: 'kcco', T: 'SPIKE', hp: 3, atk: 3, src: 'khq', cost: 700, buildT: 5 },
   cycl: { fac: 'kcco', T: 'CYC_LITE', hp: 3, atk: 2, src: 'kf1', cost: 900, parts: 15, buildT: 9 },
   cyclops: { fac: 'kcco', T: 'CYCLOPS', hp: 3, atk: 2, src: 'kf1', cost: 1000, parts: 20, buildT: 10 },
   meye: { fac: 'kcco', T: 'MULTI_EYE', hp: 3, atk: 2, src: 'kf1', cost: 1200, parts: 30, buildT: 12 },
   ceye: { fac: 'kcco', T: 'COMPOUND_EYE', hp: 2.5, atk: 2.5, src: 'kf1', cost: 1200, parts: 30, buildT: 12 },
   cent: { fac: 'kcco', T: 'CENTAUR', hp: 3, atk: 2, src: 'kf1', cost: 1300, parts: 30, buildT: 12 },
   cycc: { fac: 'kcco', T: 'CYC_CMD', hp: 3, atk: 2, src: 'kf2', cost: 1900, parts: 40, buildT: 15 },
-  chiron: { fac: 'kcco', T: 'CHIRON', hp: 3, atk: 3, src: 'kf2', cost: 2000, parts: 40, buildT: 15 },
+  chiron: { fac: 'kcco', T: 'CHIRON', hp: 3, atk: 3, ap: 2, src: 'kf2', cost: 2000, parts: 40, buildT: 15 },
   nessus: { fac: 'kcco', T: 'NESSUS', hp: 3, atk: 2, src: 'kf2', cost: 2300, parts: 50, buildT: 16 },
   meyed: { fac: 'kcco', T: 'MULTI_EYE_D', hp: 3, spd: 1.5, src: 'kf2', cost: 2200, parts: 50, buildT: 16 },
   orth: { fac: 'kcco', T: 'ORTHRUS', hp: 4, spd: 1.5, src: 'kf2', cost: 1800, parts: 40, buildT: 14 },
   aegis: { fac: 'kcco', T: 'AEGIS', hp: 4, atk: 2, src: 'kmech', cost: 2600, parts: 60, buildT: 22 },
-  hindb: { fac: 'kcco', T: 'HINDB', hp: 4, atk: 3, src: 'kmech', cost: 3200, parts: 80, buildT: 26 },
-  hind: { fac: 'kcco', T: 'HIND', hp: 5, atk: 3, src: 'kmech', cost: 4000, parts: 110, buildT: 30 },
+  hindb: { fac: 'kcco', T: 'HINDB', hp: 5, atk: 4, src: 'kmech', cost: 3200, parts: 80, buildT: 26 },
+  hind: { fac: 'kcco', T: 'HIND', hp: 5, atk: 4, src: 'kmech', cost: 4000, parts: 110, buildT: 30 },
   hydra: { fac: 'kcco', T: 'HYDRA', hp: 5, atk: 3, lock: 1.5, src: 'kmech', cost: 6000, parts: 200, buildT: 40 },
   aeq: { fac: 'kcco', T: 'AEQUES', hp: 5, atk: 3, src: 'kmech', cost: 6500, parts: 220, buildT: 42 },
   defd: { fac: 'kcco', T: 'DEFENDER', hp: 3, dome: 4, src: 'kmech', cost: 3000, parts: 80, buildT: 25 },   // 捍衛者：固定的護盾罩（護盾 ×4）；陣地獨眼巨人卸下的也是這個
@@ -19377,7 +19377,7 @@ const battleWho = (k) => BATTLE_SV[k] && BATTLE_SV[k].who;   // 菁英是哪一�
 const battleBossCap = (o, k) => (battleEco[o].tech || {}).sfe4 ? (battleWho(k) === 'dreamer' ? 4 : battleWho(k) === 'agent' ? 5 : 3) : 1;   // 同一個人同時最多幾個：1；同步網路系統：一般 3、夢想家 4、代理人 5
 const battleBossN = (o, k) => { const w = battleWho(k); return battleUnits.filter((u) => u.owner === o && u.sv && battleWho(u.sv) === w).length + battleBlds.filter((b) => b.owner === o).reduce((a, b) => a + (b.queue || []).filter((q) => q.startsWith('sv:') && battleWho(q.slice(3)) === w).length, 0); };   // 場上＋生產中
 const battleSvTD = {};
-const battleSvT = (k) => { const S = BATTLE_SV[k]; if (S.boss) return BOSSES[S.boss]; const T0 = battleSvT0(k); if (!(S.spd || S.lock || S.dome)) return T0; return battleSvTD[k] || (battleSvTD[k] = { ...T0, speed: T0.speed * (S.spd || 1), lockRange: T0.lockRange * (S.lock || 1), ...(S.dome && T0.dome ? { dome: { ...T0.dome, hp: T0.dome.hp * S.dome } } : {}) }); };   // 移動速度、鎖敵範圍、護盾罩的戰局倍率
+const battleSvT = (k) => { const S = BATTLE_SV[k]; if (S.boss) return BOSSES[S.boss]; const T0 = battleSvT0(k); if (!(S.spd || S.lock || S.dome || S.ap)) return T0; return battleSvTD[k] || (battleSvTD[k] = { ...T0, speed: T0.speed * (S.spd || 1), lockRange: T0.lockRange * (S.lock || 1), ...(S.ap ? { armorPen: (T0.armorPen || 0) * S.ap } : {}), ...(S.dome && T0.dome ? { dome: { ...T0.dome, hp: T0.dome.hp * S.dome } } : {}) }); };   // 移動速度、鎖敵範圍、護盾罩的戰局倍率
 const battleSvT0 = (k) => ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP, PGUN, GRENADIER, SENTRY, HEAVYGUN, SWORDSHIELD, NETO, NHAM, NEYE, NWING, LIGHTCANNON, SCEPTER, SCOUT, ORGAN, GLAD, HAMMER, TROY, LANCER, GOLIATH, GFAC, DRONE, DRONE_N, RAID, CMDTRAIN, SPIKE, CYC_LITE, CYCLOPS, CYC_CMD, MULTI_EYE, COMPOUND_EYE, CENTAUR, CHIRON, NESSUS, ORTHRUS, AEGIS, DEFENDER, MULTI_EYE_D, HINDB, HIND, HYDRA, AEQUES })[BATTLE_SV[k].T];
 const battleSvReady = (k) => BATTLE_SV[k].boss || battleSvT(k).ai === 'drone' || battleSvT(k).ai === 'raid' || battleSvT(k).ai === 'train' ? !!packReady[battleSvPack(k)] : !!imgs['enemy_' + battleSvT(k).sprite];   // 素材載完才出廠
 const battleSvPack = (k) => BATTLE_SV[k].boss ? packOf(BOSSES[BATTLE_SV[k].boss].assets) : battleSvT(k).ai === 'drone' ? droneSrc(battleSvT(k)) : battleSvT(k).sprite;   // 浮游砲用稻草人的素材   // 要載入的素材包
