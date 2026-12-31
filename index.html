@@ -19878,7 +19878,7 @@ function battleSvSrc(B) {   // 這棟建築能生產哪些鐵血／帕拉蒂斯�
 const battleSvIop = (B, k) => B.kind === 'iop' && !!BATTLE_SV[k].boss && PROTO_IDS.includes(k);   // IOP重型工廠：只生產協議同歸的角色（蓋這棟要先研發協議同歸，不用鐵血的菁英科技）
 const battleSvSrcOK = (B, k) => battleSvSrc(B).includes(BATTLE_SV[k].src) || (battleSvSrc(B).includes('iopP') && battleSvIop(B, k));
 const battleSvTechOK = (B, k, E) => { const U = BATTLE_SV[k]; return battleSvIop(B, k) || !U.tech || !!(E.tech || {})[U.tech]; };
-const BATTLE_IOP_U = { cost: 7500, parts: 400, buildT: 60 };   // IOP重型工廠生產協議同歸的角色：資金 7500、零件 400、60 秒
+const BATTLE_IOP_U = { buildT: 100 };   // IOP重型工廠生產協議同歸的角色：價格同 0號總工廠（三階 13000＋450 零件），時間 100 秒；數據＝原始菁英 ×3（同鐵血）
 const battleSvU = (B, k) => (B && battleSvIop(B, k) ? { ...BATTLE_SV[k], ...BATTLE_IOP_U } : BATTLE_SV[k]);   // 這棟建築生產這個鐵血單位的價格、時間
 const battleSvCan = (B, k) => { const E = battleEco[B.owner]; return battleSvSrcOK(B, k) && battleSvTechOK(B, k, E); };   // 要研發的單位：研發完才出現
 function battleSvOrder(B, k) {   // 鐵血：指揮中心／人形工廠／綜合機甲工廠／0號總工廠生產自己的單位（照按的順序）
