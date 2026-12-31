@@ -13357,13 +13357,13 @@ function protoTick(dt) {
   if (id === 'scnyx' && pb.flash) for (let k = 0; k < 3; k++) pb.flash[k] = Math.max(0, pb.flash[k] - dt);   // 砲口閃光
   if (S) {
     S.t += dt;
-    if (id === 'scnyx') {   // 轉輪強襲：浮游砲聚到身前充能（瞄準線跟著準星）→ 粒子光束 1 秒（角度固定，穿透）；同時 500 內召喚的浮游砲強化 8 秒（射速 +35%、攻擊 +40%；不含自身）
+    if (id === 'scnyx') {   // 轉輪強襲：浮游砲聚到身前充能（瞄準線跟著準星）→ 粒子光束 1 秒（角度固定，穿透）；同時 500 內召喚的浮游砲和自己都強化 8 秒（射速 +35%、攻擊 +40%）
       const X = B.beam, O = scnBeamOrigin(pb, m);
       if (!S.beam) { S.beam = { src: player, ...O, a: 0, len: X.range, w: X.width, warn: true, t: 0, T: X.fire, tick: 0, every: X.tick, dmg: X.dmg, pl: true }; scnBeams.push(S.beam); }
       const L = S.beam; L.gx = O.gx; L.gy = O.gy; L.h = O.h;
       if (S.t < m.charge.dur) { pb.mode = 'charge'; pb.t = S.t; L.k = S.t / m.charge.dur; const t2 = protoAimPt(player); L.a = Math.atan2(t2.y - O.gy, t2.x - O.gx); }
       else {
-        if (L.warn) { L.warn = false; L.t = 0; L.tick = 0; scnBoost({ x: player.x, y: player.y }, X, pAnts.filter((a) => a.kind === 'drone')); /* 只強化召喚的浮游砲，自己不加 */ floatText(player.x, player.y - 90, '轉輪強襲', PROTO.scnyx.color); shake = Math.max(shake, 3); }
+        if (L.warn) { L.warn = false; L.t = 0; L.tick = 0; scnBoost(pb, X, pAnts.filter((a) => a.kind === 'drone')); addEffect(player, { id: 'scn_boost', name: '轉輪強襲：射速 +35%、攻擊 +40%', mark: '輪', color: '#c8ff6a', rate: X.rate, dmg: X.atk, time: X.buffT }, player); /* 召喚的浮游砲和自己（三座浮游砲的普攻）都強化 */ floatText(player.x, player.y - 90, '轉輪強襲', PROTO.scnyx.color); shake = Math.max(shake, 3); }
         pb.mode = 'beam'; if (S.t >= m.charge.dur + X.fire) { pb.special = null; pb.mode = null; }
       }
     } else if (id === 'archnvw') {   // 水彈亂鬥：填裝 4 秒 → 朝準星發射特製炸彈 → 後座、站起來（緩衝）
