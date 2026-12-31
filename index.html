@@ -19189,6 +19189,7 @@ const BATTLE_BLD = {   // dw：圖寬（世界座標，圖是 600 格的畫布�
   // 格里芬的人形工廠：生產人形（一級：手槍、衝鋒槍、突擊步槍、步槍；二級解鎖較重裝的機槍、霰彈槍）。人形的數值、價格之後再加
   pdoll: { name: '人形工廠', img: 'dollFactory', faction: 'paradeus', hp: 1500, dw: 400, gy: 505, w: 310, h: 90, cost: 1000, buildT: 30, up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, desc: '已解鎖重砲士、劍盾士（研發通用涅托素體後還有涅托）' } },   // 帕拉蒂斯的人形工廠：一級＝射擊士、擲彈士、警備士
   arsenal: { name: '大型兵工廠', img: 'arsenal', faction: 'paradeus', hp: 4000, dw: 600, gy: 500, w: 500, h: 150, cost: 4000, parts: 300, buildT: 60 },   // 帕拉蒂斯：特洛伊、槍騎兵
+  kdoll: { name: '人形工廠', img: 'dollFactory', faction: 'kcco', hp: 1800, dw: 400, gy: 505, w: 310, h: 90, cost: 1400, buildT: 35, up: { name: '二級人形工廠', img: 'dollFactory2', cost: 1100, t: 32, hp: 2200, desc: '已解鎖指揮獨眼巨人、喀戎、涅索斯、陣地獨眼巨人、歐特魯斯' } },   // 正規軍的人形工廠：一級＝獨眼巨人系列、肯陶羅斯
   svdoll: { name: '人形工廠', img: 'dollFactory', faction: 'sangvis', hp: 1500, dw: 400, gy: 505, w: 310, h: 90, cost: 1000, buildT: 30, up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, desc: '已解鎖二階單位（痛擊者、獵鷗、龍騎兵）' } },   // 鐵血的人形工廠：一級＝一階單位，二級＝二階單位
   doll: { name: '人形工廠', img: 'dollFactory', faction: 'griffin', hp: 1500, dw: 400, gy: 505, w: 310, h: 90, cost: 1000, buildT: 30,
     classes: ['HG', 'SMG', 'RF', 'AR'], up: { name: '二級人形工廠', img: 'dollFactory2', cost: 800, t: 28, hp: 1800, classes: ['MG', 'SG'] } },
@@ -19325,6 +19326,27 @@ const BATTLE_SV = {
   scorp: { T: 'SCORP', hp: 4, atk: 5, src: 'mech', cost: 5000, parts: 150, buildT: 30 },
   gfac: { T: 'GFAC', hp: 4, src: 'mech', cost: 5500, parts: 100, buildT: 35 },
   raid: { T: 'RAID', air: true, hp: 1, atk: 1, src: 'mech', cost: 3000, parts: 100, buildT: 30 },   // 突襲：戰局限定的空中單位（數值直接是戰局用的）   // 歌利亞工廠：在綜合機甲工廠生產；生產的歌利亞屬於工廠的玩家
+  // 正規軍（又貴又強：火砲＋裝甲；倍率照使用者 12/31 22:36 的表）
+  spk: { fac: 'kcco', T: 'SPIKE', hp: 3, src: 'khq', cost: 700, buildT: 5 },
+  cycl: { fac: 'kcco', T: 'CYC_LITE', hp: 3, atk: 2, src: 'kf1', cost: 900, parts: 15, buildT: 9 },
+  cyclops: { fac: 'kcco', T: 'CYCLOPS', hp: 3, atk: 2, src: 'kf1', cost: 1000, parts: 20, buildT: 10 },
+  meye: { fac: 'kcco', T: 'MULTI_EYE', hp: 3, atk: 2, src: 'kf1', cost: 1200, parts: 30, buildT: 12 },
+  ceye: { fac: 'kcco', T: 'COMPOUND_EYE', hp: 2.5, atk: 2.5, src: 'kf1', cost: 1200, parts: 30, buildT: 12 },
+  cent: { fac: 'kcco', T: 'CENTAUR', hp: 3, atk: 2, src: 'kf1', cost: 1300, parts: 30, buildT: 12 },
+  cycc: { fac: 'kcco', T: 'CYC_CMD', hp: 3, atk: 2, src: 'kf2', cost: 1900, parts: 40, buildT: 15 },
+  chiron: { fac: 'kcco', T: 'CHIRON', hp: 3, atk: 3, src: 'kf2', cost: 2000, parts: 40, buildT: 15 },
+  nessus: { fac: 'kcco', T: 'NESSUS', hp: 3, atk: 2, src: 'kf2', cost: 2300, parts: 50, buildT: 16 },
+  meyed: { fac: 'kcco', T: 'MULTI_EYE_D', hp: 3, spd: 1.5, src: 'kf2', cost: 2200, parts: 50, buildT: 16 },
+  orth: { fac: 'kcco', T: 'ORTHRUS', hp: 4, spd: 1.5, src: 'kf2', cost: 1800, parts: 40, buildT: 14 },
+  aegis: { fac: 'kcco', T: 'AEGIS', hp: 4, atk: 2, src: 'kmech', cost: 2600, parts: 60, buildT: 22 },
+  hindb: { fac: 'kcco', T: 'HINDB', hp: 4, atk: 3, src: 'kmech', cost: 3200, parts: 80, buildT: 26 },
+  hind: { fac: 'kcco', T: 'HIND', hp: 5, atk: 3, src: 'kmech', cost: 4000, parts: 110, buildT: 30 },
+  hydra: { fac: 'kcco', T: 'HYDRA', hp: 5, atk: 3, lock: 1.5, src: 'kmech', cost: 6000, parts: 200, buildT: 40 },
+  aeq: { fac: 'kcco', T: 'AEQUES', hp: 5, atk: 3, src: 'kmech', cost: 6500, parts: 220, buildT: 42 },
+  defd: { fac: 'kcco', T: 'DEFENDER', hp: 3, dome: 4, src: 'kmech', cost: 3000, parts: 80, buildT: 25 },   // 捍衛者：固定的護盾罩（護盾 ×4）；陣地獨眼巨人卸下的也是這個
+  // 正規軍菁英：在戰地列車端口「調動」（九頭蛇菁英不出現）
+  lycaon: { fac: 'kcco', boss: 'lycaon', kt: 1 }, minotaur: { fac: 'kcco', boss: 'minotaur', kt: 2 }, quail: { fac: 'kcco', boss: 'quail', kt: 2 }, paladin: { fac: 'kcco', boss: 'paladin', kt: 3 },
+  typhon: { fac: 'kcco', boss: 'typhon', kt: 4 }, aa02: { fac: 'kcco', boss: 'aa02', kt: 4 },
   cmdtrain: { fac: 'kcco', T: 'CMDTRAIN', train: true, src: 'port', tech: 'ltrain', cost: 300000, compute: 15000, buildT: 200, max: 2, verb: '調動' },   // 指揮者戰略列車砲：調動（不是生產），不用零件；每個陣營最多 2 列（含調動中）
   goliath: { T: 'GOLIATH', hp: 3, atk: 3 },   // 歌利亞（自爆傷害 ×3）：只由歌利亞工廠生產
   sdrone: { T: 'DRONE', hp: 3, atk: 3 },   // 稻草人召喚的浮游砲（跟著稻草人的倍率）
@@ -19347,11 +19369,16 @@ const BATTLE_SV = {
 };
 const BATTLE_ANT = { name: '工程蟻', hp: 120, size: 1.2, r: 19, foot: [62, 116], eye: [28, 81] };   // size：兵蟻圖的 1.2 倍；foot、eye＝圖框裡腳底中心、眼睛的位置（腳底對齊單位位置，碰撞圈畫在腳底）   // 鐵血的建造單位（取代建造無人機）：地上跑的兵蟻（橘黃外殼），施工光從眼睛發出；攻擊跟兵蟻一樣
 const BATTLE_SVE = { 1: { cost: 8000, parts: 250, buildT: 45 }, 2: { cost: 10000, parts: 350, buildT: 55, tech: 'sfe2' }, 3: { cost: 13000, parts: 450, buildT: 70, tech: 'sfe3' } };   // 鐵血菁英：依階級的價格、時間、要研發的科技
-for (const [k, S] of Object.entries(BATTLE_SV)) if (S.boss) Object.assign(S, { src: 'sf0', hp: 3, atk: 3, who: S.who || k }, BATTLE_SVE[S.tier]);
+for (const [k, S] of Object.entries(BATTLE_SV)) if (S.boss && S.fac !== 'kcco') Object.assign(S, { src: 'sf0', hp: 3, atk: 3, who: S.who || k }, BATTLE_SVE[S.tier]);
+const BATTLE_KCE = { lycaon: [2, 3], minotaur: [3, 2], quail: [3, 3], paladin: [3, 2], typhon: [5, 3], aa02: [5, 3] };   // 正規軍菁英：生命、攻擊倍率
+const BATTLE_KCT = { 1: { cost: 11000, parts: 350, buildT: 50 }, 2: { cost: 14000, parts: 500, buildT: 60 }, 3: { cost: 18000, parts: 650, buildT: 75 }, 4: { cost: 40000, parts: 0, compute: 3000, buildT: 120 } };   // 依階級的價格（4＝Boss：提豐、負罪者）
+for (const [k, S] of Object.entries(BATTLE_SV)) if (S.boss && S.fac === 'kcco') Object.assign(S, { src: 'kport', hp: BATTLE_KCE[k][0], atk: BATTLE_KCE[k][1], who: k, verb: '調動' }, BATTLE_KCT[S.kt]);
 const battleWho = (k) => BATTLE_SV[k] && BATTLE_SV[k].who;   // 菁英是哪一個人（銜尾蛇＝銜尾蛇Elite……）
 const battleBossCap = (o, k) => (battleEco[o].tech || {}).sfe4 ? (battleWho(k) === 'dreamer' ? 4 : battleWho(k) === 'agent' ? 5 : 3) : 1;   // 同一個人同時最多幾個：1；同步網路系統：一般 3、夢想家 4、代理人 5
 const battleBossN = (o, k) => { const w = battleWho(k); return battleUnits.filter((u) => u.owner === o && u.sv && battleWho(u.sv) === w).length + battleBlds.filter((b) => b.owner === o).reduce((a, b) => a + (b.queue || []).filter((q) => q.startsWith('sv:') && battleWho(q.slice(3)) === w).length, 0); };   // 場上＋生產中
-const battleSvT = (k) => BATTLE_SV[k].boss ? BOSSES[BATTLE_SV[k].boss] : ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP, PGUN, GRENADIER, SENTRY, HEAVYGUN, SWORDSHIELD, NETO, NHAM, NEYE, NWING, LIGHTCANNON, SCEPTER, SCOUT, ORGAN, GLAD, HAMMER, TROY, LANCER, GOLIATH, GFAC, DRONE, DRONE_N, RAID, CMDTRAIN })[BATTLE_SV[k].T];
+const battleSvTD = {};
+const battleSvT = (k) => { const S = BATTLE_SV[k]; if (S.boss) return BOSSES[S.boss]; const T0 = battleSvT0(k); if (!(S.spd || S.lock || S.dome)) return T0; return battleSvTD[k] || (battleSvTD[k] = { ...T0, speed: T0.speed * (S.spd || 1), lockRange: T0.lockRange * (S.lock || 1), ...(S.dome && T0.dome ? { dome: { ...T0.dome, hp: T0.dome.hp * S.dome } } : {}) }); };   // 移動速度、鎖敵範圍、護盾罩的戰局倍率
+const battleSvT0 = (k) => ({ DINO, JAGUAR, RIPPER, BEAST, WASP, STRIKER, JAEG, DRAGOON, GUARD, LION, SCORP, PGUN, GRENADIER, SENTRY, HEAVYGUN, SWORDSHIELD, NETO, NHAM, NEYE, NWING, LIGHTCANNON, SCEPTER, SCOUT, ORGAN, GLAD, HAMMER, TROY, LANCER, GOLIATH, GFAC, DRONE, DRONE_N, RAID, CMDTRAIN, SPIKE, CYC_LITE, CYCLOPS, CYC_CMD, MULTI_EYE, COMPOUND_EYE, CENTAUR, CHIRON, NESSUS, ORTHRUS, AEGIS, DEFENDER, MULTI_EYE_D, HINDB, HIND, HYDRA, AEQUES })[BATTLE_SV[k].T];
 const battleSvReady = (k) => BATTLE_SV[k].boss || battleSvT(k).ai === 'drone' || battleSvT(k).ai === 'raid' || battleSvT(k).ai === 'train' ? !!packReady[battleSvPack(k)] : !!imgs['enemy_' + battleSvT(k).sprite];   // 素材載完才出廠
 const battleSvPack = (k) => BATTLE_SV[k].boss ? packOf(BOSSES[BATTLE_SV[k].boss].assets) : battleSvT(k).ai === 'drone' ? droneSrc(battleSvT(k)) : battleSvT(k).sprite;   // 浮游砲用稻草人的素材   // 要載入的素材包
 const battleSvDefs = {};
@@ -19885,7 +19912,7 @@ function battleSvSrc(B) {   // 這棟建築能生產哪些鐵血／帕拉蒂斯�
   if (E.fac === 'sangvis') return B.kind === 'hq' ? ['hq'] : B.kind === 'svdoll' ? (B.lv === 2 ? ['f1', 'f2'] : ['f1']) : B.kind === 'mech' ? ['mech'] : B.kind === 'sf0' ? ['sf0'] : [];
   if (E.fac === 'paradeus') return B.kind === 'pdoll' ? (B.lv === 2 ? ['pf1', 'pf2'] : ['pf1']) : B.kind === 'mech' ? ['pmech'] : B.kind === 'arsenal' ? ['arsenal'] : [];
   if (E.fac === 'griffin') return B.kind === 'pfac' ? ['hq', 'f1', 'f2', 'mech'] : B.kind === 'iop' ? ['iopP'] : [];
-  if (E.fac === 'kcco') return B.kind === 'port' ? ['port'] : [];   // 正規軍：戰地列車端口調動列車砲   // 格里芬（協議同歸）：協議同歸工廠＝鐵血基本單位；IOP重型工廠＝協議同歸的角色
+  if (E.fac === 'kcco') return B.kind === 'hq' ? ['khq'] : B.kind === 'kdoll' ? (B.lv === 2 ? ['kf1', 'kf2'] : ['kf1']) : B.kind === 'mech' ? ['kmech'] : B.kind === 'port' ? ['port', 'kport'] : [];   // 正規軍：指揮中心、人形工廠一二級、綜合機甲工廠、戰地列車端口（菁英、列車砲）   // 正規軍：戰地列車端口調動列車砲   // 格里芬（協議同歸）：協議同歸工廠＝鐵血基本單位；IOP重型工廠＝協議同歸的角色
   return [];
 }
 const battleSvIop = (B, k) => B.kind === 'iop' && !!BATTLE_SV[k].boss && PROTO_IDS.includes(k);   // IOP重型工廠：只生產協議同歸的角色（蓋這棟要先研發協議同歸，不用鐵血的菁英科技）
@@ -19896,7 +19923,7 @@ const battleSvU = (B, k) => (B && battleSvIop(B, k) ? { ...BATTLE_SV[k], ...BATT
 const battleSvCan = (B, k) => { const E = battleEco[B.owner]; return battleSvSrcOK(B, k) && battleSvTechOK(B, k, E); };   // 要研發的單位：研發完才出現
 function battleSvOrder(B, k) {   // 鐵血：指揮中心／人形工廠／綜合機甲工廠／0號總工廠生產自己的單位（照按的順序）
   const E = battleEco[B.owner], U = battleSvU(B, k);
-  if (!battleSvSrcOK(B, k)) return U.src === 'f2' || U.src === 'pf2' ? '二級人形工廠才能生產' : '這裡不能生產'; if (!battleSvTechOK(B, k, E)) return '要先研發' + BATTLE_TECH[U.tech].name; if (!battleAfford(E, U)) return battleShort(E, U);
+  if (!battleSvSrcOK(B, k)) return U.src === 'f2' || U.src === 'pf2' || U.src === 'kf2' ? '二級人形工廠才能生產' : '這裡不能生產'; if (!battleSvTechOK(B, k, E)) return '要先研發' + BATTLE_TECH[U.tech].name; if (!battleAfford(E, U)) return battleShort(E, U);
   const cap = B.kind === 'hq' ? 5 : 10; if ((B.queue || []).length >= cap) return '生產佇列已滿（' + cap + '）';
   if (U.boss) { const cap = battleBossCap(B.owner, k), nm = BATTLE_SV[battleWho(k)].name; if (battleBossN(B.owner, k) >= cap) return cap > 1 ? nm + '最多同時 ' + cap + ' 個' : '同時只能有一個' + nm; }   // 菁英：認人（銜尾蛇和銜尾蛇Elite算同一個），含生產中
   if (U.max) { const n = battleUnits.filter((u) => u.owner === B.owner && u.sv === k).length + battleBlds.filter((b) => b.owner === B.owner).reduce((a, b) => a + (b.queue || []).filter((q) => q === 'sv:' + k).length, 0); if (n >= U.max) return U.name + '每個陣營最多 ' + U.max + ' 個（含' + (U.verb || '生產') + '中）'; }   // 列車砲：每個陣營最多 2 列
@@ -19966,8 +19993,14 @@ function battleDollFoes(f) {   // 人形（AI 戰鬥）看得到的敵人：敵�
   for (const B of battleBlds) if (battleFoe(o, B.owner) && Math.abs(B.x - f.x) < 1500 && Math.abs(B.y - f.y) < 1500) L.push(battleProxy(f, B));
   return L;
 }
+function battleDomeBlock(b, o, dmg) {   // 戰局：捍衛者的護盾罩擋住從外面打進來的敵方子彈（b 屬於 o）
+  for (const u of battleUnits) { const S = u.dome; if (!S || !(u.hp > 0) || !battleFoe(o, u.owner)) continue; const R = u.T.dome.r, d1 = Math.hypot(b.x - u.x, b.y - u.y), d0 = Math.hypot(b.x - b.vx / 60 - u.x, b.y - b.vy / 60 - u.y);
+    if (d0 > R && d1 <= R) { S.hp -= dmg; S.hitT = gameTime; S.hx = b.x; S.hy = b.y; burst(b.x, b.y, '#7ff6e0', 4); if (S.hp <= 0) { u.dome = null; u.domeCd = u.T.dome.regen; floatText(u.x, u.y - 70, '護盾破裂', '#7ff6e0'); } return true; } }
+  return false;
+}
 function battleBulletHit(b) {   // 人形（隊伍 p）的子彈打到敵方單位／建築（建築本身也會擋子彈：在擋之前先算傷害）；誰的子彈看射手的 owner
   const me = b.src && b.src.owner != null ? b.src.owner : battleMe();
+  if (battleUnits.some((u) => u.dome) && battleDomeBlock(b, b.bel ?? me, ((b.pdmg ?? (b.def || cfg).weapon.damage) + (b.flat || 0)) * (b.buff || 1))) return true;   // 捍衛者的護盾罩
   for (const c of clones) if (c.rts && c.hp > 0 && c.owner != null && c !== b.src && battleFoe(b.bel ?? me, c.owner) && Math.hypot(b.x - c.x, b.y - c.y) < b.r + (c.r || 18)) { const D = b.def || cfg, d = ((b.pdmg ?? D.weapon.damage) + (b.flat || 0)) * (b.buff || 1); hitDirA = Math.atan2(-b.vy, b.vx); damageClone(c, d); burst(b.x, b.y, '#f6cb76', 4); return true; }   // 不同陣營的人形互打（沙盒切換陣營後）
   for (const u of battleUnits) if (battleFoe(b.bel ?? me, u.owner) && !(b.missedB && b.missedB.has(u)) && !(u.dodgeT > 0 || u.jumpT > 0) && Math.hypot(b.x - u.x, b.y - u.y) < b.r + (battleAir(u) ? 40 : u.r || 16)) { battleBulletDmg(b, u); if (b.thruE) { (b.missedB || (b.missedB = new Set())).add(u); return false; } return true; }   // 穿透子彈（電漿、電磁）：打中單位後繼續飛
   for (const B of battleBlds) { if (!battleFoe(b.bel ?? me, B.owner)) continue; const T = BATTLE_BLD[B.kind]; if (Math.abs(b.x - B.x) < T.w / 2 + b.r && Math.abs(b.y - B.y) < T.h / 2 + b.r) { battleBulletDmg(b, B); return true; } }
@@ -20082,7 +20115,8 @@ function battleSvTick(u, dt) {   // 指令層（跟小兵一樣的綠線／黃�
   }
   if (u.stunT > 0) { u.stunT -= dt; u.moving = false; u.aiming = false; return; }   // 眩暈：不能移動、不能攻擊
   if (T.ai === 'raid') { battleRaidTick(u, dt); return; }   // 突襲：空中單位，自己的飛行與導彈
-  if (T.ai === 'train') { battleTrainTick(u, dt); return; }   // 列車砲：慣性移動、移動模式扣算力
+  if (T.ai === 'train') { battleTrainTick(u, dt); return; }
+  if (T.ai === 'defd') { u.path = null; u.atk = null; if (imgs['enemy_defd']) updateDefd(u, dt); return; }   // 捍衛者：固定的護盾罩（展開後升起、破了 10 秒重生）   // 列車砲：慣性移動、移動模式扣算力
   if ((u.lcanUntil || 0) > gameTime && u.cool > 0) u.cool += dt * 0.15;   // 光炮干擾：射速 −15%（開火冷卻走得比較慢）
   if (T.ai === 'gdp' && T.guard) battleGdpNotice(u);
   const run = (X) => { u.aiTg = X; u.lastTg = { x: X.x, y: X.y }; };
@@ -20149,6 +20183,7 @@ function battleSvAfter(e, nb0, nm0, nh0, ns0) {   // 這個單位這一幀射出
 }
 function battleEBulletHit(b) {   // 鐵血／帕拉蒂斯單位（隊伍 e）的子彈打到 b.bel 的敵方人形、單位、建築；回傳 true＝子彈消失（光束、貫穿彈打到單位會繼續飛）
   const o = b.bel, dmg = b.dmg ?? ENEMY.bulletDmg, gone = (set, X) => { (b[set] || (b[set] = new Set())).add(X); return false; };
+  if (battleUnits.some((u) => u.dome) && battleDomeBlock(b, o, dmg)) return true;   // 捍衛者的護盾罩
   for (const c of clones) {
     if (!c.rts || !(c.hp > 0) || c.owner == null || !battleFoe(o, c.owner) || (b.missedC && b.missedC.has(c)) || c.invT > 0 || Math.hypot(b.x - c.x, b.y - c.y) >= b.r + (c.r || 18) || overProne(b, c)) continue;
     if (b.own) c.lastHitBy = b.own;
@@ -21258,7 +21293,7 @@ function rtsPanelInit() {
   for (const c of ['HG', 'SMG', 'RF', 'AR', 'MG', 'SG']) { const U = battleDollSpec(c), b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.innerHTML = BATTLE_CLS[c] + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = '隨機一個' + BATTLE_CLS[c] + '人形（非王牌，可以重複）'; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleDollOrder(B, c); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 人形工廠：選槍種生產
   for (const k of Object.keys(BATTLE_SV)) { const U = BATTLE_SV[k]; if (!U.src) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.s = k; b.innerHTML = U.name + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = '生命 ' + battleSvDef(k).maxHp + '、每發 ' + battleSvDef(k).weapon.damage + ' 傷害'; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleSvOrder(B, k); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 鐵血：自己的單位
   for (const k of ['nova', 'maid88', 'sqAT', 'sqMortar', 'sqGL']) { const U = BATTLE_MECH[k], b = document.createElement('button'); b.type = 'button'; b.dataset.m = k; b.innerHTML = U.name + '<em></em><small>' + battleCostTxt(U) + '</small>'; b.title = U.pool ? '重裝小隊，隨機一種：' + U.pool.map((i) => CHARACTERS[i].name).join('、') : U.name; tapBtn(b, () => { const B = battleSelB; if (!B) return; const err = battleMechOrder(B, k); if (err) floatText(B.x, B.y - 80, err, '#ff8f83'); rtsPanel(); }); bb.append(b); }   // 綜合機甲工廠（格里芬）
-  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'svdoll', 'pdoll', 'mech', 'sf0', 'arsenal', 'expand', 'research', 'power', 'energy', 'port', 'node', 'shaxiang', 'commission', 'mindlab', 'pfac', 'iop', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', pdoll: '生產射擊士、擲彈士、警備士；升級到二級解鎖重砲士、劍盾士（研發通用涅托素體後還有涅托）', arsenal: '生產特洛伊、槍騎兵', svdoll: '生產一階鐵血單位（捷豹、切割者、殘獸、胡蜂）；升級到二級解鎖二階（痛擊者、獵鷗、龍騎兵）', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', port: '研發履帶陸地列車後，可以向新蘇聯申請調動履帶陸地列車', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', pfac: '生產鐵血的基本單位（指揮中心、人形工廠、綜合機甲工廠的全部）', iop: '生產協議同歸的角色（終幕魔女、浮掠麋影、裳夜落蛾、建築師-NVW型、稻草人-魘淵夕來）', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '，擴編一起），全陣營最多 ' + T.cap + ' 個單位；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; if (SB.tool && SB.tool.build && SB.tool.item.b === kk) sbGhostEnd(); else battleGhostBuild(kk); rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
+  for (const k of ['extractor', 'turret', 'bunker', 'parts', 'doll', 'svdoll', 'pdoll', 'kdoll', 'mech', 'sf0', 'arsenal', 'expand', 'research', 'power', 'energy', 'port', 'node', 'shaxiang', 'commission', 'mindlab', 'pfac', 'iop', 'repair']) { const T = BATTLE_BLD[k], b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = T.name + '<small>資金 ' + T.cost + '</small>'; b.title = { extractor: '蓋在資源點上，每秒 +' + T.income + ' 資金', turret: '射程 ' + T.range + '，先打敵方單位、再打建築', parts: '每秒 +' + T.partsIncome + ' 零件（零件用來生產戰鬥單位）', doll: '生產人形；升級到二級解鎖機槍、霰彈槍人形', pdoll: '生產射擊士、擲彈士、警備士；升級到二級解鎖重砲士、劍盾士（研發通用涅托素體後還有涅托）', arsenal: '生產特洛伊、槍騎兵', kdoll: '生產獨眼巨人Lite、獨眼巨人、多眼巨人、複眼巨人、肯陶羅斯；升級到二級解鎖指揮獨眼巨人、喀戎、涅索斯、陣地獨眼巨人、歐特魯斯', svdoll: '生產一階鐵血單位（捷豹、切割者、殘獸、胡蜂）；升級到二級解鎖二階（痛擊者、獵鷗、龍騎兵）', mech: '格里芬：生產 88 號超新星機甲、狂飆武裝女僕-88、重裝小隊（反坦克器材、迫擊炮、榴彈砲）', expand: '範圍 ' + T.range + ' 內可以擴編的自己單位自動擴編（花零件）', bunker: '射程 ' + T.range + '，砲彈爆炸 ' + T.boom + '（範圍 ' + T.boomR + '）、濺射 ' + T.splash + '（範圍 ' + T.splashR + '），護甲 ' + T.armor + '，不能對空', research: '花算力研發科技', power: '每秒 +' + T.compute + ' 算力', energy: '每秒 +' + T.compute + ' 算力', port: '研發履帶陸地列車後，可以向新蘇聯申請調動履帶陸地列車', node: '每秒 +' + T.compute + ' 算力', shaxiang: '每秒 +' + T.compute + ' 算力；只能蓋一座', pfac: '生產鐵血的基本單位（指揮中心、人形工廠、綜合機甲工廠的全部）', iop: '生產協議同歸的角色（終幕魔女、浮掠麋影、裳夜落蛾、建築師-NVW型、稻草人-魘淵夕來）', mindlab: '人形菁英化（生命、攻擊 ×' + T.mul + '，擴編一起），全陣營最多 ' + T.cap + ' 個單位；只能蓋一座', commission: '小兵入駐（最多 ' + T.cap + '）：每個每 ' + T.every + ' 秒 +' + T.pay + ' 資金；只能蓋一座', repair: '範圍 ' + T.healR + ' 內的自己單位、建築每秒修復 ' + T.heal + ' 生命' }[k] + '；要在自己建築 ' + BECO.buildR + ' 範圍內，需要建造無人機施工'; tapBtn(b, () => { const kk = k === 'turret' ? battleTurretKind(battleMe()) : k; if (SB.tool && SB.tool.build && SB.tool.item.b === kk) sbGhostEnd(); else battleGhostBuild(kk); rtsPanel(); }); bb.append(b); }   // 砲塔按鈕：照自己的勢力蓋對應的基礎砲塔
   tapBtn($('rtsCom'), () => { const B = battleSelB; if (B && B.kind === 'commission') battleComRelease(B); rtsPanel(); });   // 委託中心：停止委託（釋放入駐的小兵）
   tapBtn($('rtsAutoExp'), () => { const B = battleSelB; if (!B || B.kind !== 'expand') return; B.autoOff = !B.autoOff; rtsPanel(); });   // 自動擴編中心：開關
   tapBtn($('rtsMod'), () => { const L = rtsSel.filter((u) => u.owner === battleMe() && u.sv && BATTLE_SV[u.sv].up); if (L.length && L.every((u) => u.upT != null)) { for (const u of L) battleUpCancel(u); } else for (const u of L) if (u.upT == null) { const err = battleUpStart(u); if (err) { floatText(u.x, u.y - 120, err, '#ff8f83'); break; } } rtsPanel(); });
@@ -27947,7 +27982,7 @@ function drawDefdFx() {
 function meyedTick(e, dt, toward) {
   const P = e.T.deployer;
   if (!e._pk) { e._pk = 1; ensurePack('meye').catch(() => {}); ensurePack('defd').catch(() => {}); }
-  const al = enemies.filter((o) => o !== e && o.hp > 0 && !o.boss && !o.noCount && Math.hypot(o.x - e.x, o.y - e.y) < P.near);
+  const al = enemies.filter((o) => o !== e && o.hp > 0 && !o.boss && !o.noCount && (!e.bsv || o.owner === e.owner) && Math.hypot(o.x - e.x, o.y - e.y) < P.near);   // 戰局：只看自己的友軍
   if (al.length <= P.allies) { e.drop = null; return false; }
   const S = e.drop || (e.drop = { t: 0 }); S.t += dt;
   let best = al[0], bn = -1;
@@ -27958,7 +27993,8 @@ function meyedTick(e, dt, toward) {
   if (e.moving) { const st = Math.min(d, e.T.speed * dt); moveWithCover(e, (gx - e.x) / d * st, (gy - e.y) / d * st); e.faceLeft = gx < e.x; }
   if (!e.moving || S.t > P.runMax) {   // 卸下捍衛者（只會發生一次；捍衛者不算在敵人數量上限裡）
     const back = player.x < e.x ? 10 : -10;
-    enemies.push({ T: DEFENDER, x: e.x + back, y: e.y + 4, r: DEFENDER.radius, hp: DEFENDER.hp, ammo: 0, angle: 0, cool: 9, touchCd: 0, def: cfg, shot: 0, moving: false, phase: rand(0, 6),
+    if (e.bsv) { battleSpawnUnit.quiet = true; try { const u = battleSpawnUnit('sv:defd', e.owner, e.x + back, e.y + 4); u.dep = 0; u.noCount = true; } finally { battleSpawnUnit.quiet = false; } }   // 戰局：捍衛者屬於同一個玩家
+    else enemies.push({ T: DEFENDER, x: e.x + back, y: e.y + 4, r: DEFENDER.radius, hp: DEFENDER.hp, ammo: 0, angle: 0, cool: 9, touchCd: 0, def: cfg, shot: 0, moving: false, phase: rand(0, 6),
       orbitA: 0, off: 0, kvx: 0, kvy: 0, faceLeft: true, noCount: true, dep: 0 });
     e.dropped = true; e.drop = null; e.T = { ...e.T, sprite: 'meye' }; burst(e.x, e.y - 30, '#9fdc6b', 10); floatText(e.x, e.y - 70, '部署捍衛者', '#7ff6e0');
     return false;
@@ -32153,7 +32189,7 @@ function draw(t) {
   drawSunFx();           // 聖輝加冕的太陽領域
   drawMoonFx();          // 月海盈輝的月亮領域
   drawOrthFx();   // 歐特魯斯的護盾
-  drawDefdFx();   // 捍衛者的護盾
+  drawDefdFx(); if (rtsOn()) { const E0 = enemies; enemies = battleUnits.filter((u) => u.dome); try { drawDefdFx(); } finally { enemies = E0; } }   // 捍衛者的護盾（戰局的也畫）
   drawCmdFx();    // 指揮獨眼巨人的鼓舞、指揮
   drawTyphonBeams();   // 激光畫在黑夜之上（夜戰裡也看得到光束）
   drawScnBeams();   // 轉輪強襲的粒子光束
