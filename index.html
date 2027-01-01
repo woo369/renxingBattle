@@ -5385,8 +5385,8 @@ const DRONE = { ...ENEMY,
 // 鐵血懸浮戰機「突襲」（戰局限定的空中單位）：導彈發射器，每秒 2 發、彈匣 4 發、填裝 6 秒；導彈速度 220、飛 5 秒，擊中時半徑 25 爆炸 100
 // 指揮者戰略列車砲（正規軍，戰局限定）：履帶陸地列車；由戰地列車端口「調動」；預設移動模式（每秒 −100 算力，可以扣到負值）
 //   生命 40000、裝甲 300；最高速 100、20 秒加到最高速、5 秒煞停（快到目的地會提前減速）；武裝（三座砲塔＋兩個火箭發射槽）數值之後再給，目前不開火
-const CMDTRAIN = { name: '指揮者戰略列車砲', sprite: 'kctrain', ai: 'train', tier: 3, hp: 45000, armor: 300, evade: 0, speed: 100, accel: 20, decel: 5, lockRange: 0, meleeDmg: 0, fireCooldown: 99, magazine: 0, radius: 130, dw: 900, drain: 100 };
-const WALKTRAIN = { name: '步行者列車砲', sprite: 'wktrain', ai: 'train', tier: 3, hp: 30000, armor: 200, evade: 0, speed: 100, accel: 20, decel: 5, lockRange: 0, meleeDmg: 0, fireCooldown: 99, magazine: 0, radius: 100, dw: 583, drain: 100 };   // 步行者列車砲：先做成單位看大小（dw＝素材寬 738px 畫成 583，主砲塔跟指揮者的差不多大）；移動數值、武裝、生產之後再定
+const CMDTRAIN = { name: '指揮者戰略列車砲', sprite: 'kctrain', ai: 'train', tier: 3, hp: 45000, armor: 300, evade: 0, speed: 100, accel: 20, decel: 5, lockRange: 0, meleeDmg: 0, fireCooldown: 99, magazine: 0, radius: 110, dw: 765, drain: 100 };   // 01/01 整台縮成 0.85 倍（原本 dw 900、radius 130）
+const WALKTRAIN = { name: '步行者列車砲', sprite: 'wktrain', ai: 'train', tier: 3, hp: 30000, armor: 200, evade: 0, speed: 100, accel: 20, decel: 5, lockRange: 0, meleeDmg: 0, fireCooldown: 99, magazine: 0, radius: 85, dw: 496, drain: 100 };   // 步行者列車砲：dw＝素材寬 738px 畫成 496（01/01 縮成 0.85 倍，原本 583）；移動數值、武裝、生產之後再定
 const RAID = { name: '突襲', sprite: 'raid', ai: 'raid', tier: 2, hp: 500, armor: 0, evade: 0, speed: 400, accel: 4, lockRange: 450, radius: 26, alt: 96, scale: 0.28,
   fireCooldown: 0.5, magazine: 4, reload: 6, bulletDmg: 100, missile: { speed: 220, life: 5, r: 25, dmg: 100, turn: 3.5 } };
 // 稻草人-魘淵夕來召喚的浮游砲：生命 80，每秒 2 發、每發 10，不用換彈，鎖敵 270（圖：魘淵夕來的素材包）
@@ -21643,7 +21643,7 @@ function rtsDrawGround() {   // 選取的單位：腳下綠圈；路徑（綠＝
     if (u.patrol && !pc.has(u.patrol)) { pc.add(u.patrol); const P = u.patrol; ground(proj(P.x, P.y), P.x, P.y); ctx.setLineDash([10, 10]); ctx.strokeStyle = 'rgba(' + RTS_COL.patrol + ',0.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(P.x, P.y, RTS.patrolR, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = 'rgba(' + RTS_COL.patrol + ',0.8)'; ctx.beginPath(); ctx.arc(P.x, P.y, 6, 0, Math.PI * 2); ctx.fill(); }
   }
   const tg = new Set();
-  for (const u of rtsSel) { const q = proj(u.x, u.y), tr = u.T && u.T.ai === 'train'; ground(q, u.x, u.y); ctx.strokeStyle = 'rgba(120,255,150,0.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(u.x, u.y, tr ? u.T.dw * 0.47 + 10 : u.r + 10, tr ? 90 : u.r + 10, 0, 0, Math.PI * 2); ctx.stroke();   // 列車砲：選取圈跟車身一樣長
+  for (const u of rtsSel) { const q = proj(u.x, u.y), tr = u.T && u.T.ai === 'train'; ground(q, u.x, u.y); ctx.strokeStyle = 'rgba(120,255,150,0.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(u.x, u.y, tr ? u.T.dw * 0.47 + 10 : u.r + 10, tr ? 77 : u.r + 10, 0, 0, Math.PI * 2); ctx.stroke();   // 列車砲：選取圈跟車身一樣長
     ctx.setLineDash([6, 8]); ctx.lineWidth = 2;
     const e = u.engaged && u.rtsFoe;
     if (e) { ctx.strokeStyle = u.atk ? 'rgba(' + RTS_COL.atk + ',0.85)' : 'rgba(255,140,100,0.5)'; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(e.x, e.y); ctx.stroke(); if (u.atk) tg.add(e); }   // 紅線＝指定攻擊的目標；淡紅＝攻擊移動／巡邏途中去打的敵人
@@ -29727,8 +29727,8 @@ function battleTrainTick(u, dt) {
 }
 function battleDrawTrain(u) {   // 側視的列車：地面玩家顏色的長圈＋影子＋車身（靜態）＋三段履帶動畫；朝右就整台翻面
   const T = u.T, M = ASSETS[T.sprite].meta, I = imgs[T.sprite] || {}, S = T.dw / M.W, q = proj(u.x, u.y), L = T.dw * 0.47;
-  ground(q, u.x, u.y); ctx.fillStyle = 'rgba(6,7,6,0.3)'; ctx.beginPath(); ctx.ellipse(u.x, u.y + 8, L, 70, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = u.ringCol; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(u.x, u.y, L, 80, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ground(q, u.x, u.y); ctx.fillStyle = 'rgba(6,7,6,0.3)'; ctx.beginPath(); ctx.ellipse(u.x, u.y + 8, L, 60, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = u.ringCol; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(u.x, u.y, L, 68, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   upright(q, u.x, u.y); ctx.translate(u.x, u.y); if (!u.faceLeft) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   const h = I.hull; if (h && h.complete) ctx.drawImage(h, -M.cx * S, -M.gy * S, M.W * S, M.H * S);
   const f = String(Math.floor(u.trk || 0) % M.n).padStart(2, '0');
